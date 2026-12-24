@@ -1,0 +1,238 @@
+GILDED LEDGER - CREDITS AND SOURCES
+===============================================================================
+Gilded Ledger is Copyright (C) 2026 Flint and is free software under the
+GNU General Public License, version 3 or (at your option) any later version
+(GPL-3.0-or-later). The full license is in LICENSE.txt.
+
+This program is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+The license notices of the third-party files are in THIRD_PARTY_LICENSES.txt
+and LICENSE-recipes.txt. Thank you to everyone below.
+
+
+INCLUDED IN THIS ADDON (files or data shipped inside it)
+-------------------------------------------------------------------------------
+ProfessionData.lua - WoW Forever profession data (Merchant's Favor recipes,
+  recipe items and skill levels)
+  By Pimptasty. Derived from ProfessionDB / LibProfessionDB, as shipped in
+  OneForAll. MIT License, Copyright (c) 2026 Pimptasty.
+  License text: THIRD_PARTY_LICENSES.txt
+
+Recipes.lua - the recipe list of every profession
+  Generated from wow-profession-journal by bparish628
+  (https://github.com/bparish628/wow-profession-journal), built from WoW Forever
+  client data, build 1.60.1.70245. MIT License, Copyright (c) 2026 bparish628.
+  License text: LICENSE-recipes.txt
+
+From OneForAll by Smoergi (GPL-3.0-or-later, the same license as Gilded Ledger):
+  TalentData.lua - the talent trees of every class (tree, row, column, ranks,
+    prerequisites). OneForAll built it from the talentsforever.com exports
+    (https://talentsforever.com/data.json, CC BY 4.0 - attribution: Talents
+    Forever), cross-checked with the wowtbc.gg calculator.
+  TalentSpellIDs.lua - the spell ID of every talent, read from the WoW Forever
+    client by OneForAll.
+  DungeonInfo.lua - every WoW Forever dungeon and raid with its recommended
+    level, entrance, instance ID and raid size (OneForAll's DungeonData.lua;
+    its sources: the Warcraft Tavern Forever dungeon list, the Wowhead Forever
+    overview, QuestieDB Forever entrances (GPL-3), the Forever client).
+  ForeverData.lua - trade hubs, profession quartermasters, Merchant's Favor
+    recipes and costs, crate rewards, crate steps, Library Book reward tiers
+    and camp objects (OneForAll's ExtraData.lua; beta reports, Wowhead Forever).
+  Each file names its source at the top and is unchanged apart from the
+  addon's namespace.
+  Data\ folder (OneForAll's data files, each naming its own sources at the top):
+    TransportTimes.lua - boat, zeppelin and tram loops, from Azeroth Tripview by
+      Cloverdev (GPL-3.0), generated from the client's TaxiPathNode table
+    ZoneTransitions.lua - zone exits, from Carbonite (GPL-3.0-or-later)
+    SkyborneSpots.lua - Ley Lines and Elemental Convergences, from "Skyborne
+      Leyline & Convergence Marker" by tr0tsky (MIT), with players' corrections
+    TrainerSpells.lua, ProfessionTools.lua, Smelting.lua - from the WoW Forever
+      client (wago.tools)
+    WarlockGrimoires.lua, WeaponTrainers.lua - QuestieDB Forever, the client and
+      public Classic guides (Warcraft Tavern, Blizzard Watch)
+    ProfessionTrainers.lua, VendorReagents.lua, QuestDrops.lua, QuestMissable.lua,
+      QuestObjectives.lua, RaidAttunements.lua, SpecialQuests.lua - QuestieDB
+      Forever (GPL-3)
+    ReagentSources.lua - QuestieDB Forever and Wowhead Forever item pages
+    RealRewards.lua - QuestieDB Forever and the client; starting prices from a
+      players' guide (mobalytics.gg)
+    ZoneLevels.lua - the known Classic level ranges and Blizzard's / the guides'
+      ranges for the new Forever zones
+    DungeonMaps.lua - dungeon map layouts from Forever Simple World Map 0.30.2 by
+      Tarolg (MIT, notice in THIRD_PARTY_LICENSES.txt); boss and entrance spots of
+      the four new Forever dungeons from foreverchanges.pro. Only the MIT part is
+      included: Blackfathom Deeps' rooms, The Drowned City, Blackmaw Hold, Alcaz
+      Prison, Shaper's Terrace, Krol'dok Stronghold and the room heights come from
+      later versions that are All Rights Reserved and were left out.
+    DungeonMapsRaids.lua - Hyjal Summit and The Barrow Deeps from the client's
+      minimap squares; boss spots from Forever Dungeon Routes 1.7.0 by Checkov23
+      (GPL-3.0)
+    DungeonRoutes.lua - the routes of Forever Dungeon Routes by Checkov23 (MIT,
+      notice in THIRD_PARTY_LICENSES.txt)
+    DungeonWings.lua, DungeonMapNPCs.lua - CMaNGOS classic-db (GPL-3.0)
+    DungeonContent.lua - the original dungeons' bosses and quests from CMaNGOS
+      classic-db (GPL-3.0); WoW Forever's new dungeons and raids (bosses, loot,
+      quests, entrances) from Wowhead Forever's guides, December 2026, as facts in
+      our own words
+    DungeonQuestChains.lua - QuestieDB Forever (GPL-3), checked on Wowhead
+    ProfessionFees.lua - trainer fees and ranks from CMaNGOS classic-db (GPL-3.0),
+      vendor prices, reputation and specialization recipes from the client
+    GearWeights.lua - stat weights from Geared Forever 1.5 by fistedwaffles05
+      (GPL-3.0)
+    Enchants.lua, ItemSets.lua, FlightPaths.lua, MapOverlays.lua,
+      HunterPetSpells.lua - from the WoW Forever client (wago.tools)
+    ItemNames.lua - the client, CMaNGOS classic-db (GPL-3.0) and QuestieDB
+    HunterPets.lua, HunterPetTames.lua - families, abilities and tames following
+      wow-petopia.com/forever, spawns from QuestieDB Forever
+    PetTrainers.lua, MapLandmarks.lua - QuestieDB Forever (GPL-3) and the client
+    GatheringGuide.lua - OneForAll's own texts; the facts follow the
+      wow-professions.com WoW Forever guides
+    FavorCrates.lua - Waylaid Crate contents from Wowhead Forever tooltips and
+      players' reports
+    BossAbilities.lua - raid boss abilities: spell IDs from ForeverDungeons by
+      rakfunk_ (MIT, notice in THIRD_PARTY_LICENSES.txt), names from the client
+    BossInfo.lua, DungeonDropChance.lua - Wowhead Forever / Classic NPC and loot
+      data, and the foreverchanges.pro loot tables
+    DungeonEncounters.lua, DungeonLoadscreens.lua - the WoW Forever client
+      (the loading screen pictures are the game's own; OneForAll's three own
+      pictures are not included)
+    DungeonKeys.lua, ClassQuests.lua - QuestieDB Forever (GPL-3), OneForAll's texts
+    DungeonMapsExtras.lua - entrance, boss and statue positions seen in the game
+      (OneForAll's DungeonMapExtras.lua, without its room mask picture and
+      without the floors from Forever Simple World Map 0.81.4, which is not free
+      to share)
+    Armory.lua - item sets and reputation rewards from the client, Wowhead
+      Forever and QuestieDB Forever
+    BoeItems.lua - CMaNGOS classic-db (GPL-3.0) and QuestieDB Forever
+    BisLists.lua - the WoW Forever BiS lists of wowtbc.gg
+      (https://wowtbc.gg/warcraftforever/bis-list)
+  Code ported from OneForAll and fitted to Gilded Ledger (each file says so at
+  the top): QoLMore.lua (short green stats with OneForAll's English and German
+  patterns, ammo count, chat font size, game-setting switches, leftover quest
+  items), Account.lua (characters' bags, bank, gear, reputation - after
+  Characters.lua), window resizing in Screen.lua, guild attunement sharing in
+  World.lua (after Attune.lua), the Shipping Label bonus in Collect.lua (after
+  FavorCalc.lua), the boat timer arithmetic in Transport.lua (after
+  MapLandmarks.lua).
+
+Data.lua - profession leveling routes
+  Routes follow Wowhead's WoW Forever profession leveling guides
+  (https://www.wowhead.com/forever/profession-leveling-guides), with
+  alternative finishes from the gamertagmythras.com Forever guides (Tailoring).
+  Craft counts marked "Craft count estimated" in game are the addon's own
+  estimates.
+
+Gear planner item database (Data\ItemDB.lua, 2.52.0) - built by tools/itemdb.py from
+  wow-classic-items by Nakroma (MIT; Wowhead and Blizzard API data): every classic
+  piece of gear's stats, effects and where it comes from; and CMaNGOS classic-db
+  (GPL-3.0): who may wear it, item sets, random suffixes and their odds. Ideas for
+  scoring random rolls, procs and armor fit from GearQuest Forever by Henrik8210
+  (no license: none of its code or data is used).
+
+Artwork (Media\) - every texture was drawn for Gilded Ledger and is part of it
+  under the same GPL-3.0-or-later license. Icons shown from the game itself are
+  Blizzard Entertainment's.
+  The spec backdrops (Themes\<class>_<spec>\scene.blp) were painted for it from
+  scratch in code: shapes, light and fog, no outside pictures.
+
+
+READ AT RUN TIME FROM OTHER ADDONS (not included; install them yourself)
+-------------------------------------------------------------------------------
+Questie / QuestieDB (https://github.com/Questie/Questie, GPL-3)
+  Quests, NPCs, objects, items, spawns, drops and vendors behind the gear
+  sources, guides, trainers, flight masters, Library Books, dungeons, bosses,
+  attunements, zone levels, quest marks and tooltips. Gilded Ledger reads
+  Questie's database in your game; none of its data is copied into this addon.
+TradeSkillMaster (https://tradeskillmaster.com) - prices through its public API.
+Auctionator - prices and shopping lists through its public API.
+TomTom - optional waypoint arrow.
+
+
+IDEAS AND INSPIRATION
+-------------------------------------------------------------------------------
+OneForAll by Smoergi (GPL-3.0-or-later)
+  Besides the data files above, the everyday helpers, talent planner, Library
+  Books, Undermine Reals, Merchant's Favor, map pins, dungeon and attunement
+  pages, camping list, minimap button collector, quest marks and the
+  cheapest-path leveling planner were built after studying OneForAll. Their
+  code is Gilded Ledger's own; the talent planner also reads OneForAll build
+  strings so builds can be shared.
+Mastercraft by Shadowblade
+  The profession card, item tracker, cooldown list, trade board, fishing bar
+  and bank helpers take ideas from Mastercraft. Mastercraft is All Rights
+  Reserved: none of its code, routes, texts or data is in Gilded Ledger.
+Broke Goblin
+  Several 2.43.0 changes follow facts its notes record about the Forever client,
+  checked against Gilded Ledger's own code: the bank is a row of tabs, the
+  reagent bag is bag 5, auctions last 2, 8 or 24 hours, item search results
+  group identical listings, and sale mail can arrive before its invoice. The
+  wall price, the undercut watch's cancel rule, the vendor-or-auction line,
+  the 12-stack junk cap and the /gl layout check take ideas from it. In
+  2.44.0 its notes also showed the ruleset rules (C_GameRules) and telling the
+  goblin auction houses apart by auctioneer NPC id and zone map id (the ids are
+  the Classic-era ones from Wowhead and the Warcraft Wiki). Broke
+  Goblin is All Rights Reserved: none of its code or text is in Gilded Ledger.
+GearQuest Forever by Henrik8210
+  The character-sheet upgrade arrows, upgrades on creature tooltips, the
+  upgrade-in-your-bags card and the race, class and side checks on gear
+  sources take ideas from GearQuest. Its files carry no license, so none of
+  its code, lists or data is in Gilded Ledger.
+Talents Forever (https://talentsforever.com) and wowforevertalents.com
+  The talent planner imports build links from both sites. The talent trees in
+  TalentData.lua come from Talents Forever's published data (CC BY 4.0).
+
+
+IDEAS ONLY (no code, data or text used)
+-------------------------------------------------------------------------------
+The minimap sweep (NodeSweep.lua) borrows the idea of sliding the minimap under
+the mouse cursor for a moment from NodeRadar by ThPi. Gilded Ledger's version is
+written from scratch.
+
+The gold guide (GoldGuide.lua) sums up, in Gilded Ledger's own words, facts and
+figures reported by the sites listed in its Sources chapter (read 23 December 2026).
+No text from them is copied.
+
+The Lockpicking route (Data\LockRoute.lua) sums up, in Gilded Ledger's own words,
+facts and box coordinates from wowhandbook.com, ConquestCapped, Warcraft Tavern,
+wowforever.gg (Atlas), wow-forever.gg, foreverquestlog.com, outof.games, forg.gg and
+players' comments on Wowhead (read 21 December 2026). Coordinates are facts about the
+game; no text is copied.
+
+The 1.60.2 fixes in 2.41.0 follow facts about the game's programming interface listed
+on the Warcraft Wiki (Patch 1.60.1/API changes, Patch 1.60.2/API changes) and in the
+public ForeverPlusPlus notes on the Forever API. No code from them is used.
+
+GAME
+-------------------------------------------------------------------------------
+World of Warcraft and WoW Forever, their names, data and icons are
+Blizzard Entertainment's. Gilded Ledger is a fan-made addon and is not made or
+endorsed by Blizzard Entertainment.
+
+MOUNTS (2.43.0)
+  The Mounts page's list (Data/Mounts.lua) is written in the addon's own words
+  from community guides read on 23 December 2026: Zockify, wowforever.be,
+  wow-boost.com, Skycoach, Overgear, ExpCarry, WowVendor, Gamingcy, EpicCarry,
+  MMOnster, Method, Warcraft Tavern, Icy Veins, Conquest Capped, the Warcraft
+  Wiki (Forever mounts) and Blizzard's hotfix notes (18 December). Where they
+  disagree, the page says so.
+GROUP FINDER (2.48.0)
+  How WoW Forever's group finding works (a Classic-style Group Finder board, no
+  automatic dungeon finder) from guides read on 23 December 2026:
+  wowforevertierlist.com, theforeverguides.com, lfghub.gg, wowforeverclasses.com,
+  gamer.org, leprestore.com and lfcarry.com. The words players use for each
+  dungeon are common chat shorthand, written out by hand.
+FISHING (2.45.0)
+  Data/FishingGuide.lua is written in the addon's own words from guides read on
+  23 December 2026: Warcraft Tavern (Forever fishing overview and leveling:
+  zone skill tiers, ranks, pools and cooking route), outof.games (Forever's
+  fishing trainers and their coordinates), classicwowforever.com (poles,
+  lures, boosts, camp objects, Extravaganza), bytetavern.com, Zockify and
+  WowVendor (Forever's changes), Blizzard Watch (catches per skill point) and
+  the Warcraft Wiki. How other Forever fishing addons describe one-key fishing
+  and the hidden bite (Campfire Angler, EasyFishing, ReelKit, Better Fishing)
+  gave the approach; none of their code is used.
+BLACKWATER (2.43.0)
+  The neutral auction houses' towns and 15% cut: Fingerlakes1, Power Up
+  Gaming, Conquest Capped, wow.gg and Final Boss guides.

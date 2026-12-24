@@ -1,0 +1,163 @@
+ProfessionData.lua: WoW Forever profession data embedded from Merchant's Favor (OneForAll),
+derived from ProfessionDB / LibProfessionDB data.
+
+MIT License
+
+Copyright (c) 2026 Pimptasty
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+-------------------------------------------------------------------------------
+TalentData.lua: talent layouts from Talents Forever (https://talentsforever.com/data.json),
+via OneForAll by Smoergi (GPL-3.0-or-later). Talents Forever publishes this data under the
+Creative Commons Attribution 4.0 International license (CC BY 4.0,
+https://creativecommons.org/licenses/by/4.0/). Attribution: Talents Forever. Changes: converted to a
+Lua table by OneForAll; loaded under Gilded Ledger's namespace.
+
+TalentSpellIDs.lua, DungeonInfo.lua, ForeverData.lua: from OneForAll by Smoergi, licensed under the
+GNU General Public License v3 or later (full text in LICENSE.txt).
+
+-------------------------------------------------------------------------------
+Data\SkyborneSpots.lua: spot positions from "Skyborne Leyline & Convergence Marker" by tr0tsky, MIT License, via
+OneForAll. Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and
+this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED
+"AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
+
+Data\TransportTimes.lua (Azeroth Tripview by Cloverdev), Data\ZoneTransitions.lua (Carbonite), and every other file in
+Data\ (OneForAll by Smoergi; QuestieDB Forever): GNU General Public License v3 or later, full text in LICENSE.txt.
+
+-------------------------------------------------------------------------------
+Data\DungeonMaps.lua: dungeon map layouts from Forever Simple World Map 0.30.2 by Tarolg,
+via OneForAll by Smoergi. Only the parts of version 0.30.2 are included.
+
+MIT License
+
+Copyright (c) Tarolg
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+-------------------------------------------------------------------------------
+Data\DungeonRoutes.lua: the built-in routes of Forever Dungeon Routes by Checkov23, via
+OneForAll by Smoergi, converted to map yards.
+
+MIT License
+
+Copyright (c) Checkov23
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+-------------------------------------------------------------------------------
+Data\DungeonMapsRaids.lua (raid boss spots, from Forever Dungeon Routes 1.7.0 by Checkov23),
+Data\GearWeights.lua (Geared Forever 1.5 by fistedwaffles05), Data\ProfessionFees.lua,
+Data\DungeonWings.lua, Data\DungeonMapNPCs.lua, Data\ItemNames.lua (CMaNGOS classic-db) and
+the QuestieDB-based files: licensed under the GNU General Public License v3, the same license
+as Gilded Ledger (full text in LICENSE.txt).
+
+-------------------------------------------------------------------------------
+Data\BossAbilities.lua: the spell IDs of the raid boss abilities from ForeverDungeons by rakfunk_,
+via OneForAll by Smoergi.
+
+MIT License
+
+Copyright (c) rakfunk_
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Data\ItemDB.lua (the gear planner's item database, 2.52.0): item stats, effects and sources from
+wow-classic-items by Nakroma (https://github.com/nexus-devs/wow-classic-items), under the MIT License:
+
+MIT License
+
+Copyright (c) 2019 Nakroma
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Allowed classes and races, item sets, random-suffix ids and their odds, and proc rates in the same file are from
+CMaNGOS classic-db (https://github.com/cmangos/classic-db): GNU General Public License v3, full text in LICENSE.txt.
+World of Warcraft content is Blizzard Entertainment's.

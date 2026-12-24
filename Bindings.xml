@@ -1,0 +1,10 @@
+<!-- Gilded Ledger. Copyright (C) 2026 Flint. SPDX-License-Identifier: GPL-3.0-or-later. See LICENSE.txt. -->
+<Bindings>
+  <Binding name="GILDEDLEDGER_TOGGLE" header="GILDEDLEDGER" category="ADDONS">GildedLedger.UI:Toggle()</Binding>
+  <Binding name="GILDEDLEDGER_TOOLS" category="ADDONS">GildedLedger.UI:Show("tools")</Binding>
+  <Binding name="GILDEDLEDGER_ASK" category="ADDONS">GildedLedger.Assistant.Toggle()</Binding>
+  <Binding name="CLICK GildedLedgerPickButton:LeftButton" category="ADDONS"/>
+  <Binding name="CLICK GildedLedgerDisenchantButton:LeftButton" category="ADDONS"/>
+  <Binding name="CLICK GildedLedgerFishKey:LeftButton" category="ADDONS"/>
+  <Binding name="CLICK GildedLedgerBuffButton:LeftButton" category="ADDONS"/>
+</Bindings>

@@ -1,0 +1,232 @@
+-- Gilded Ledger, an all-in-one addon for WoW Forever. Copyright (C) 2026 Flint.
+-- SPDX-License-Identifier: GPL-3.0-or-later
+-- Free software under the GNU General Public License, version 3 or (at your option) any later version.
+-- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
+-- Disenchant values: what a green, blue or purple piece of gear breaks down into, priced from the auction house.
+-- Results go by ITEM level (not the level needed to wear it), following foreverdb.net's Forever tables, which use
+-- Classic data. On Forever any Enchanting skill can disenchant any item. One disenchant is random, so every value
+-- is the average of many: chance x average count x material price.
+local _, GL = ...
+local DE = { cache = {}, dirty = true }
+GL.Disenchant = DE
+
+local MATS = {
+  [10940] = "Strange Dust", [11083] = "Soul Dust", [11137] = "Vision Dust", [11176] = "Dream Dust", [16204] = "Illusion Dust",
+  [10938] = "Lesser Magic Essence", [10939] = "Greater Magic Essence", [10998] = "Lesser Astral Essence",
+  [11082] = "Greater Astral Essence", [11134] = "Lesser Mystic Essence", [11135] = "Greater Mystic Essence",
+  [11174] = "Lesser Nether Essence", [11175] = "Greater Nether Essence", [16202] = "Lesser Eternal Essence",
+  [16203] = "Greater Eternal Essence",
+  [10978] = "Small Glimmering Shard", [11084] = "Large Glimmering Shard", [11138] = "Small Glowing Shard",
+  [11139] = "Large Glowing Shard", [11177] = "Small Radiant Shard", [11178] = "Large Radiant Shard",
+  [14343] = "Small Brilliant Shard", [14344] = "Large Brilliant Shard", [20725] = "Nexus Crystal",
+}
+DE.MATS = MATS
+DE.ORDER = { 10940, 10938, 10939, 10998, 10978, 11083, 11082, 11084, 11134, 11138, 11137, 11135, 11139, 11174, 11177,
+             11176, 11175, 11178, 16202, 14343, 16204, 16203, 14344, 20725 }
+for id, n in pairs(MATS) do GL.Items[id] = GL.Items[id] or { n = n } end
+
+-- green gear: highest item level, dust (id, min, max), essence (id, min, max), shard id,
+-- then chances for armor (dust, essence, shard) and for weapons (dust, essence, shard)
+local GREEN = {
+  { 15, 10940, 1, 2, 10938, 1, 2, nil,   .80, .20, 0,   .20, .80, 0 },
+  { 20, 10940, 2, 3, 10939, 1, 2, 10978, .75, .20, .05, .20, .75, .05 },
+  { 25, 10940, 4, 6, 10998, 1, 2, 10978, .75, .15, .10, .15, .75, .10 },
+  { 30, 11083, 1, 2, 11082, 1, 2, 11084, .75, .20, .05, .20, .75, .05 },
+  { 35, 11083, 2, 5, 11134, 1, 2, 11138, .75, .20, .05, .20, .75, .05 },
+  { 40, 11137, 1, 2, 11135, 1, 2, 11139, .75, .20, .05, .20, .75, .05 },
+  { 45, 11137, 2, 5, 11174, 1, 2, 11177, .75, .20, .05, .20, .75, .05 },
+  { 50, 11176, 1, 2, 11175, 1, 2, 11178, .75, .20, .05, .20, .75, .05 },
+  { 55, 11176, 2, 5, 16202, 1, 2, 14343, .75, .20, .05, .22, .75, .03 },
+  { 60, 16204, 1, 2, 16203, 1, 2, 14344, .75, .20, .05, .22, .75, .03 },
+  { 999, 16204, 2, 5, 16203, 2, 3, 14344, .75, .20, .05, .22, .75, .03 },
+}
+-- weapons from item level 61 give exactly 2 Greater Eternal Essence
+local WEAPON_TOP_ESSENCE = { 2, 2 }
+-- blue gear: highest item level, shard. From 66 up there is also a 0.5% chance of a Nexus Crystal.
+local BLUE = { { 25, 10978 }, { 30, 11084 }, { 35, 11138 }, { 40, 11139 }, { 45, 11177 }, { 50, 11178 }, { 55, 14343 }, { 999, 14344 } }
+-- purple gear: highest item level, result, fewest, most. Weapon bands sit one level higher than armor.
+local PURPLE_ARMOR = { { 45, 11177, 2, 4 }, { 50, 11178, 2, 4 }, { 55, 14343, 2, 4 }, { 60, 20725, 1, 1 }, { 999, 20725, 1, 2 } }
+local PURPLE_WEAPON = { { 46, 11177, 2, 4 }, { 51, 11178, 2, 4 }, { 55, 14343, 2, 4 }, { 60, 20725, 1, 1 }, { 999, 20725, 1, 2 } }
+local function row(tbl, ilvl) for _, r in ipairs(tbl) do if ilvl <= r[1] then return r end end end
+
+-- What one disenchant gives on average: { { itemID, chance, average count, min, max }, ... }
+function DE:Outcomes(quality, ilvl, weapon)
+  if quality == 2 then
+    local r = row(GREEN, ilvl)
+    local o = weapon and 12 or 9
+    local eLo, eHi = r[6], r[7]
+    if weapon and r[1] == 999 then eLo, eHi = WEAPON_TOP_ESSENCE[1], WEAPON_TOP_ESSENCE[2] end
+    local out = {
+      { r[2], r[o], (r[3] + r[4]) / 2, r[3], r[4] },
+      { r[5], r[o + 1], (eLo + eHi) / 2, eLo, eHi },
+    }
+    if r[8] and r[o + 2] > 0 then out[3] = { r[8], r[o + 2], 1, 1, 1 } end
+    return out
+  elseif quality == 3 then
+    local r = row(BLUE, ilvl)
+    if ilvl >= 66 then return { { 14344, .995, 1, 1, 1 }, { 20725, .005, 1, 1, 1 } } end
+    return { { r[2], 1, 1, 1, 1 } }
+  elseif quality == 4 then
+    local r = row(weapon and PURPLE_WEAPON or PURPLE_ARMOR, ilvl)
+    return { { r[2], 1, (r[3] + r[4]) / 2, r[3], r[4] } }
+  end
+end
+
+-- What a material really sells for: the average of the cheapest 15% of everything listed (as forevermastery.com
+-- prices it). One stray cheap listing doesn't drag the value down, and one expensive stack doesn't push it up.
+-- Returns that price, the lowest listing, and whether only the lowest listing was known (no full price levels).
+local SHARE = 0.15
+function DE:Price(id)
+  local e = GL.Lowest(id)
+  if GL.TSM:Prefer(e) then
+    local v = GL.OutsidePrice(id)
+    if v then return v, v, true end
+  end
+  if not e or not e.min then return end
+  local depth = e.depth
+  if not depth or #depth == 0 then return e.min, e.min, true end
+  local listed = 0
+  for _, t in ipairs(depth) do listed = listed + t[2] end
+  local want = math.max(1, math.ceil(math.max(e.qty or 0, listed) * SHARE))
+  local got, cost = 0, 0
+  for _, t in ipairs(depth) do
+    local q = math.min(t[2], want - got)
+    got, cost = got + q, cost + q * t[1]
+    if got >= want then break end
+  end
+  return math.floor(cost / got), e.min, false
+end
+
+-- Average value of one disenchant before the auction cut. nil when a likely result has no price.
+-- Rare results (shards on greens, crystals on blues) with no price count as nothing and set `partial`.
+function DE:Value(outcomes)
+  local total, partial = 0, false
+  for _, o in ipairs(outcomes) do
+    local p = self:Price(o[1])
+    if p then total = total + p * o[2] * o[3]
+    elseif o[2] >= 0.15 then return nil, true, o[1]
+    else partial = true end
+  end
+  return math.floor(total), partial
+end
+
+-- Lowest and highest result of a single disenchant (only priced results count).
+function DE:Range(outcomes)
+  local lo, hi
+  for _, o in ipairs(outcomes) do
+    local p = self:Price(o[1])
+    if p then
+      local a, b = p * o[4], p * o[5]
+      if o[2] >= 0.15 and (not lo or a < lo) then lo = a end
+      if not hi or b > hi then hi = b end
+    end
+  end
+  return lo and math.floor(lo), hi and math.floor(hi)
+end
+
+local EXCLUDED = { INVTYPE_BODY = true, INVTYPE_TABARD = true, INVTYPE_BAG = true, INVTYPE_AMMO = true, INVTYPE_QUIVER = true }
+
+-- Quality, item level and type of an auction entry; nil while the item is still loading or can't be disenchanted.
+function DE:Info(e)
+  local fn = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  if not fn then return end
+  local name, _, quality, level, _, _, _, _, equipLoc, _, sell, classID = fn(e.link or e.itemID)
+  if not name then GL.Load(e.itemID); return end
+  if not (classID == 2 or classID == 4) or not quality or quality < 2 or quality > 4 or EXCLUDED[equipLoc] or not equipLoc or equipLoc == "" then
+    return false
+  end
+  local ilvl = (e.itemLevel or 0) > 0 and e.itemLevel or level or 0
+  return { quality = quality, ilvl = ilvl, weapon = classID == 2, sell = sell or 0 }
+end
+
+-- Value per item after the auction cut, for an auction entry. Used by the scanner to pick what to check.
+function DE:NetValue(e)
+  local info = self:Info(e)
+  if not info then return end
+  local v = self:Value(self:Outcomes(info.quality, info.ilvl, info.weapon))
+  return v and math.floor(v * (1 - GL.Cut() / 100))
+end
+
+local MAX_UNITS = 50
+-- Every listing below the item's disenchant value.
+function DE.Flip(tiers, net)
+  local units, cost, maxUnit = 0, 0, 0
+  for _, t in ipairs(tiers or {}) do
+    if t[1] >= net or units >= MAX_UNITS then break end
+    local q = math.min(t[2], MAX_UNITS - units)
+    units, cost, maxUnit = units + q, cost + t[1] * q, t[1]
+  end
+  if units > 0 then
+    return { kind = "Disenchant", units = units, cost = cost, maxUnit = maxUnit, sellAt = net, profit = net * units - cost, conf = "Average" }
+  end
+end
+
+function DE:Compute()
+  local market, out = GL:Market(), {}
+  local cut = GL.Cut() / 100
+  local stats = { checked = 0, loading = 0, unpriced = 0 }
+  local keys = GL.ListOf(market.items)
+  for _, key in ipairs(keys) do
+    GL.Yield()
+    local e = market.items[key]
+    local info = e and not MATS[e.itemID] and self:Info(e)
+    if info == nil and e and not MATS[e.itemID] then stats.loading = stats.loading + 1 end
+    if info then
+      stats.checked = stats.checked + 1
+      local outcomes = self:Outcomes(info.quality, info.ilvl, info.weapon)
+      local gross, partial = self:Value(outcomes)
+      if not gross then stats.unpriced = stats.unpriced + 1
+      else
+        local net = math.floor(gross * (1 - cut))
+        -- selling to a vendor pays more: that is a vendor flip, not a disenchant
+        -- without the full listings, only the cheapest one is known for sure
+        local deal = net > info.sell and DE.Flip(e.depth or { { e.min, 1 } }, net)
+        if deal and deal.profit >= GL.settings.minProfit then
+          deal.key, deal.itemID, deal.ref, deal.samples = key, e.itemID, net, 0
+          GL.Flips.Describe(deal, e)
+          -- after Describe, which fills in name, icon and link but has its own idea of quality
+          deal.quality, deal.ilvl, deal.weapon, deal.outcomes, deal.gross, deal.partial = info.quality, info.ilvl, info.weapon, outcomes, gross, partial
+          deal.sell, deal.unconfirmed = info.sell, not e.depth
+          deal.roi = deal.cost > 0 and deal.profit / deal.cost or 0
+          out[#out + 1] = deal
+        end
+      end
+    end
+  end
+  return out, stats
+end
+
+GL.Focus("disenchant", function()
+  local UI = GL.UI
+  return UI and UI.frame and UI.frame:IsShown() and UI.current == "dis" or false
+end)
+function DE:Refresh()
+  if self.running and GL.jobs.disenchant and (not self.dirty or self.itemsOnly or GL.Scanner.state ~= "idle") then return end
+  self.running, self.dirty, self.itemsOnly = true, false, false
+  GL.Run("disenchant", function()
+    self.cache, self.stats = self:Compute()
+    self.running = false
+    GL:Fire("DISENCHANT_READY")
+  end)
+end
+
+local QUALITY = { Green = 2, Blue = 3, Purple = 4 }
+-- opts: quality ("All", "Green", "Blue", "Purple"), search, sort ("profit", "cost", "value"), desc
+function DE:Query(opts)
+  if self.dirty then self:Refresh() end
+  local out, needle, q = {}, (opts.search or ""):lower(), QUALITY[opts.quality or "All"]
+  for _, d in ipairs(self.cache) do
+    if (not q or d.quality == q) and (needle == "" or (d.name or ""):lower():find(needle, 1, true)) then out[#out + 1] = d end
+  end
+  local field, desc = opts.sort or "profit", opts.desc ~= false
+  table.sort(out, function(a, b)
+    local x, y = a[field] or 0, b[field] or 0
+    if x == y then return (a.name or "") < (b.name or "") end
+    if desc then return x > y end
+    return x < y
+  end)
+  return out
+end
+
+GL:On("DATA_CHANGED", function() DE.dirty, DE.itemsOnly = true, false end)
+GL:On("ITEM_LOADED", function() DE.itemsOnly = not DE.dirty or DE.itemsOnly; DE.dirty = true end)
