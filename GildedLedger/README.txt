@@ -1,4 +1,4 @@
-GILDED LEDGER 2.64.0 - for World of Warcraft: Forever (interface 16001)
+GILDED LEDGER 2.65.0 - for World of Warcraft: Forever (interface 16001)
 Copyright (C) 2026 Flint. Free software under the GPL-3.0-or-later (LICENSE.txt). Sources and thanks: CREDITS.txt.
 
 INSTALL
@@ -1451,3 +1451,16 @@ ONEFORALL'S DATA, PART THREE (2.21)  -  more of the Data\ folder, see CREDITS.tx
     move the mouse). A window lists the frames under the cursor and whose they are (Gilded Ledger, another addon or
     the game world), what your left and right buttons are bound to right now, whether a spell is waiting for a
     target or something is on the cursor, and the fishing keys. Ctrl+C copies it.
+
+2.65.0  -  the vendor window
+  Talking to a vendor opens Gilded Ledger's shop window in place of the game's:
+    - every item in one list with a search box: icon, name, price, stock left, how many you have, "can't use" in red
+    - 1x, 5x, or type an amount and press Buy (or Enter). "x" counts what the vendor sells at once: arrows come 200
+      at a time, so 1x is 200. Big amounts are bought one stack at a time, a moment apart, and stop if you run out of
+      money or bag room. Hover a button for the total cost. Right-click a row buys 1x; Shift-click links the item.
+    - Buyback tab, a Repair button with the cost, and Sell junk.
+  The game's window stays open behind it, out of sight, so right-click selling from your bags and everything else
+    works as before. Hold Shift while talking to the vendor, or click "Game window", for the game's own; turn it
+    off in Home > Tools ("Vendor window").
+  Fixed: buying a shopping list from a vendor asked for too many of items sold several at a time (20 arrows wanted
+    was asked for as 20 stacks).

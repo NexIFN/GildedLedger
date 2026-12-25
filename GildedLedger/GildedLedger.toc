@@ -2,7 +2,7 @@
 ## Title: |cffffd36aGilded Ledger|r
 ## Notes: All-in-one for WoW Forever: auction flips, crafting profit, cheapest profession leveling, gear, alts and everyday helpers
 ## OptionalDeps: QuestieDB, Questie, TradeSkillMaster
-## Version: 2.64.0
+## Version: 2.65.0
 ## Author: Flint
 ## X-License: GPL-3.0-or-later
 ## X-Credits: see CREDITS.txt
@@ -182,6 +182,7 @@ ToolsUI.lua
 Actions.lua
 Buffer.lua
 LootRoll.lua
+VendorUI.lua
 XPBar.lua
 XPBarUI.lua
 Assistant.lua

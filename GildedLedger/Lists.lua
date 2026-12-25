@@ -206,15 +206,12 @@ function Lists:AtVendor(plan)
 end
 
 function Lists:BuyFromVendor(rows)
+  -- 2.65.0: through the vendor window's buyer. A list counts items; an item sold 5 at a time is bought in lots
+  -- (it used to ask the game for that many lots: 20 arrows wanted became 20 stacks).
   for _, r in ipairs(rows) do
-    local left = r.count
-    local most = (GetMerchantItemMaxStack and GetMerchantItemMaxStack(r.index)) or left
-    while left > 0 and most > 0 do
-      local n = math.min(left, most)
-      BuyMerchantItem(r.index, n)
-      left = left - n
-    end
-    if GL.Ledger then GL.Ledger:Add("vendor", r.id, nil, r.count, r.cost, "shopping list") end
+    local info = GL.MerchantInfo(r.index)
+    local per = math.max(info and info.stackCount or 1, 1)
+    GL.VendorUI.Buy(r.index, math.ceil(r.count / per), "shopping list")
   end
 end
 

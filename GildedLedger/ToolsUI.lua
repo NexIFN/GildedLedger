@@ -109,6 +109,9 @@ T.COLUMNS = {
       "What happens when something to disenchant lands in your bags: a small button, the window opens by itself, or nothing." },
     { "two", "Auction scan", { "Scan", function() GL.Scanner:Start() end }, { "Stop", function() GL.Scanner:Stop("Stopped.") end },
       "Scan the auction house (open it first)." },
+    { icon = "INV_Misc_Bag_07", "go", function() return "Vendor window: " .. onOff(GL.settings.vendorUI ~= false) end, function()
+        GL.settings.vendorUI = GL.settings.vendorUI == false end,
+      "Gilded Ledger's shop window with 1x / 5x / any amount, in place of the game's. Hold Shift while talking to a vendor for the game's own." },
   } },
   { title = "Lists", rows = {
     { "two", function() return ("Junk list (%d)"):format(count(GL.QoL.JunkList())) end,
