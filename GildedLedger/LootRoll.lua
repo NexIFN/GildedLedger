@@ -266,7 +266,7 @@ local function newCard()
   c.star = text(c, 10, { 0.45, 0.9, 0.55, 1 }, "CENTER"); c.star:SetText("suggested")
   -- 2.61.0: everyone's choices and rolls, in two columns under the buttons (or in their place once you've chosen)
   c.rows = {}
-  c.rollHead = text(c, 10, C.muted); c.rollHead:SetWidth(CARD_W - 80)
+  c.rollHead = text(c, 12, C.muted); c.rollHead:SetWidth(CARD_W - 80)
   c.more = text(c, 10, C.muted)
   c.close = button(c, "x", 20, 18, function() if c.d then LR.Remove(c.d.rollID) end end)
   c.close:SetPoint("TOPRIGHT", -8, -30); c.close:Hide()
@@ -279,7 +279,7 @@ local function newCard()
     local left = d.rollID > 0 and GetLootRollTimeLeft and GetLootRollTimeLeft(d.rollID) or math.max(0, d.ends - GetTime() * 1000)
     local frac = d.total > 0 and math.max(0, math.min(1, left / d.total)) or 0
     self.bar:SetWidth(math.max(1, (CARD_W - 28) * frac))
-    self.time:SetText(d.doneAt and "" or ("%ds"):format(math.ceil(left / 1000)))
+    self.time:SetText(("%ds"):format(d.doneAt and math.max(0, math.ceil(d.doneAt + LR.KEEP - GetTime())) or math.ceil(left / 1000)))
     self.bar:SetShown(not d.doneAt); self.track:SetShown(not d.doneAt)
     -- a finished roll stays up a little so you can see who got it; one that ended with no result goes sooner
     local now = GetTime()
@@ -332,22 +332,38 @@ function LR.Show(d)
 end
 
 -- ------------------------------------------------------------------ 2.61.0: everyone's rolls
-LR.KEEP, LR.KEEP_NO_RESULT = 20, 30   -- seconds a finished roll stays up
+LR.KEEP, LR.KEEP_NO_RESULT = 5, 15   -- seconds the card stays once the result is in (2.69.0), or when none ever came
 LR.MAX_ROWS = 10
 local RANK = { [LR.NEED] = 4, [LR.DE] = 2, [LR.GREED] = 3, [LR.PASS] = 1 }
 local CHOICE_COL = { [LR.NEED] = "|cff73e68c", [LR.GREED] = "|cffffd36a", [LR.DE] = "|cffb48cff", [LR.PASS] = "|cff9a8f80" }
+local function base(name) return (tostring(name or ""):match("^[^-]+")) or name end
+-- the name as shown: all of it, realm too for someone from another realm (your own realm is left off)
+function LR.FullName(name)
+  local first, realm = tostring(name or "?"):match("^([^-]+)%-(.+)$")
+  if not first then return name end
+  local mine = (GetNormalizedRealmName and GetNormalizedRealmName()) or (GetRealmName and GetRealmName())
+  return mine and mine ~= "" and realm == mine:gsub("[%s%-]", "") and first or name
+end
 function LR.AddRoll(d, who, choice, roll)
   d.rolls = d.rolls or {}
+  who = LR.FullName(who)
   local me = UnitName and UnitName("player")
   for _, r in ipairs(d.rolls) do
-    if r.who == who then
+    if r.who == who or (base(r.who) == base(who) and (r.who == base(who) or who == base(who))) then
+      if #who > #r.who then if d.winner == r.who then d.winner = who end r.who = who end
       r.choice = choice or r.choice; r.roll = roll or r.roll
       return r
     end
   end
-  local r = { who = who, choice = choice, roll = roll, me = who == me }
+  local r = { who = who, choice = choice, roll = roll, me = base(who) == me }
   d.rolls[#d.rolls + 1] = r
   return r
+end
+-- the result is in: who won, with their line (made if nobody saw them roll); the closing clock starts once
+function LR.SetWinner(d, who, choice, roll)
+  local w = LR.AddRoll(d, who, choice, roll)
+  d.winner, d.winnerRoll = w.who, w
+  d.doneAt = d.doneAt or GetTime()
 end
 local function nameCol(who)
   local ok, _, cls = pcall(function() return UnitClass(who) end)
@@ -375,36 +391,45 @@ function LR.PaintRolls(c)
   local head
   if d.winner then
     local w = d.winnerRoll
-    head = ("|cffffd36aWon by %s%s|r"):format(d.winner == (UnitName and UnitName("player")) and "you" or d.winner,
-      w and (" - %s %d"):format(LABEL[w.choice] or "", w.roll or 0) or "")
+    head = ("|cffffd36aWon by %s%s|r"):format(w and w.me and "you" or d.winner,
+      w and (w.choice or w.roll) and (" - %s%s"):format(LABEL[w.choice] or "rolled", w.roll and (" " .. w.roll) or "") or "")
   elseif d.allPassed then head = "|cff9a8f80Everyone passed|r"
   elseif #list > 0 then head = chosen and ("You chose %s%s|r - waiting for the others"):format(CHOICE_COL[d.chosen] or "", LABEL[d.chosen] or "?") or "Rolls so far"
   end
   if chosen and d.chosen and not d.winner and not d.allPassed and #list > 0 and not head then head = "" end
   c.rollHead:ClearAllPoints(); c.rollHead:SetPoint("TOPLEFT", 64, top)
   c.rollHead:SetText(head or ""); c.rollHead:SetShown(head ~= nil)
-  local y0 = top - (head and 16 or 0)
+  local y0 = top - (head and 20 or 0)
+  local ROW = 17
   for i = 1, math.max(shown, #c.rows) do
     local fs = c.rows[i]
-    if not fs and i <= shown then fs = text(c, 11, C.text); fs:SetWidth((CARD_W - 84) / 2); c.rows[i] = fs end
+    if not fs and i <= shown then
+      fs = text(c, 12, C.text)          -- the name: as wide as it needs to be, never cut off
+      fs.pick = text(c, 12, C.text, "RIGHT"); fs.pick:SetWidth(76)
+      fs.num = text(c, 13, C.text, "RIGHT"); fs.num:SetWidth(34)
+      c.rows[i] = fs
+    end
     if fs then
       local r = list[i]
-      if i <= shown and r then
-        local colI, line = (i - 1) % 2, math.floor((i - 1) / 2)
-        fs:ClearAllPoints(); fs:SetPoint("TOPLEFT", 64 + colI * ((CARD_W - 84) / 2 + 4), y0 - line * 16)
-        local nm = r.me and "You" or r.who
-        local mark = (d.winner and r.who == d.winner) and "|cffffd36a* |r" or ""
-        fs:SetText(("%s%s%s|r  %s%s|r%s"):format(mark, nameCol(r.who), nm, CHOICE_COL[r.choice] or "|cffb39e7d", r.choice and LABEL[r.choice] or "...",
-          r.roll and ("  |cffffffff%d|r"):format(r.roll) or ""))
-        fs:Show()
-      else fs:Hide() end
+      local on = i <= shown and r ~= nil
+      if on then
+        local y = y0 - (i - 1) * ROW
+        local won = d.winner and r.who == d.winner
+        fs:ClearAllPoints(); fs:SetPoint("TOPLEFT", 64, y)
+        fs.num:ClearAllPoints(); fs.num:SetPoint("TOPRIGHT", c, "TOPRIGHT", -16, y)
+        fs.pick:ClearAllPoints(); fs.pick:SetPoint("TOPRIGHT", c, "TOPRIGHT", -54, y)
+        fs:SetText(("%s%s%s|r"):format(won and "|cffffd36a* |r" or "", nameCol(r.who), r.me and "You" or r.who))
+        fs.pick:SetText((CHOICE_COL[r.choice] or "|cffb39e7d") .. (r.choice and LABEL[r.choice] or "...") .. "|r")
+        fs.num:SetText(r.roll and ((won and "|cffffd36a" or "|cffffffff") .. r.roll .. "|r") or (r.choice and r.choice ~= LR.PASS and "|cff8a7a62...|r" or ""))
+      end
+      fs:SetShown(on); fs.pick:SetShown(on); fs.num:SetShown(on)
     end
   end
-  c.more:ClearAllPoints(); c.more:SetPoint("TOPLEFT", 64, y0 - math.ceil(shown / 2) * 16)
+  c.more:ClearAllPoints(); c.more:SetPoint("TOPLEFT", 64, y0 - shown * ROW)
   c.more:SetText(#list > shown and ("and %d more"):format(#list - shown) or ""); c.more:SetShown(#list > shown)
   c.close:SetShown(chosen)
-  local lines = math.ceil(shown / 2) + (#list > shown and 1 or 0)
-  local need = -y0 + lines * 16 + 22
+  local lines = shown + (#list > shown and 1 or 0)
+  local need = -y0 + lines * ROW + 20
   c.h = math.max(chosen and 96 or CARD_H, (shown > 0 or head) and need or 0)
   c:SetHeight(c.h)
   layout()
@@ -412,7 +437,20 @@ end
 
 -- the game's loot messages, turned back into who chose what and who rolled what. The patterns come from the
 -- game's own text (so they follow the client's language), with the English as a fallback.
+-- On Forever most of them start with a link to the loot history ("|HlootHistory:12|h[Loot]|h: Need Roll - 87 for ..."),
+-- which holds a number of its own: that part is taken off both the format and the message (2.69.0).
 local MSGS = {   -- (in the order they're tried: the most specific first)
+  -- with "Detailed Loot Information" off, the game only says who won, and with what
+  { "LOOT_ROLL_YOU_WON_NO_SPAM_NEED", "You (Need - %d, Main-Spec) Won: %s", "won", LR.NEED, { "roll", "item" }, true },
+  { "LOOT_ROLL_YOU_WON_NO_SPAM_NEED_OFF_SPEC", "You (Need - %d, Off-Spec) Won: %s", "won", LR.NEED, { "roll", "item" }, true },
+  { "LOOT_ROLL_YOU_WON_NO_SPAM_GREED", "You (Greed - %d) Won: %s", "won", LR.GREED, { "roll", "item" }, true },
+  { "LOOT_ROLL_YOU_WON_NO_SPAM_DE", "You (Disenchant - %d) Won: %s", "won", LR.DE, { "roll", "item" }, true },
+  { "LOOT_ROLL_WON_NO_SPAM_NEED", "%s (Need - %d, Main-Spec) Won: %s", "won", LR.NEED, { "who", "roll", "item" } },
+  { "LOOT_ROLL_WON_NO_SPAM_NEED_OFF_SPEC", "%s (Need - %d, Off-Spec) Won: %s", "won", LR.NEED, { "who", "roll", "item" } },
+  { "LOOT_ROLL_WON_NO_SPAM_GREED", "%s (Greed - %d) Won: %s", "won", LR.GREED, { "who", "roll", "item" } },
+  { "LOOT_ROLL_WON_NO_SPAM_DE", "%s (Disenchant - %d) Won: %s", "won", LR.DE, { "who", "roll", "item" } },
+  { "LOOT_ROLL_NEED_SELF_OFF_SPEC", "You have selected Need for: %s", "choice", LR.NEED, { "item" }, true },
+  { "LOOT_ROLL_ROLLED_NEED_ROLE_BONUS", "Need Roll - %d for %s by %s + Role Bonus", "roll", LR.NEED, { "roll", "item", "who" } },
   { "LOOT_ROLL_NEED_SELF", "You have selected Need for: %s", "choice", LR.NEED, { "item" }, true },
   { "LOOT_ROLL_GREED_SELF", "You have selected Greed for: %s", "choice", LR.GREED, { "item" }, true },
   { "LOOT_ROLL_DISENCHANT_SELF", "You have selected Disenchant for: %s", "choice", LR.DE, { "item" }, true },
@@ -425,6 +463,7 @@ local MSGS = {   -- (in the order they're tried: the most specific first)
   { "LOOT_ROLL_ROLLED_NEED", "Need Roll - %d for %s by %s", "roll", LR.NEED, { "roll", "item", "who" } },
   { "LOOT_ROLL_ROLLED_GREED", "Greed Roll - %d for %s by %s", "roll", LR.GREED, { "roll", "item", "who" } },
   { "LOOT_ROLL_ROLLED_DE", "Disenchant Roll - %d for %s by %s", "roll", LR.DE, { "roll", "item", "who" } },
+  { "LOOT_ROLL_LOST_ROLL", "You have rolled %s - %d for: %s", "roll", nil, { "how", "roll", "item" }, true },
   { "LOOT_ROLL_NEED", "%s has selected Need for: %s", "choice", LR.NEED, { "who", "item" } },
   { "LOOT_ROLL_GREED", "%s has selected Greed for: %s", "choice", LR.GREED, { "who", "item" } },
   { "LOOT_ROLL_DISENCHANT", "%s has selected Disenchant for: %s", "choice", LR.DE, { "who", "item" } },
@@ -440,6 +479,10 @@ function LR.Pattern(fmt)
   p = p:gsub("\1s", "(.-)"):gsub("\1d", "(%%d+)")
   return "^" .. p .. "$", order
 end
+function LR.Unlink(s)
+  local bare, n = s:gsub("|HlootHistory:[^|]*|h.-|h%s*:?%s*", "")
+  return bare, n > 0
+end
 local compiled
 local function patterns()
   if compiled then return compiled end
@@ -447,12 +490,16 @@ local function patterns()
   for _, m in ipairs(MSGS) do
     local fmt = rawget(_G, m[1])
     if type(fmt) ~= "string" or fmt == "" then fmt = m[2] end
-    local pat, order = LR.Pattern(fmt)
+    local bare, linked = LR.Unlink(fmt)
+    local pat, order = LR.Pattern(bare)
+    if linked and bare:find("%%%d%$") then for k, n in ipairs(order) do order[k] = n - 1 end end -- (numbered: the link was number 1)
     compiled[#compiled + 1] = { pat = pat, order = order, kind = m[3], choice = m[4], args = m[5], self = m[6] }
   end
   return compiled
 end
+function LR.Recompile() compiled = nil end
 function LR.ParseLoot(msg)
+  msg = LR.Unlink(msg)
   for _, m in ipairs(patterns()) do
     local caps = { msg:match(m.pat) }
     if caps[1] then
@@ -472,18 +519,27 @@ local function cardFor(item)
     if d and c:IsShown() and not d.doneAt and ((id and d.id == id) or (not id and item == d.name)) then return c end
   end
 end
+local function lateCard(item)
+  local id, best = itemID(item), nil
+  for _, c in ipairs(LR.cards) do
+    local d = c.d
+    if d and c:IsShown() and d.doneAt and id and d.id == id and (not best or d.doneAt > best.d.doneAt) then best = c end
+  end
+  return best
+end
+LR.CardFor = cardFor
 function LR.OnLoot(msg)
+  if GL.QoL and GL.QoL.Plain then msg = GL.QoL.Plain(msg) end -- (hidden from addons in some places)
   if type(msg) ~= "string" then return end
   local kind, choice, v = LR.ParseLoot(msg)
   if not kind then return end
-  local c = cardFor(v.item)
+  local c = cardFor(v.item) or (kind ~= "won" and lateCard(v.item))
   if not c then return end
   local d = c.d
   if kind == "choice" then LR.AddRoll(d, v.who, choice, nil)
   elseif kind == "roll" then LR.AddRoll(d, v.who, choice, tonumber(v.roll))
   elseif kind == "won" then
-    d.winner = v.who; d.doneAt = GetTime()
-    for _, r in ipairs(d.rolls) do if r.who == v.who then d.winnerRoll = r end end
+    LR.SetWinner(d, v.who, choice, tonumber(v.roll))
   elseif kind == "allpass" then d.allPassed = true; d.doneAt = GetTime() end
   LR.PaintRolls(c)
 end
@@ -508,6 +564,17 @@ function LR.Roll(c, t)
   d.chosen = t
   LR.AddRoll(d, UnitName and UnitName("player") or "You", t, nil)
   LR.PaintRolls(c)
+  if d.rollID < 0 then LR.PlayTest(c, d) end
+end
+-- a test card plays a pretend result, so the names, the numbers and the closing can be seen without a group
+function LR.PlayTest(c, d)
+  local function step(after, fn) C_Timer.After(after, function() if c.d == d then fn(); LR.PaintRolls(c) end end) end
+  local me = UnitName and UnitName("player") or "You"
+  step(1, function() LR.AddRoll(d, "Thunderhoofs", LR.GREED); LR.AddRoll(d, "Wintermourne-BloodsailBuccaneers", LR.NEED); LR.AddRoll(d, "Grok", LR.PASS) end)
+  step(2.5, function()
+    LR.AddRoll(d, me, nil, d.chosen ~= LR.PASS and 42 or nil); LR.AddRoll(d, "Thunderhoofs", nil, 63)
+    LR.SetWinner(d, "Wintermourne-BloodsailBuccaneers", LR.NEED, 87)
+  end)
 end
 
 -- ------------------------------------------------------------------ the game's rolls
@@ -543,25 +610,75 @@ GL:On("CANCEL_LOOT_ROLL", function(rollID)
   end
 end)
 
--- the game's roll frames: hidden for the rolls this window has
+-- The game's roll frames, for the rolls this window has (2.66.0): they stay open but can't be seen or clicked, so the
+-- game itself closes them when the roll ends. Hiding them, as before, skipped the game's cleanup: their holder is a
+-- 256 wide BUTTON near the bottom middle of the screen, it stayed up with nothing in it, and it took the clicks meant
+-- for whatever stood behind it (NPCs, quest objects) until a /reload. The holder itself never needs the mouse.
+local function eachChild(f, fn, depth)
+  fn(f)
+  if (depth or 0) > 5 or not f.GetChildren then return end
+  for _, c in ipairs({ f:GetChildren() }) do eachChild(c, fn, (depth or 0) + 1) end
+end
+function LR.Ghost(f)
+  if f.glGhost then return end
+  f.glGhost = { alpha = f:GetAlpha() or 1, mouse = {} }
+  f:SetAlpha(0)
+  eachChild(f, function(c)
+    if c.IsMouseEnabled and c:IsMouseEnabled() then f.glGhost.mouse[#f.glGhost.mouse + 1] = c; c:EnableMouse(false) end
+  end)
+end
+function LR.Unghost(f)
+  local g = f.glGhost
+  if not g then return end
+  f.glGhost = nil
+  f:SetAlpha(g.alpha)
+  for _, c in ipairs(g.mouse) do c:EnableMouse(true) end
+end
+function LR.FreeHolder()
+  local holder = rawget(_G, "GroupLootContainer")
+  if holder and holder.EnableMouse then holder:EnableMouse(false) end
+end
 function LR.HideGame()
-  local n = NUM_GROUP_LOOT_FRAMES or 4
-  for i = 1, n do
+  LR.FreeHolder()
+  for i = 1, NUM_GROUP_LOOT_FRAMES or 4 do
     local f = _G["GroupLootFrame" .. i]
     if f and not f.glHooked and f.HookScript then
       f.glHooked = true
-      f:HookScript("OnShow", function(self) if self.rollID and LR.mine[self.rollID] then self:Hide() end end)
+      f:HookScript("OnShow", function(self) if self.rollID and LR.mine[self.rollID] then LR.Ghost(self) else LR.Unghost(self) end end)
+      f:HookScript("OnHide", function(self) LR.Unghost(self) end)
     end
-    if f and f.IsShown and f:IsShown() and f.rollID and LR.mine[f.rollID] then f:Hide() end
-  end
-  -- (newer clients put them in a container)
-  local holder = rawget(_G, "GroupLootContainer")
-  if holder and holder.rollFrames then
-    for _, f in pairs(holder.rollFrames) do
-      if f and f.rollID and LR.mine[f.rollID] and f.IsShown and f:IsShown() then f:Hide() end
-    end
+    if f and f.IsShown and f:IsShown() and f.rollID and LR.mine[f.rollID] then LR.Ghost(f) end
   end
 end
+GL:On("READY", function() LR.FreeHolder() end)
+
+-- Boss loot: the game keeps the whole roll (who, what, the number, the winner) in its loot history. That works in
+-- dungeons, where chat lines can be hidden from addons.
+local STATE = { [0] = LR.NEED, [1] = LR.NEED, [2] = LR.GREED, [3] = LR.GREED, [5] = LR.PASS } -- (4: hasn't chosen yet)
+local plain = function(v) if GL.QoL and GL.QoL.Plain then return GL.QoL.Plain(v) end return v end
+function LR.OnHistory(encounterID, key)
+  local H = rawget(_G, "C_LootHistory")
+  if not (H and H.GetSortedInfoForDrop) then return end
+  local ok, info = pcall(H.GetSortedInfoForDrop, encounterID, key)
+  local link = ok and info and plain(info.itemHyperlink)
+  local tag, c = tostring(encounterID) .. ":" .. tostring(key), nil
+  for _, x in ipairs(LR.cards) do if x.d and x:IsShown() and x.d.history == tag then c = x end end
+  c = c or link and LR.CardFor(link)
+  if not c then return end
+  local d, me = c.d, UnitName and UnitName("player") or "You"
+  d.history = tag -- (two of the same item: each update goes to its own card)
+  local function who(r) return r.isSelf and me or plain(r.playerName) or "?" end
+  for _, r in ipairs(info.rollInfos or {}) do
+    local choice = STATE[plain(r.state) or 4]
+    if choice then LR.AddRoll(d, who(r), choice, plain(r.roll)) end
+  end
+  if info.winner then
+    LR.SetWinner(d, who(info.winner), STATE[plain(info.winner.state) or 4], plain(info.winner.roll))
+  elseif info.allPassed then d.allPassed = true; d.doneAt = d.doneAt or GetTime() end
+  LR.PaintRolls(c)
+end
+GL.Register("LOOT_HISTORY_UPDATE_DROP")
+GL:On("LOOT_HISTORY_UPDATE_DROP", function(e, k) LR.OnHistory(e, k) end)
 
 -- ------------------------------------------------------------------ /gl rolls test: a pretend roll to place the window
 function LR.Test(id)
@@ -572,7 +689,7 @@ function LR.Test(id)
   local d = { rollID = -LR.testN, total = 30000, ends = GetTime() * 1000 + 30000, texture = tex, name = name or ("Item " .. id), count = 1,
     quality = quality or 2, bop = true, canNeed = true, canGreed = true, link = link or ("item:" .. id), id = id, classID = classID, equipLoc = equipLoc }
   LR.Show(d)
-  GL:Print("A test roll: drag it where you want rolls to appear. Clicking a button does nothing.")
+  GL:Print("A test roll: drag it where you want rolls to appear. Click a button to see a pretend result (nothing is really rolled).")
 end
 function LR.Slash(arg)
   arg = (arg or ""):lower()

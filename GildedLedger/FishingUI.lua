@@ -217,7 +217,7 @@ function UI.BuildFishing(page)
     GameTooltip:Show()
   end)
   page.sound:HookScript("OnLeave", function() GameTooltip:Hide() end)
-  local function refresh() FB.Update(); UI:RefreshFishing() end
+  local function refresh() FB.HookWorld(); FB.Update(); UI:RefreshFishing() end
   page.checks = {}
   local ticks = { { "One key", "fishOneKey" }, { "Double right-click casts", "fishDouble" }, { "Lure automatically", "fishAutoLure" },
     { "Lure even when not needed", "fishLureAlways" }, { "Sound on no bite", "fishNoBite" }, { "Fishing bar", "fishBar" } }

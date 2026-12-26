@@ -64,6 +64,7 @@ function F.Yards(cur, i)
   local y, w = leg(nodeId(cur), nodeId(i))
   return y, w
 end
+function F.Pace() return GL.db and db().yardPace or 1 / F.YARDS_PER_SECOND end -- seconds a yard
 F.YARDS_PER_SECOND = 32 -- until your own flights say otherwise
 
 -- the time to node i from where you stand: what you've flown (sure), or an estimate from the route's length and your

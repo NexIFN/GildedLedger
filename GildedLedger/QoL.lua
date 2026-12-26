@@ -209,9 +209,9 @@ function Q.Repair()
 end
 
 Q.BUYBACK = 12
-function Q.SellJunk(after)
+function Q.SellJunk(after, asked) -- asked: the Sell junk button, which works with the automatic selling off too
   local function done() if after then local f = after; after = nil; C_Timer.After(0.3, f) end end
-  if not Q.Get("qSellJunk") or shift() then done(); return end
+  if not asked and (not Q.Get("qSellJunk") or shift()) then done(); return end
   local list = {}
   local greys, marked = {}, {}
   Q.EachSlot(function(bag, slot, link, count, quality, noValue, locked, id)
@@ -230,7 +230,7 @@ function Q.SellJunk(after)
     i = i + 1
     local e = list[i]
     local open = MerchantFrame and MerchantFrame.IsShown and MerchantFrame:IsShown()
-    if e and open and Q.Get("qSellJunk") and not shift() then
+    if e and open and (asked or (Q.Get("qSellJunk") and not shift())) then
       local link, count, _, _, locked = Q.Slot(e[1], e[2])
       if link == e[3] and not locked then -- the same item still sits there
         Q.Use(e[1], e[2])
@@ -276,13 +276,7 @@ function Q.Restock()
         if (info.numAvailable or -1) >= 0 then buys = math.min(buys, info.numAvailable) end
         buys = math.min(buys, math.floor(GetMoney() / info.price))
         if buys > 0 then
-          if per == 1 then
-            local most = (GetMerchantItemMaxStack and GetMerchantItemMaxStack(i)) or 20
-            local left = buys
-            while left > 0 do local n = math.min(left, math.max(most, 1)); BuyMerchantItem(i, n); left = left - n end
-          else
-            for _ = 1, buys do BuyMerchantItem(i, 1) end
-          end
+          GL.VendorUI.Buy(i, buys, "restock") -- (it knows how the game counts lots and stacks)
           bought[#bought + 1] = ("%d x %s"):format(buys * per, GL.ItemName(id))
         end
       end

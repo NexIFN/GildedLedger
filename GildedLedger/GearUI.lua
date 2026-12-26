@@ -4,7 +4,7 @@
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
 -- The Best in Slot tab.
 local _, GL = ...
-local UI, Gear = GL.UI, GL.Gear
+local UI, Gear, Art = GL.UI, GL.Gear, GL.Art
 local kit = UI.kit
 local C, box, text, icon, button, input, list = kit.C, kit.box, kit.text, kit.icon, kit.button, kit.input, kit.list
 local state = { slot = 1, kind = "All", role = 1, way = 1 } -- kind stays "All": every source in one list
@@ -33,6 +33,99 @@ local function howTo(item, row)
   end
   GameTooltip:Show()
 end
+
+-- you, standing between your slots (2.74.0; it was a list of fifteen buttons). Each slot shows what you wear in it, its
+-- quality around the edge and, when something better is known, how much better. Click one for its list; drag to turn.
+local DOLL_W, DOLL_H, SLOT = 262, 402, 42
+local LEFT, RIGHT, LOW = { 1, 2, 3, 4, 5, 6 }, { 7, 8, 9, 10, 11, 12 }, { 13, 14, 15 }
+local STATS = { "Str", "Agi", "Sta", "Int", "Spi" }
+local function slotButton(page, doll, i)
+  local slot = Gear.Slots[i]
+  local b = CreateFrame("Button", nil, doll); b:SetSize(SLOT, SLOT)
+  b.sel = Art.nine(b, "glow", 0.3, 14, "BACKGROUND", 0, 6); b.sel:Blend("ADD"); b.sel:SetShown(false)
+  b.edge = b:CreateTexture(nil, "BACKGROUND", nil, 1); b.edge:SetAllPoints(); b.edge:SetColorTexture(0.3, 0.3, 0.32, 1)
+  b.pic = b:CreateTexture(nil, "ARTWORK"); b.pic:SetPoint("TOPLEFT", 2, -2); b.pic:SetPoint("BOTTOMRIGHT", -2, 2); b.pic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+  b.under = b:CreateTexture(nil, "OVERLAY"); b.under:SetPoint("BOTTOMLEFT", 2, 2); b.under:SetSize(SLOT - 4, 13); b.under:SetColorTexture(0, 0, 0, 0.72)
+  b.gain = text(b, 10, C.green, "CENTER"); b.gain:SetPoint("BOTTOM", 0, 3); b.gain:SetWidth(SLOT)
+  b.label = text(b, 1, C.muted); b.label:SetText(slot[1]); b.label:Hide()
+  b.item = text(b, 1, C.text); b.item:Hide() -- (what the best piece is: in the tooltip)
+  b:SetScript("OnClick", function() Art.sound("click"); state.slot, state.open = i, nil; UI:RefreshGear() end)
+  b:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    local worn = false
+    for _, id in ipairs(slot[2]) do if not worn and GetInventoryItemLink and GetInventoryItemLink("player", id) then GameTooltip:SetInventoryItem("player", id); worn = true end end
+    if worn then GameTooltip:AddLine(" ") else GameTooltip:AddLine(slot[1], 1, 0.82, 0.3); GameTooltip:AddLine("Nothing worn here.", 0.7, 0.7, 0.7) end
+    GameTooltip:AddLine("Best for you: " .. (self.item:GetText() or "?"), 1, 1, 1)
+    GameTooltip:AddLine("Click for the list.", 0.6, 0.6, 0.6); GameTooltip:Show()
+  end)
+  b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  function b:SetActive(on) self.active = on; self.sel:SetShown(on and true or false) end
+  function b:Paint(list, top)
+    local link, file
+    for _, id in ipairs(slot[2]) do
+      if not file then file = GetInventoryItemTexture and GetInventoryItemTexture("player", id); link = file and GetInventoryItemLink and GetInventoryItemLink("player", id) end
+    end
+    self.pic:SetTexture(file or "Interface\\PaperDoll\\UI-Backpack-EmptySlot")
+    self.pic:SetAlpha(file and 1 or 0.45)
+    local getInfo = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local quality = link and getInfo and select(3, getInfo(link))
+    local q = quality and ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[quality]
+    if q and q.r then self.edge:SetVertexColor(1, 1, 1, 1); self.edge:SetColorTexture(q.r, q.g, q.b, 1) else self.edge:SetColorTexture(0.32, 0.32, 0.36, 1) end
+    local better = ""
+    if top and not top.soon and not (list.wornLink and tostring(list.wornLink):match("item:(%d+)") == tostring(top.id)) then
+      if (list.worn or 0) <= 0 then better = "new"
+      elseif top.score > list.worn then better = ("+%d%%"):format(math.min(999, math.floor((top.score - list.worn) / list.worn * 100 + 0.5))) end
+    end
+    self.gain:SetText(better); self.under:SetShown(better ~= "")
+  end
+  return b
+end
+function UI.BuildDoll(page)
+  local d = box(page, DOLL_W, DOLL_H, "field"); d:SetPoint("TOPLEFT", 0, -34)
+  page.doll = d
+  d.back = Art.Banner(d, DOLL_W - 6, DOLL_H - 6, "BORDER", 0, 0.62, nil, 0.75, 0.3); d.back:SetPoint("TOPLEFT", 3, -3)
+  local dark = d:CreateTexture(nil, "BORDER", nil, 2); dark:SetTexture("Interface\\AddOns\\GildedLedger\\Media\\fadeup.png"); dark:SetVertexColor(0, 0, 0, 0.8)
+  dark:SetPoint("BOTTOMLEFT", 3, 3); dark:SetSize(DOLL_W - 6, 150)
+  local m = CreateFrame("PlayerModel", nil, d); m:SetPoint("TOPLEFT", 48, -6); m:SetPoint("BOTTOMRIGHT", -48, 56)
+  d.model = m
+  local facing, drag = 0.35, nil
+  m:EnableMouse(true)
+  m:SetScript("OnMouseDown", function() drag = GetCursorPosition and select(1, GetCursorPosition()) end)
+  m:SetScript("OnMouseUp", function() drag = nil end)
+  m:SetScript("OnUpdate", function(self)
+    if not (drag and GetCursorPosition) then return end
+    local x = GetCursorPosition(); facing = facing + (x - drag) * 0.012; drag = x
+    if self.SetRotation then self:SetRotation(facing) end
+  end)
+  function d:Dress()
+    if m.SetUnit then pcall(m.SetUnit, m, "player") end
+    if m.SetRotation then pcall(m.SetRotation, m, facing) end
+  end
+  m:SetScript("OnShow", function() d:Dress() end)
+  page.slots = {}
+  local top = CreateFrame("Frame", nil, d); top:SetAllPoints(); top:SetFrameLevel(d:GetFrameLevel() + 5)
+  for i = 1, #Gear.Slots do page.slots[i] = slotButton(page, top, i) end
+  for k, i in ipairs(LEFT) do page.slots[i]:SetPoint("TOPLEFT", 8, -8 - (k - 1) * 56) end
+  for k, i in ipairs(RIGHT) do page.slots[i]:SetPoint("TOPRIGHT", -8, -8 - (k - 1) * 56) end
+  for k, i in ipairs(LOW) do page.slots[i]:SetPoint("BOTTOM", (k - 2) * 50, 8) end
+  -- your five stats under it
+  d.stats = {}
+  for k, name in ipairs(STATS) do
+    local n = text(page, 9, C.muted, "CENTER"); n:SetPoint("TOPLEFT", (k - 1) * 52 + 2, -440); n:SetWidth(48); n:SetText(name)
+    local v = text(page, 13, C.text, "CENTER"); v:SetPoint("TOPLEFT", (k - 1) * 52 + 2, -451); v:SetWidth(48)
+    d.stats[k] = { n = n, v = v }
+  end
+  function d:Refresh()
+    for k, s in ipairs(self.stats) do
+      local base, now = nil, nil
+      if UnitStat then local ok, a, b = pcall(UnitStat, "player", k); if ok then base, now = GL.QoL.Plain(a), GL.QoL.Plain(b) end end
+      s.v:SetText(type(now) == "number" and tostring(math.floor(now)) or "-")
+      s.v:SetTextColor(unpack(type(now) == "number" and type(base) == "number" and now > base and C.green or C.text))
+    end
+  end
+  function d:SetView(on) self:SetShown(on); for _, s in ipairs(self.stats) do s.n:SetShown(on); s.v:SetShown(on) end; if on then self:Refresh() end end
+end
+GL:On("PLAYER_EQUIPMENT_CHANGED", function() local p = UI.pages and UI.pages.gear; if p and p.doll and UI.frame:IsShown() and p.doll:IsVisible() then p.doll:Dress(); p.doll:Refresh() end end)
 
 function UI.BuildGear(page)
   local lv = text(page, 11, C.muted); lv:SetPoint("TOPLEFT", 0, -7); lv:SetText("Level")
@@ -74,17 +167,10 @@ function UI.BuildGear(page)
     c:SetWidth(280); c:SetPoint("TOPLEFT", 14, -12 - i * 24); c:Refresh(); fl.checks[i] = c
   end
 
-  page.slots = {}
-  for i, slot in ipairs(Gear.Slots) do
-    local b = button(page, "", 262, 27, function() state.slot, state.open = i, nil; UI:RefreshGear() end)
-    b:SetPoint("TOPLEFT", 0, -34 - (i - 1) * 29)
-    b.label:ClearAllPoints(); b.label:SetPoint("LEFT", 8, 0); b.label:SetWidth(70); b.label:SetJustifyH("LEFT"); b.label:SetText(slot[1])
-    b.item = text(b, 11, C.text); b.item:SetPoint("LEFT", 82, 0); b.item:SetWidth(174)
-    page.slots[i] = b
-  end
+  UI.BuildDoll(page)
   -- Quest tab: everything you are hunting, from every slot
   local hb = button(page, "", 262, 29, function() state.slot, state.open = "hunts", nil; UI:RefreshGear() end) -- your hunts, every slot
-  hb:SetPoint("TOPLEFT", 0, -473)
+  hb:SetPoint("TOPLEFT", 0, -476)
   hb.label:ClearAllPoints(); hb.label:SetPoint("LEFT", 8, 0); hb.label:SetWidth(250); hb.label:SetJustifyH("LEFT")
   page.huntButton = hb
 
@@ -157,7 +243,7 @@ function UI.BuildGear(page)
   end)
   page.list:SetPoint("TOPLEFT", 272, -34)
   page.empty = text(page, 13, C.muted, "CENTER"); page.empty:SetPoint("TOPLEFT", 292, -200); page.empty:SetWidth(580); page.empty:SetWordWrap(true)
-  page.foot = text(page, 11, C.muted); page.foot:SetPoint("BOTTOMLEFT", 272, 4)
+  page.foot = text(page, 11, C.muted); page.foot:SetPoint("BOTTOMLEFT", 272, 4); page.foot:SetWidth(632); page.foot:SetWordWrap(true)
   UI.BuildGearDetail(page)
   UI.BuildGearPlan(page)
 end
@@ -219,6 +305,7 @@ function UI:RefreshGear(keep)
       elseif top.score > list.worn then tag = ("  |cff73e68c+%d%%|r"):format(math.floor((top.score - list.worn) / list.worn * 100 + 0.5)) end
     end
     b.item:SetText(top and (color(top) .. tag) or "|cff8a7a62nothing known yet|r")
+    b:Paint(list, top)
   end
   page.filterButton:SetActive(Gear.FilterKey() ~= "")
   local rows = {}

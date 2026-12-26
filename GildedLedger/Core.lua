@@ -51,6 +51,7 @@ function GL:InitDB()
   GildedLedgerDB = GildedLedgerDB or {}
   local db = GildedLedgerDB
   db.settings = db.settings or {}
+  db.settings.look = nil -- (the classic ledger look went in 2.79.0)
   for k, v in pairs(self.defaults) do if db.settings[k] == nil then db.settings[k] = v end end
   db.markets = db.markets or {}
   db.vendor = db.vendor or {}
@@ -381,14 +382,20 @@ local function drive()
 end
 
 -- Starting a job again under the same name replaces the one still running.
-function GL.Run(name, fn)
+local firstAt, firstMs
+function GL.Run(name, fn, canWait)
   local token = {}
   local job = { name = name, token = token, co = coroutine.create(fn) }
   GL.jobs[name] = token
   -- the first slice runs now, unless another job started this one: then it waits for its turn this frame,
   -- so a scan finishing (which starts the deal lists, the disenchant list...) doesn't stack slices on one frame
-  if not coroutine.running() then
+  -- (canWait: nor when other jobs already used up this frame - the end of a scan starts three at once)
+  local now = GetTime and GetTime() or 0
+  if firstAt ~= now then firstAt, firstMs = now, 0 end
+  if not coroutine.running() and not (canWait and firstMs >= GL.Budget()) then
+    local t0 = debugprofilestop and debugprofilestop()
     resume(job, focused(name) and GL.FocusBudget() or GL.Budget())
+    if t0 then firstMs = firstMs + debugprofilestop() - t0 end
     if job.done then return end
   end
   active[#active + 1] = job
@@ -396,7 +403,7 @@ function GL.Run(name, fn)
 end
 
 -- Ask the server for each item only once, a few at a time.
-GL.requested, GL.waiting, GL.loadQueue = {}, {}, {}
+GL.requested, GL.waiting, GL.loadQueue, GL.loadFirst = {}, {}, {}, {}
 local pumping
 -- every request makes the game (and every addon listening) do work, so they go out gently:
 -- Smooth 40 a second, Balanced 80, Fast 400; none in combat
@@ -404,7 +411,7 @@ local RATE = { smooth = 10, balanced = 20, fast = 100 }
 local function pump()
   if InCombatLockdown and InCombatLockdown() then C_Timer.After(1, pump); return end
   for _ = 1, RATE[GL.settings and GL.settings.perf or "balanced"] or 20 do
-    local id = table.remove(GL.loadQueue)
+    local id = table.remove(GL.loadFirst) or table.remove(GL.loadQueue)
     if not id then pumping = false; return end
     C_Item.RequestLoadItemDataByID(id)
   end
@@ -414,7 +421,7 @@ end
 -- scan's thousands in the queue), and asked again if no answer came within a few seconds or the last one failed;
 -- background ones are asked once. GL.requested[id] holds when it was last asked.
 local urgentBudget, urgentAt, RETRY = 0, 0, 4
-function GL.Load(id, now)
+function GL.Load(id, now, first)
   if type(id) ~= "number" or not (C_Item and C_Item.RequestLoadItemDataByID) then return end
   local asked = GL.requested[id]
   local t = GetTime and GetTime() or 0
@@ -433,7 +440,8 @@ function GL.Load(id, now)
       return
     end
   end
-  GL.loadQueue[#GL.loadQueue + 1] = id -- the newest is sent first
+  local q = first and GL.loadFirst or GL.loadQueue -- (first: could be a deal, goes before the rest)
+  q[#q + 1] = id -- the newest is sent first
   if not pumping then pumping = true; C_Timer.After(0.1, pump) end
 end
 GL.failed = {}
@@ -452,6 +460,30 @@ function GL.ItemInfo(id)
   if not name and type(id) == "number" then GL.Load(id, not coroutine.running()) end
   return name, link, quality, icon, sell
 end
+
+-- What a vendor pays: the game's own price when it has the item loaded, else the one it gave before (kept between
+-- sessions until the game is patched). Second value false: only a guess from the original game's list, or nothing.
+function GL.SellOf(id)
+  local fn = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local known = GL.db.sell
+  if not known then
+    known = {}; GL.db.sell = known
+  end
+  if fn then
+    local name, _, _, _, _, _, _, _, _, _, sell = fn(id)
+    if name then
+      sell = type(sell) == "number" and sell or 0
+      if known[id] ~= sell then known[id] = sell end
+      return sell, true
+    end
+  end
+  if known[id] then return known[id], true end
+  return GL.SELL_HINT and GL.SELL_HINT[id], false
+end
+GL:On("READY", function()
+  local build = GetBuildInfo and select(2, GetBuildInfo())
+  if GL.db.sellBuild ~= build then GL.db.sell, GL.db.sellBuild = {}, build end
+end)
 
 -- everything GetItemInfo gives: name, link, quality, item level, required level, type, subtype, stack, equip slot,
 -- icon, sell price, class ID, subclass ID
@@ -719,7 +751,9 @@ SlashCmdList.GILDEDLEDGER = function(msg)
     GL.settings.sound = not GL.settings.sound
     GL:Print(GL.settings.sound and "Window sounds on." or "Window sounds off.")
   elseif msg == "diagnose" or msg == "diag" or msg == "debug" then GL.Diag:Run()
-  elseif msg == "mouse" or msg == "click" or msg == "clicks" then GL.Diag:Mouse()
+  elseif msg == "mouse" then GL.Diag:Mouse()
+  elseif msg == "click" or msg == "clicks" then GL.Diag.Clicks.Toggle()
+  elseif msg == "box" or msg:match("^boxes") then GL.Diag.Boxes.Slash(msg)
   elseif msg == "sell" then GL.UI:Show("sell")
   elseif msg == "xp" or msg == "xpbar" then GL.UI:ToggleXP()
   elseif msg == "pl" or msg == "lockpick" or msg == "pick" or msg == "boxes" then GL.Actions.Pick:Toggle()
@@ -775,11 +809,6 @@ SlashCmdList.GILDEDLEDGER = function(msg)
   elseif msg == "fish" or msg == "fishing" then GL.UI:Show("fishing")
   elseif msg:match("^fish%s") then GL.Fishing.Slash(msg:match("^fish%s+(.*)$"))
   elseif msg == "lfg" or msg == "groups" or msg == "group" then GL.UI:Show("groups")
-  elseif msg:match("^look") then
-    local want = msg:match("^look%s+(%a+)")
-    if want == "classic" or want == "cards" then GL.settings.look = want end
-    GL:Print(("Window look: %s%s. /gl look cards | classic, then /reload."):format(GL.settings.look == "classic" and "classic ledger" or "cards",
-      ((GL.settings.look == "classic") == (GL.UI.cards == true)) and " (after a /reload)" or ""))
   elseif msg == "camp" or msg == "camping" then GL.UI:Show("camping")
   elseif msg == "boats" or msg == "boat" or msg == "zeppelin" then GL.UI:Show("boats"); GL.Transport.Print()
   elseif msg == "training" or msg == "train" then GL.UI:Show("training")
@@ -790,6 +819,7 @@ SlashCmdList.GILDEDLEDGER = function(msg)
   elseif msg == "windows reset" then GL.Screen.ResetWindows()
   elseif msg:match("^track") then GL.Tracker.Slash(msg:match("^track%s*(.*)$"))
   elseif msg == "dungeons" or msg == "dungeon" then GL.UI:Show("dungeons")
+  elseif msg == "prep" or msg == "ready" then GL.Prep.Slash()
   elseif msg == "attune" or msg == "attunements" then GL.UI:Show("attune")
   elseif msg == "favor" or msg == "favour" then GL.UI:Show("favor")
   elseif msg == "helpers" or msg == "qol" then GL.UI:Show(); GL.UI:ToggleHelpers()

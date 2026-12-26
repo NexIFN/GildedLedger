@@ -131,5 +131,5 @@ function UI:RefreshTraining()
 end
 
 UI.AddPage("training", "Training", "gear", UI.BuildTraining, function() UI:RefreshTraining() end)
-GL.Register("LEARNED_SPELL_IN_TAB", "SPELLS_CHANGED")
+GL.Register("LEARNED_SPELL_IN_TAB", "LEARNED_SPELL_IN_SKILL_LINE", "SPELLS_CHANGED")
 GL:On("SPELLS_CHANGED", function() if UI.current == "training" then UI:RefreshTraining() end end)

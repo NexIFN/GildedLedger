@@ -14,7 +14,7 @@ local function check()
   -- the same listings can be a vendor, resale and disenchant deal at once: count each item once, at its best
   local best = {}
   local function consider(d)
-    if d.profit >= floor and (not best[d.key] or d.profit > best[d.key].profit) then best[d.key] = d end
+    if d.profit >= floor and not d.unchecked and (not best[d.key] or d.profit > best[d.key].profit) then best[d.key] = d end
   end
   for _, d in ipairs(GL.Flips.cache or {}) do consider(d) end
   for _, d in ipairs(GL.Disenchant.cache or {}) do consider(d) end
@@ -36,8 +36,8 @@ end
 GL:On("SCAN_DONE", function()
   if GL.settings.alerts == false then return end
   Alerts.pending, Alerts.waitFlips, Alerts.waitDE = true, true, true
-  GL.Flips.dirty, GL.Disenchant.dirty, GL.Flips.itemsOnly, GL.Disenchant.itemsOnly = true, true, false, false
+  GL.Flips.dirty, GL.Disenchant.dirty, GL.Disenchant.itemsOnly = true, true, false
   GL.Flips:Refresh(); GL.Disenchant:Refresh()
 end)
-GL:On("FLIPS_READY", function() Alerts.waitFlips = false; check() end)
+GL:On("FLIPS_READY", function(partial) if partial then return end Alerts.waitFlips = false; check() end)
 GL:On("DISENCHANT_READY", function() Alerts.waitDE = false; check() end)

@@ -10,10 +10,10 @@ local Art = {}
 GL.Art = Art
 
 local PATH = "Interface\\AddOns\\GildedLedger\\Media\\"
--- files every theme draws itself; the rest (light, vignette, effects) are shared
-local THEMED = { leather = true, frame = true, emblem = true, iconframe = true, divider = true, stitch = true, row = true,
-                 rowhi = true, panel = true, window = true, field = true, button = true, button_on = true, glow = true,
-                 card = true, barfill = true, spine = true, seal = true, tab = true, tab_on = true }
+-- (2.80.0) paintings are JPEG, everything with see-through parts is PNG; the game needs a PNG's ending spelled out
+local PNG, PAINT = ".png", ".jpg"
+-- files every theme draws itself; the rest (rounded shapes, effects) are shared
+local THEMED = { emblem = true, iconframe = true, divider = true, row = true, rowhi = true, glow = true, barfill = true }
 
 -- palette keys: the same ones UI.lua's colour table uses
 local function pal(t)
@@ -103,6 +103,13 @@ Art.THEMES = {
       edge = { .3, .34, .5 }, gold = { 1, .84, .45 }, goldDim = { .66, .52, .26 }, text = { .95, .95, .98 }, muted = { .65, .68, .8 },
       green = { .48, .9, .58 }, red = { .98, .47, .45 }, amber = { 1, .76, .32 } },
     tints = { head = { 1.25, 1.25, 1.4 }, side = { .58, .6, .7 }, light = { .7, .75, 1 } } },
+  -- 2.70.0: a look with a painting of its own (sceneAlpha: a bright one is calmed so text on it reads well)
+  { id = "cottoncandy", name = "Cotton Candy", note = "Paws, neon and fairy lights", scene = true, sceneAlpha = .64,
+    fx = { file = "paw", count = 14, dir = "rise", size = { 9, 15 }, time = { 13, 20 }, drift = 35, alpha = .5, colors = { { 1, .66, .85 }, { .6, .82, 1 } } },
+    palette = pal { bg = { .085, .06, .155 }, panel = { .12, .085, .215 }, row = { .22, .13, .32, .62 }, rowAlt = { .12, .15, .32, .62 },
+      edge = { .46, .52, .82 }, gold = { 1, .73, .88 }, goldDim = { .5, .62, .88 }, text = { .98, .95, 1 }, muted = { .76, .74, .92 },
+      green = { .55, .96, .72 }, red = { 1, .5, .56 }, amber = { 1, .8, .5 } },
+    tints = { head = { 1.3, 1.18, 1.35 }, side = { .62, .58, .7 }, light = { 1, .65, .9 } } },
   -- holidays: their dates are when "Switch to holiday themes automatically" uses them
   { id = "winterveil", name = "Winter Veil", note = "Dec 1 - Jan 2", season = { 12, 1, 1, 2 },
     fx = { file = "snow", count = 30, dir = "fall", size = { 5, 13 }, time = { 10, 18 }, drift = 40, alpha = .8 },
@@ -131,7 +138,7 @@ Art.THEMES = {
 }
 
 -- ---------------------------------------------------------------- class and spec themes (2.51.0)
--- One theme per spec, each with its own painted backdrop behind the window (scene.blp) and emblem; the rest of its
+-- One theme per spec, each with its own painted backdrop behind the window (scene.jpg) and emblem; the rest of its
 -- artwork (frame, buttons, rows) is its class's. "Match my class" picks yours from where your talent points are.
 local function mixc(a, b, t) return { a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t } end
 local function scale(c, k, a) return { math.min(1, c[1] * k), math.min(1, c[2] * k), math.min(1, c[3] * k), a } end
@@ -256,26 +263,17 @@ local current = Art.THEMES[1]
 local function folder(theme) return theme.id == "gilded" and "" or ("Themes\\" .. theme.id .. "\\") end
 local OWN = { scene = true, emblem = true } -- what a spec theme draws itself; the rest is its class's
 function Art.path(name, theme)
-  if name:find("\\") then return PATH .. name end
+  if name:find("\\") then return PATH .. name .. PNG end
   theme = theme or current
-  if name == "scene" then return PATH .. folder(theme) .. "scene" end
-  if theme.base and not OWN[name] then return PATH .. (THEMED[name] and ("Themes\\" .. theme.base .. "\\") or "") .. name end
-  return PATH .. (THEMED[name] and folder(theme) or "") .. name
+  if name == "scene" then return PATH .. folder(theme) .. "scene" .. PAINT end
+  if theme.base and not OWN[name] then return PATH .. (THEMED[name] and ("Themes\\" .. theme.base .. "\\") or "") .. name .. PNG end
+  return PATH .. (THEMED[name] and folder(theme) or "") .. name .. PNG
 end
 
 -- Everything drawn from theme files is remembered, so a new theme can re-skin it.
 local textures = setmetatable({}, { __mode = "k" })
 local fonts = setmetatable({}, { __mode = "k" })
 local tints = setmetatable({}, { __mode = "k" })
-
-function Art.tiled(parent, name, w, h, unit, layer, sub, theme)
-  local t = parent:CreateTexture(nil, layer or "BACKGROUND", nil, sub)
-  t:SetTexture(Art.path(name, theme), "REPEAT", "REPEAT")
-  t:SetTexCoord(0, w / unit, 0, h / unit)
-  t:SetSize(w, h)
-  if not theme then textures[t] = { name = name, tiled = true } end
-  return t
-end
 
 function Art.image(parent, name, layer, sub, theme)
   local t = parent:CreateTexture(nil, layer or "ARTWORK", nil, sub)
@@ -358,9 +356,7 @@ local function applyPalette(theme)
 end
 
 -- ---------------------------------------------------------------- the card look (2.46.0)
--- Flat rounded shapes tinted from the theme's colours: every theme works in both looks. /gl look classic brings back
--- the tooled ledger. The look is read when the window is built, so a change takes a /reload.
-function Art.Cards() return not (GL.settings and GL.settings.look == "classic") end
+-- Flat rounded shapes tinted from the theme's colours.
 -- what each box style is drawn with: { fill, edge, pill }
 Art.CARD = { window = { "bg", "line" }, panel = { "card", "line" }, card = { "card", "line" }, field = { "bg", "line" },
   button = { "card", "line", true }, button_on = { "gold", "gold", true }, pill = { "card", "line", true }, pill_on = { "gold", "gold", true },
@@ -391,14 +387,15 @@ function Art.Apply()
   current = Art.Current()
   applyPalette(current)
   for t, e in pairs(textures) do
-    if e.tiled then t:SetTexture(Art.path(e.name), "REPEAT", "REPEAT") else t:SetTexture(Art.path(e.name)) end
+    if e.name ~= "scene" or current.scene then t:SetTexture(Art.path(e.name)) end -- (not every look has a painting)
   end
   for fs, color in pairs(fonts) do fs:SetTextColor(color[1], color[2], color[3], color[4] or 1) end
   for tex, what in pairs(tints) do
     local c = type(what) == "table" and what or current.tints[what]
     if c then tex:SetVertexColor(c[1], c[2], c[3], c[4] or 1) end
   end
-  for t in pairs(Art.scenes) do t:SetShown(current.scene and true or false) end
+  for t, a in pairs(Art.scenes) do t:SetShown(current.scene and true or false); t:SetAlpha(a * (current.sceneAlpha or 1)) end
+  for t, place in pairs(Art.banners) do place(t) end
   if Art.effects then Art.effects:Set(current) end
   GL:Fire("THEME_CHANGED", current)
   return current
@@ -412,14 +409,53 @@ function Art.Scene(parent, anchor, w, h, layer, sub, alpha)
   t:SetPoint("TOPLEFT", anchor, "TOPLEFT", 1, -1); t:SetPoint("BOTTOMRIGHT", anchor, "BOTTOMRIGHT", -1, 1)
   local u = math.min(1, (w / h) / 2)
   t:SetTexCoord(0.5 - u / 2, 0.5 + u / 2, 0, 1)
-  t:SetAlpha(alpha or 1)
+  t:SetAlpha((alpha or 1) * (current.sceneAlpha or 1))
   textures[t] = { name = "scene" }
-  t:SetTexture(Art.path("scene"))
-  Art.scenes[t] = true
+  if current.scene then t:SetTexture(Art.path("scene")) end
+  Art.scenes[t] = alpha or 1
   t:SetShown(current.scene and true or false)
   return t
 end
+-- A strip of the theme's own picture (2.74.0): a spec theme's painting, or the small landscape every other look has.
+-- w, h: the size it's shown at. x, y: which part, 0 to 1 (the middle of the strip across, its top edge down); nil: the usual.
+Art.banners = setmetatable({}, { __mode = "k" })
+-- sceneAlpha: how strongly it shows for a spec theme, whose painting already fills the window (0: not at all).
+function Art.Banner(parent, w, h, layer, sub, x, y, alpha, sceneAlpha)
+  local t = parent:CreateTexture(nil, layer or "BACKGROUND", nil, sub)
+  t:SetSize(w, h)
+  local function place(tx)
+    local scene = current.scene and true or false
+    tx:SetTexture(scene and Art.path("scene") or (PATH .. "Themes\\" .. current.id .. "\\banner" .. PAINT))
+    local ratio = scene and 2 or 8 -- the picture's own shape
+    local du, dv = 1, ratio * h / w
+    local most = scene and 0.8 or 0.94
+    if dv > most then du, dv = most / dv, most end
+    local cx = x or 0.5
+    local u = math.max(0, math.min(1 - du, cx - du / 2))
+    local v = math.min(1 - dv, y or (scene and (current.sceneTop or 0.24) or 0.26))
+    tx:SetTexCoord(u, u + du, v, v + dv)
+    local a = scene and (sceneAlpha or 1) or alpha or 1
+    tx:SetAlpha(a); tx:SetShown(a > 0)
+  end
+  place(t); Art.banners[t] = place
+  return t
+end
 function Art.Theme() return current end
+
+-- The theme picker's pictures (2.80.0): one sheet with a small piece of every theme, so opening the picker doesn't load
+-- every painting at full size. In the order they sit on the sheet: 8 across, 256 x 170 a cell, a 224 x 168 picture in each.
+Art.PICKS = "cottoncandy druid_balance druid_feral druid_restoration hunter_beastmastery hunter_marksmanship hunter_survival mage_arcane mage_fire mage_frost paladin_holy paladin_protection paladin_retribution priest_discipline priest_holy priest_shadow rogue_assassination rogue_combat rogue_subtlety shaman_elemental shaman_enhancement shaman_restoration warlock_affliction warlock_demonology warlock_destruction warrior_arms warrior_fury warrior_protection arcane bloodmoon dark desert emerald fel forge gilded glacier goblin hallowsend loveair lunar midnight neon royal shadow tide winterveil"
+local cells
+function Art.Pick(parent, theme, w, h, layer, sub)
+  if not cells then cells = {}; local n = 0; for id in Art.PICKS:gmatch("%S+") do cells[id] = n; n = n + 1 end end
+  local t = parent:CreateTexture(nil, layer or "BACKGROUND", nil, sub)
+  t:SetTexture(PATH .. "picks" .. PAINT); t:SetSize(w, h)
+  local n = cells[theme.id] or 0
+  local x, y = (n % 8) * 256 + 128, math.floor(n / 8) * 170 + 1
+  local half = math.min(112, 84 * w / h) -- trimmed at the sides to the card's shape
+  t:SetTexCoord((x - half) / 2048, (x + half) / 2048, y / 1024, (y + 168) / 1024)
+  return t
+end
 
 -- Holiday effects: snow, hearts, sparks or leaves drifting across the window, behind everything else.
 -- They run on the client's own animation system, so they cost no Lua per frame.
@@ -443,7 +479,7 @@ function Art.Effects(f, w, h, top, bottom)
       end
       t:SetTexture(Art.path("FX\\" .. spec.file))
       t:SetBlendMode(spec.add and "ADD" or "BLEND")
-      local col = spec.color
+      local col = spec.colors and spec.colors[(i - 1) % #spec.colors + 1] or spec.color -- (colors: taking turns)
       t:SetVertexColor(col and col[1] or 1, col and col[2] or 1, col and col[3] or 1)
       local size = rand(spec.size[1], spec.size[2])
       t:SetSize(size, size)

@@ -2,7 +2,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Free software under the GNU General Public License, version 3 or (at your option) any later version.
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
--- The theme picker: a card for every theme, drawn in that theme's own artwork.
+-- The theme picker: a card for every theme, with a piece of its picture, its emblem and its colours.
 local _, GL = ...
 local UI, Art = GL.UI, GL.Art
 local kit = UI.kit
@@ -31,24 +31,17 @@ local function card(parent, theme)
   local b = CreateFrame("Button", nil, parent)
   local cw = theme.class and CLASS_W or CARD_W
   b:SetSize(cw, CARD_H)
-  local bg
-  if theme.scene then
-    -- a spec theme shows the middle of its painting
-    bg = Art.image(b, "scene", "BACKGROUND", 0, theme); bg:SetSize(cw - 8, 84)
-    local half = ((cw - 8) / 84) * 0.84 / 4 -- same shape as the card: 0.84 of the height, 2:1 picture
-    bg:SetTexCoord(0.5 - half, 0.5 + half, 0.08, 0.92)
-  else
-    bg = Art.tiled(b, "leather", cw - 8, 84, 256, "BACKGROUND", 0, theme)
-  end
+  local bg = Art.Pick(b, theme, cw - 8, 84, "BACKGROUND", 0) -- a piece of the theme's own picture
   bg:SetPoint("TOPLEFT", 4, -4)
   local inner = CreateFrame("Frame", nil, b); inner:SetPoint("TOPLEFT", 4, -4); inner:SetSize(cw - 8, 84)
-  Art.nine(inner, "frame", 0.375, 20, "ARTWORK", 0, 0, theme)
+  local pl = theme.palette
+  Art.nine(inner, "round_line", 0.25, 8, "ARTWORK", 0, 0, theme):Tint(pl.gold[1], pl.gold[2], pl.gold[3], 0.9)
   local em = Art.image(inner, "emblem", "OVERLAY", 0, theme)
   if theme.scene then em:SetSize(28, 28); em:SetPoint("BOTTOMRIGHT", -6, 6)
   else
     em:SetSize(36, 36); em:SetPoint("CENTER", 0, 6)
     local btn = CreateFrame("Frame", nil, inner); btn:SetSize(64, 14); btn:SetPoint("BOTTOM", 0, 12)
-    Art.nine(btn, "button_on", 0.3, 7, "OVERLAY", 0, 0, theme)
+    Art.nine(btn, "pill", 0.48, 7, "OVERLAY", 0, 0, theme):Tint(pl.gold[1], pl.gold[2], pl.gold[3], 1)
   end
   b.name = text(b, 12, C.text, "CENTER"); b.name:SetPoint("TOP", 0, -92); b.name:SetWidth(cw); b.name:SetText(theme.name)
   b.note = text(b, 10, C.muted, "CENTER"); b.note:SetPoint("TOP", 0, -108); b.note:SetWidth(cw)
@@ -126,15 +119,6 @@ local function build()
   p.class:SetWidth(360); p.class:SetPoint("BOTTOMLEFT", 24, 68)
   p.fx = check(p, "Theme effects (snow, embers, poison, feathers, leaves)", "effects", function() Art.Apply() end)
   p.fx:SetWidth(360); p.fx:SetPoint("BOTTOMLEFT", 24, 20)
-  -- the window's look (2.46.0): the card look or the classic tooled ledger; built once, so it takes a reload
-  p.lookLabel = text(p, 11, C.muted, "RIGHT"); p.lookLabel:SetPoint("BOTTOMRIGHT", -24, 72); p.lookLabel:SetWidth(300)
-  p.look = UI.Switch(p, 260, "Cards", "Classic ledger", function(side)
-    GL.settings.look = side == "right" and "classic" or "cards"
-    UI:RefreshThemes()
-  end)
-  p.look:SetPoint("BOTTOMRIGHT", -24, 40)
-  p.reload = button(p, "Reload to switch", 130, 22, function() if ReloadUI then ReloadUI() end end)
-  p.reload:SetPoint("BOTTOMRIGHT", -24, 12)
   p.shade = shade
   UI.themePanel = p
   return p
@@ -149,11 +133,6 @@ function UI:RefreshThemes()
   p.layout()
   for _, c in ipairs(p.cards) do c.mark:SetShown(c.theme == cur) end
   p.auto:Refresh(); p.fx:Refresh(); p.class:Refresh()
-  local want = GL.settings.look == "classic" and "classic" or "cards"
-  local built = UI.cards and "cards" or "classic"
-  p.look:Set(want == "classic" and "right" or "left")
-  p.reload:SetShown(want ~= built)
-  p.lookLabel:SetText(want ~= built and "Window look - takes a reload" or "Window look - every theme works in both")
   local season = Art.Season()
   p.season:SetText(season and (GL.settings.seasonal ~= false
       and ("It's %s! The holiday theme is on until %s. Untick the box below to keep your own pick."):format(season.name, season.note:match("%- (.+)$") or "it ends")

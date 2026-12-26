@@ -131,7 +131,11 @@ function DE:Info(e)
   local fn = (C_Item and C_Item.GetItemInfo) or GetItemInfo
   if not fn then return end
   local name, _, quality, level, _, _, _, _, equipLoc, _, sell, classID = fn(e.link or e.itemID)
-  if not name then GL.Load(e.itemID); return end
+  if not name then
+    local class = GL.ItemClass(e.itemID)
+    if class and class ~= 2 and class ~= 4 then return false end -- (known without loading: never disenchantable)
+    GL.Load(e.itemID); return
+  end
   if not (classID == 2 or classID == 4) or not quality or quality < 2 or quality > 4 or EXCLUDED[equipLoc] or not equipLoc or equipLoc == "" then
     return false
   end
@@ -207,7 +211,7 @@ function DE:Refresh()
     self.cache, self.stats = self:Compute()
     self.running = false
     GL:Fire("DISENCHANT_READY")
-  end)
+  end, true)
 end
 
 local QUALITY = { Green = 2, Blue = 3, Purple = 4 }

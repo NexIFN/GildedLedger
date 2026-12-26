@@ -206,8 +206,7 @@ function Lists:AtVendor(plan)
 end
 
 function Lists:BuyFromVendor(rows)
-  -- 2.65.0: through the vendor window's buyer. A list counts items; an item sold 5 at a time is bought in lots
-  -- (it used to ask the game for that many lots: 20 arrows wanted became 20 stacks).
+  -- through the vendor window's buyer, which counts in lots (r.count is items, already rounded up to whole lots)
   for _, r in ipairs(rows) do
     local info = GL.MerchantInfo(r.index)
     local per = math.max(info and info.stackCount or 1, 1)

@@ -378,7 +378,15 @@ function FB.WorldClick(btn)
     FB.lastRight = 0
   else FB.lastRight = t end
 end
-if WorldFrame and WorldFrame.HookScript then WorldFrame:HookScript("OnMouseDown", function(_, btn) FB.WorldClick(btn) end) end
+-- (2.67.0: the game world is only listened to once this is switched on)
+function FB.HookWorld()
+  if FB.worldHooked or not GL.settings.fishDouble or not (WorldFrame and WorldFrame.HookScript) then return end
+  FB.worldHooked = true
+  WorldFrame:HookScript("OnMouseDown", function(_, btn) FB.WorldClick(btn) end)
+end
+GL:On("READY", FB.HookWorld)
+-- leaving: the sound and soft targeting settings go back (the next cast sets them again)
+GL:On("PLAYER_LOGOUT", function() pcall(FB.Sound, false) end)
 GL:On("PLAYER_REGEN_DISABLED", function()
   -- (combat is starting: the last moment the keys can be handed back)
   clear(owner); clear(dblOwner); FB.keyMode = nil; FB.waiting = true
@@ -604,7 +612,7 @@ function FB.Slash(arg)
   local w, rest = arg:match("^(%S*)%s*(.-)$")
   if w == "key" then
     if rest == "off" or rest == "clear" then FB.SetKey(nil) elseif rest ~= "" then FB.SetKey(rest:upper()) else FB.PickKey() end
-  elseif w == "double" then GL.settings.fishDouble = not GL.settings.fishDouble; GL:Print("Double right-click to cast: " .. (GL.settings.fishDouble and "on" or "off"))
+  elseif w == "double" then GL.settings.fishDouble = not GL.settings.fishDouble; FB.HookWorld(); GL:Print("Double right-click to cast: " .. (GL.settings.fishDouble and "on" or "off"))
   elseif w == "sound" then
     local order = { off = "focus", focus = "loud", loud = "off" }
     GL.settings.fishSoundMode = FB.SOUND[rest] and rest or rest == "off" and "off" or order[FB.SoundMode()]

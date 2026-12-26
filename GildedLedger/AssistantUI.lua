@@ -197,17 +197,17 @@ local function buildButton(again) -- again: a fresh one (tests)
   btn:SetMovable(true); btn:SetClampedToScreen(true)
   btn:RegisterForClicks("LeftButtonUp", "RightButtonUp"); btn:RegisterForDrag("LeftButton")
   local icon = btn:CreateTexture(nil, "ARTWORK"); icon:SetAllPoints()
-  icon:SetTexture("Interface\\AddOns\\GildedLedger\\Media\\Icons\\ask")
+  icon:SetTexture("Interface\\AddOns\\GildedLedger\\Media\\Icons\\ask.png")
   btn.icon = icon
-  local hi = btn:CreateTexture(nil, "HIGHLIGHT"); hi:SetPoint("CENTER"); hi:SetTexture("Interface\\AddOns\\GildedLedger\\Media\\glow")
+  local hi = btn:CreateTexture(nil, "HIGHLIGHT"); hi:SetPoint("CENTER"); hi:SetTexture("Interface\\AddOns\\GildedLedger\\Media\\glow.png")
   hi:SetBlendMode("ADD"); hi:SetVertexColor(1, 0.85, 0.4, 0.6)
   btn.hi = hi
   -- the animation: a slow breathing glow behind, and now and then a glint on each sparkle (Helpers can switch it off)
   local P = "Interface\\AddOns\\GildedLedger\\Media\\"
-  local aura = btn:CreateTexture(nil, "BACKGROUND"); aura:SetPoint("CENTER"); aura:SetTexture(P .. "glow")
+  local aura = btn:CreateTexture(nil, "BACKGROUND"); aura:SetPoint("CENTER"); aura:SetTexture(P .. "glow.png")
   aura:SetBlendMode("ADD"); aura:SetVertexColor(1, 0.75, 0.3); aura:SetAlpha(0)
   local function glint(x, y)
-    local t = btn:CreateTexture(nil, "OVERLAY"); t:SetTexture(P .. "Icons\\askglint"); t:SetBlendMode("ADD"); t:SetAlpha(0)
+    local t = btn:CreateTexture(nil, "OVERLAY"); t:SetTexture(P .. "Icons\\askglint.png"); t:SetBlendMode("ADD"); t:SetAlpha(0)
     t.x, t.y = x, y
     return t
   end
@@ -243,7 +243,7 @@ local function buildButton(again) -- again: a fresh one (tests)
     if mouse == "RightButton" then
       if IsShiftKeyDown and IsShiftKeyDown() then
         AS.SetButton(false)
-        GL:Print("Assistant button hidden. Bring it back with /gl askbutton or Home > Helpers.")
+        GL:Print("Assistant button hidden. Bring it back with /gl askbutton or in Settings.")
       else GL.UI:Toggle() end
       return
     end

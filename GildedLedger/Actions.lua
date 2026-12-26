@@ -114,11 +114,11 @@ local function popup(key, title, art, buttonName, height)
   b:Dock()
   b:RegisterForClicks("AnyUp", "AnyDown")
   b:SetAttribute("type", "macro")
-  b.art = Art.nine(b, "button_on", 0.375, 11, "BACKGROUND")
+  b.art = Art.round(b, "button_on")
   b.glow = Art.nine(b, "glow", 0.3, 12, "BORDER"); b.glow:Blend("ADD"); b.glow:SetShown(false)
   b:HookScript("OnEnter", function() b.glow:SetShown(true) end)
   b:HookScript("OnLeave", function() b.glow:SetShown(false) end)
-  b.label = text(b, 13, C.text, "CENTER"); b.label:SetPoint("CENTER"); b.label:SetWidth(290)
+  b.label = text(b, 13, C.ink, "CENTER"); b.label:SetPoint("CENTER"); b.label:SetWidth(290)
   p.action = b
   b:HookScript("PreClick", function()
     -- a click while still casting (or looting) is just early, not a refusal

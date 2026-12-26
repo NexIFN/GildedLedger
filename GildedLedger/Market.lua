@@ -13,22 +13,20 @@ function Market:Stats(key)
   local m = GL:Market()
   local h = m.history[key]
   if not h or #h == 0 then return end
+  h = GL.FlatHistory(h)
   local prices = {}
-  for i = 1, #h do prices[i] = h[i].p end
+  for i = 2, #h, 3 do prices[#prices + 1] = h[i] end
   table.sort(prices)
   local usual = prices[math.ceil(#prices / 2)]
   local sold, hours = 0, 0
-  for i = 2, #h do
-    local a, b = h[i - 1], h[i]
-    local gap = (b.t - a.t) / 3600
-    if a.q and b.q and gap >= 0.5 and gap <= 72 then
-      sold, hours = sold + math.max(0, a.q - b.q), hours + gap
-    end
+  for i = 4, #h, 3 do
+    local gap = (h[i] - h[i - 3]) / 3600
+    if gap >= 0.5 and gap <= 72 then sold, hours = sold + math.max(0, h[i - 1] - h[i + 2]), hours + gap end
   end
   local e = m.items[key]
   local now = e and e.min
   return {
-    usual = usual, samples = #h, now = now,
+    usual = usual, samples = #prices, now = now,
     perDay = hours >= 1 and (sold / hours * 24) or nil,
     change = (now and usual and usual > 0) and (now - usual) / usual or nil,
   }

@@ -56,6 +56,7 @@ function Scanner:Start(deepAll)
   self.restarts, self.foreign, self.rowsAsked = 0, false, -1
   self.rows, self.rowSeen, self.gotAdded = 0, {}, false
   self.zeroWait, GL.AHQ.zero.scanner = false, nil
+  self.at, self.hot, self.queued, self.filling, self.extra = 0, nil, nil, false, 0
   self:Status("Reading the auction house...", 0)
   self.first = function()
     AH().SendBrowseQuery({
@@ -71,7 +72,13 @@ end
 function Scanner:Stop(why)
   if GL.AHQ then GL.AHQ:Cancel("scanner") end
   if self.state == "idle" then return end
+  -- stopped halfway through the pages: the prices read so far are good, keep them
+  if self.state == "browse" and not self.foreign and self.seen and (self.count or 0) > 0 then
+    local items = GL:Market().items
+    for key, e in pairs(self.seen) do items[key] = e end
+  end
   self.state, self.pending, self.waiting, self.queue, self.current = "idle", nil, false, nil, nil
+  self.hot, self.queued, self.filling = nil, nil, false
   self.targeted, self.job, self.foreign, self.first, self.oldItems = nil, nil, false, nil, nil
   if GL.jobs then GL.jobs.scanqueue = nil end
   if self.ticker then self.ticker:Cancel(); self.ticker = nil end
@@ -88,6 +95,7 @@ function Scanner:StartMaterials(prof)
   self.targeted, self.listed, self.checked = prof, 0, 0
   GL.AHQ.zero.scanner = nil
   self.queue, self.total, self.index, self.state, self.retries = queue, #queue, 0, "depth", 0
+  self.at, self.hot, self.queued, self.filling, self.extra = 0, nil, nil, false, 0
   self:Watch()
   self:Next()
   GL:Fire("DATA_CHANGED")
@@ -97,13 +105,27 @@ end
 -- (retries and timeouts now live in the shared request queue)
 function Scanner:Watch() end
 
+-- An item's price history is one flat list, { time, price, amount, time, price, amount, ... }, newest last (2.78.0:
+-- a small table for each point came to 60 MB on a big auction house). Older saves are turned into it as they're met.
+local function flat(h)
+  if type(h[1]) ~= "table" then return h end
+  local out = {}
+  for _, p in ipairs(h) do local n = #out; out[n + 1], out[n + 2], out[n + 3] = p.t or 0, p.p or 0, p.q or 0 end
+  return out
+end
+GL.FlatHistory = flat
+local KEEP = 14
 local function addHistory(history, key, price, qty)
-  local h = history[key] or {}
-  history[key] = h
-  local now = time()
-  if h[#h] and now - h[#h].t < 3600 then h[#h] = { t = h[#h].t, p = price, q = qty }
-  else h[#h + 1] = { t = now, p = price, q = qty } end
-  while #h > 14 do table.remove(h, 1) end
+  local h = history[key]
+  if not h then history[key] = { time(), price, qty }; return end
+  if type(h[1]) == "table" then h = flat(h); history[key] = h end
+  local now, n = time(), #h
+  if n >= 3 and now - h[n - 2] < 3600 then h[n - 1], h[n] = price, qty return end
+  h[n + 1], h[n + 2], h[n + 3] = now, price, qty
+  if n + 3 > KEEP * 3 then
+    for k = 1, n do h[k] = h[k + 3] end
+    h[n + 1], h[n + 2], h[n + 3] = nil, nil, nil
+  end
 end
 
 -- Rows are counted by their item key, so a page the client reports twice (as ADDED and as UPDATED) counts once.
@@ -121,14 +143,18 @@ function Scanner:Absorb(results, from)
   end
   local rowSeen = self.rowSeen or {}
   self.rowSeen = rowSeen
+  local now = time()
   for i = from or 1, #results do
     local r = results[i]
     local key = GL.Key(r.itemKey)
     if not rowSeen[key] then rowSeen[key] = true; self.rows = (self.rows or 0) + 1 end
     if not self.seen[key] and r.minPrice and r.minPrice > 0 then
       local k = r.itemKey
-      local e = { itemID = k.itemID, itemLevel = k.itemLevel, itemSuffix = k.itemSuffix, battlePetSpeciesID = k.battlePetSpeciesID,
-                  min = r.minPrice, qty = r.totalQuantity or 1, t = time() }
+      local e = { itemID = k.itemID, min = r.minPrice, qty = r.totalQuantity or 1, t = now }
+      -- (only what isn't 0: 30,000 of these are kept)
+      if (k.itemLevel or 0) ~= 0 then e.itemLevel = k.itemLevel end
+      if (k.itemSuffix or 0) ~= 0 then e.itemSuffix = k.itemSuffix end
+      if (k.battlePetSpeciesID or 0) ~= 0 then e.battlePetSpeciesID = k.battlePetSpeciesID end
       self.seen[key] = e
       -- Every detailed check is one search, about a second each. Skip the ones that can't tell us anything new:
       --  a single listing (its price and amount are already here), and an item whose lowest price and amount are
@@ -150,7 +176,17 @@ function Scanner:Absorb(results, from)
       end
       self.count = self.count + 1
       if self.seenList then self.seenList[#self.seenList + 1] = key end
-      GL.Load(k.itemID) -- vendor values need the item data
+      -- Ask the game only about items that could be a vendor deal (and gear, for disenchanting, after those). Asking about
+      -- every item kept the game busy for minutes after each scan, and the deals waited in the same line (2.78.0).
+      local sell, sure = GL.SellOf(k.itemID)
+      if not sure then
+        if not sell or sell * 1.5 > e.min then GL.Load(k.itemID, false, true)
+        else
+          local class = GL.ItemClass(k.itemID)
+          if class == 2 or class == 4 then GL.Load(k.itemID) end
+        end
+      end
+      GL.Flips:Seen(key, e) -- deals show up while the pages are still coming in
     end
   end
   self:Status(("Reading the auction house... %d items"):format(self.count), nil)
@@ -173,24 +209,10 @@ function Scanner:Advance()
     market.items, market.scanned = self.seen, time()
     self.oldItems = nil
     self.keyList = self.seenList
-    self.state = "loading"
-    self:Status("Loading item details...", nil)
-    local tries, last, still = 0, -1, 0
-    local function ready()
-      if self.state ~= "loading" then return end
-      tries = tries + 1
-      local open = GL.waitingCount or 0 -- (a running count: no need to walk every item each second)
-      if open == last then still = still + 1 else last, still = open, 0 end
-      self:Status(("Loading item details... %d to go"):format(open), nil)
-      -- stop waiting once nothing has arrived for 5 seconds (some items never answer), or after 20 seconds:
-      -- the rest keeps loading quietly and the lists catch up as it arrives
-      if open > 0 and still < 5 and tries < 20 then C_Timer.After(1, ready)
-      else
-        self.state = "ranking"
-        GL.Run("scanqueue", function() self:BuildQueue() end)
-      end
-    end
-    C_Timer.After(3, ready)
+    self.state = "ranking" -- (no waiting for item details: a deal they turn up goes to the front of the line, see Want)
+    self:Status("Sorting out the best deals...", nil)
+    GL.Run("scanqueue", function() self:BuildQueue() end)
+    GL.Flips:Dirty(); GL.Flips:Refresh() -- (what isn't listed any more goes)
   else
     self.rowsAsked = rows
     self:Send(function() AH().RequestMoreBrowseResults() end)
@@ -199,10 +221,18 @@ end
 
 local function median(h, skipLast)
   local t = {}
-  for i = 1, #h - (skipLast and 1 or 0) do t[#t + 1] = h[i].p end
+  if type(h[1]) == "table" then h = flat(h) end
+  for i = 2, #h - (skipLast and 3 or 0), 3 do t[#t + 1] = h[i] end
   if #t == 0 then return end
   table.sort(t)
   return t[math.ceil(#t / 2)], #t
+end
+-- quick test, without sorting anything: is this price a quarter or more under the usual one?
+function GL.FarBelowUsual(h, price)
+  if type(h[1]) == "table" then h = flat(h) end
+  local n, above, floor = 0, 0, price / 0.75
+  for i = 2, #h - 3, 3 do n = n + 1; if h[i] > floor then above = above + 1 end end
+  return n >= 3 and above > n / 2
 end
 GL.Median = median
 
@@ -214,7 +244,8 @@ function Scanner:Prune(market)
   local cutoff = time() - 30 * 86400
   local old = {}
   for key, h in pairs(market.history) do
-    if not market.items[key] and (not h[#h] or h[#h].t < cutoff) then old[#old + 1] = key end
+    local last = type(h[1]) == "table" and h[#h].t or h[#h - 2]
+    if not market.items[key] and (not last or last < cutoff) then old[#old + 1] = key end
   end
   for i, key in ipairs(old) do market.history[key] = nil; if i % 200 == 0 then GL.Yield() end end
 end
@@ -225,70 +256,100 @@ function Scanner:Record(market)
   self:Prune(market)
 end
 
+-- What to look at in detail, in this order: possible deals, most profit first; then your materials (leveling routes,
+-- profitable crafts) in turn with the busiest items. "Items checked in detail" in Settings is the limit for the deals and
+-- the busiest items together; shift-click Scan checks everything.
 function Scanner:BuildQueue()
-  local market, queue, rest, deals, mats = GL:Market(), {}, {}, {}, GL.MaterialSet(true)
-  local craftMats, extra = GL.Profit:ReagentsWorthChecking(), 0
+  local market, rest, deals, mats = GL:Market(), {}, {}, {}
+  local routeMats, craftMats = GL.MaterialSet(true), nil
+  local keep = 1 - GL.Cut() / 100
   -- the pages already listed every key as they came in; otherwise list them now
   local keys = self.keyList
   if not keys then keys = GL.ListOf(market.items) end
+  local later = {}
   for _, key in ipairs(keys) do
     GL.Yield()
     if self.state ~= "ranking" then return end -- stopped while we were working
     local e = market.items[key]
     if e then
-    local _, _, _, _, sell = GL.ItemInfo(e.itemID)
-    local med = market.history[key] and median(market.history[key])
-    local deMat = GL.Disenchant and GL.Disenchant.MATS[e.itemID]
-    if e.depth then
-      self.reused = (self.reused or 0) + 1 -- already known (see Absorb): no search needed
-    elseif (mats[e.itemID] or deMat) and (key == tostring(e.itemID) or not market.items[tostring(e.itemID)]) then
-      queue[#queue + 1] = { key = key, rank = 3e15 }
-    elseif craftMats[e.itemID] and (key == tostring(e.itemID) or not market.items[tostring(e.itemID)]) and not GL:VendorPrice(e.itemID) then
-      queue[#queue + 1] = { key = key, rank = 3e15 }
-      extra = extra + 1
-    -- possible deals compete for the detailed checks, biggest profit first (they used to all be checked:
-    -- on a 30,000-item auction house that was over 5,000 searches, about an hour and a half)
-    elseif sell and e.min < sell then
-      deals[#deals + 1] = { key = key, rank = sell - e.min }
-    elseif GL.Disenchant and (function() local v = GL.Disenchant:NetValue(e); return v and e.min < v end)() then
-      deals[#deals + 1] = { key = key, rank = (GL.Disenchant:NetValue(e) or 0) - e.min }
-    elseif med and e.min < med * 0.75 then
-      deals[#deals + 1] = { key = key, rank = med - e.min }
-    elseif e.qty > 1 then
-      rest[#rest + 1] = { key = key, rank = e.min * math.min(e.qty, 100) }
-    end
-    addHistory(market.history, key, e.min, e.qty)
+      local h = market.history[key]
+      if e.depth then self.reused = (self.reused or 0) + 1 -- already known (see Absorb): no search needed
+      else
+        local sell, sure = GL.SellOf(e.itemID)
+        local many = math.min(e.qty or 1, 50)
+        local gain = sure and sell > e.min and (sell - e.min) * many or 0
+        if h and GL.FarBelowUsual(h, e.min) then gain = math.max(gain, (median(h, true) * keep - e.min) * many) end
+        if gain > 0 then deals[#deals + 1] = { key = key, rank = gain }
+        else later[#later + 1] = key end
+      end
+      addHistory(market.history, key, e.min, e.qty)
     end
   end
   self.keyList = nil
-  self:Prune(market)
   local function byRank(a, b) return a.rank > b.rank end
-  -- your materials first (leveling routes, profitable crafts), then the best deals, then the busiest items,
-  -- up to "Items checked in detail" in Settings; shift-click Scan checks everything
-  local room = self.deepAll and math.huge or math.max(GL.settings.maxDeep or 200, 20)
   GL.Sort(deals, byRank)
-  local n = 0
-  for i = 1, #deals do
-    if n >= room then break end
-    n = n + 1; queue[#queue + 1] = deals[i]
-  end
-  if n < room then
-    GL.Sort(rest, byRank)
-    for i = 1, #rest do
-      if n >= room then break end
-      n = n + 1; queue[#queue + 1] = rest[i]
+  local room = self.deepAll and math.huge or math.max(GL.settings.maxDeep or 200, 20)
+  local queue, queued = {}, {}
+  for i = 1, math.min(#deals, room) do queue[i] = deals[i]; queued[deals[i].key] = true end
+  local left, small = 0, {}
+  for i = #queue + 1, #deals do small[deals[i].key] = true; later[#later + 1] = deals[i].key end -- (a material can be a small deal too)
+  room = room - #queue
+  -- start on the deals now; the rest of the list is worked out while they're being checked
+  self.queue, self.queued, self.hot, self.total, self.index, self.state = queue, queued, {}, #queue, 0, "depth"
+  self.dealCount, self.filling, self.at, self.extra = #queue, true, 0, 0
+  GL:Fire("DATA_CHANGED", "scan")
+  if #queue > 0 then self:Next() end
+  craftMats = GL.Profit:ReagentsWorthChecking()
+  for _, key in ipairs(later) do
+    GL.Yield()
+    if self.state ~= "depth" or self.queue ~= queue then return end
+    local e = market.items[key]
+    if e and not e.depth and not queued[key] then
+      local id = e.itemID
+      local plain = key == tostring(id) or not market.items[tostring(id)]
+      local class = GL.ItemClass(id)
+      local worth = (class == 2 or class == 4) and GL.Disenchant and GL.Disenchant:NetValue(e)
+      if worth and e.min < worth then rest[#rest + 1] = { key = key, rank = 1e12 + worth - e.min }
+      elseif plain and (routeMats[id] or GL.Disenchant and GL.Disenchant.MATS[id] or craftMats[id] and not GL:VendorPrice(id)) then mats[#mats + 1] = { key = key }
+      elseif (e.qty or 1) > 1 then rest[#rest + 1] = { key = key, rank = e.min * math.min(e.qty, 100) }
+      elseif small[key] then left = left + 1 end
     end
   end
-  self.skipped = (#deals + #rest) - n
-  self.queue, self.total, self.index, self.state = queue, #queue, 0, "depth"
-  GL:Fire("DATA_CHANGED")
-  self:Next()
+  GL.Sort(rest, byRank)
+  local a, b, n = 1, 1, 0
+  while mats[a] or (rest[b] and n < room) do
+    if mats[a] then queue[#queue + 1] = mats[a]; queued[mats[a].key] = true; a = a + 1 end
+    if rest[b] and n < room then queue[#queue + 1] = rest[b]; queued[rest[b].key] = true; b, n = b + 1, n + 1 end
+  end
+  self.skipped = left + #rest - n
+  self.total, self.filling = #queue + (self.extra or 0), false
+  self:Prune(market)
+  if self.state == "depth" and not self.current then self:Next() end
+end
+
+-- a deal turned up while the scan is on (an item's vendor price arrived): look at it next
+function Scanner:Want(key, gain)
+  if self.targeted or not self.hot or (self.state ~= "depth") or self.queued[key] then return end
+  if #self.hot >= 100 then return end
+  self.queued[key] = true
+  self.hot[#self.hot + 1] = { key = key, rank = gain or 0 }
+  self.total, self.extra = self.total + 1, (self.extra or 0) + 1
+  if not self.current then self:Next() end
 end
 
 function Scanner:Next()
   if self.state ~= "depth" then return end
+  local job
+  if self.hot and #self.hot > 0 then
+    local at = 1
+    for i, h in ipairs(self.hot) do if h.rank > self.hot[at].rank then at = i end end
+    job = table.remove(self.hot, at)
+  else
+    self.at = (self.at or 0) + 1
+    job = self.queue[self.at]
+    if not job and self.filling then self.at = self.at - 1; self.current = nil return end -- (BuildQueue goes on when it has the rest)
+  end
   self.index = self.index + 1
-  local job = self.queue[self.index]
   local e = job and GL:Market().items[job.key]
   if not job then
     if self.targeted then
@@ -313,8 +374,10 @@ function Scanner:Next()
     local secs = each * (self.total - self.index + 1)
     left = secs >= 90 and ("  - about %d min left"):format(math.floor(secs / 60 + 0.5)) or ("  - about %d s left"):format(math.max(5, math.floor(secs / 5 + 0.5) * 5))
   end
-  self:Status(("Checking prices %d / %d%s"):format(self.index, self.total, left), self.index / self.total)
-  if self.index % 10 == 0 then GL:Fire("DATA_CHANGED") end
+  local deals = not self.targeted and (self.at or 0) <= (self.dealCount or 0)
+  self:Status((self.targeted and "Checking prices %d / %d%s" or deals and "Checking the best deals %d / %d%s" or "Deals checked. Now materials and busy items: %d / %d%s"):format(
+    self.index, self.total, left), math.min(1, self.index / math.max(self.total, 1)))
+  if self.index % 25 == 0 then GL:Fire("DATA_CHANGED", "scan") end
   local itemKey = GL.ItemKey(e or job)
   local order = Enum and Enum.AuctionHouseSortOrder
   local id = itemKey.itemID
@@ -357,6 +420,7 @@ function Scanner:StoreDepth(tiers)
     end
   end
   if e then e.depth, e.depthAt = tiers, time() end
+  GL.Flips:Touch(self.current)
   self.waiting, self.current = false, nil
   self:Next()
 end
@@ -429,6 +493,7 @@ GL:On("COMMODITY_SEARCH_RESULTS_UPDATED", function(itemID)
     if e then market.items[plain], market.items[Scanner.current] = e, nil; e.itemLevel, e.itemSuffix = nil, nil end
     market.history[plain] = market.history[plain] or market.history[Scanner.current]
     market.history[Scanner.current] = nil
+    GL.Flips:Touch(Scanner.current)
     Scanner.current = plain
   end
   if GL.AHQ.AllZeroCommodity(itemID) then

@@ -46,7 +46,7 @@ local TYPE_COLOR = { Mining = { 1, 0.78, 0.25 }, Herbalism = { 0.35, 1, 0.4 }, S
 
 local function tex(f, file, layer, size, blend)
   local t = f:CreateTexture(nil, layer or "ARTWORK")
-  t:SetTexture(MEDIA .. file); t:SetSize(size, size); t:SetPoint("CENTER")
+  t:SetTexture(MEDIA .. file .. ".png"); t:SetSize(size, size); t:SetPoint("CENTER")
   if blend ~= false and t.SetBlendMode then t:SetBlendMode("ADD") end
   return t
 end
@@ -176,11 +176,11 @@ function NG.Banner(parent)
   b:SetSize(180, 22)
   local function piece(file, point)
     local t = b:CreateTexture(nil, "BACKGROUND")
-    t:SetTexture(MEDIA .. file); t:SetSize(22, 22); t:SetPoint(point)
+    t:SetTexture(MEDIA .. file .. ".png"); t:SetSize(22, 22); t:SetPoint(point)
     return t
   end
   b.l = piece("banner_l", "LEFT"); b.r = piece("banner_r", "RIGHT")
-  b.m = b:CreateTexture(nil, "BACKGROUND"); b.m:SetTexture(MEDIA .. "banner_m")
+  b.m = b:CreateTexture(nil, "BACKGROUND"); b.m:SetTexture(MEDIA .. "banner_m.png")
   b.m:SetPoint("TOPLEFT", b.l, "TOPRIGHT"); b.m:SetPoint("BOTTOMRIGHT", b.r, "BOTTOMLEFT")
   b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); b.text:SetPoint("CENTER", 0, 0)
   function b:Set(txt, c, banner)
@@ -335,7 +335,7 @@ function NG.Pillar(parent, scale, sparks)
   local fx = "Interface\\AddOns\\GildedLedger\\Media\\FX\\"
   local function tx(file, layer, sub, blend, w, h)
     local t = b:CreateTexture(nil, layer, nil, sub)
-    t:SetTexture(fx .. file); if t.SetBlendMode then t:SetBlendMode(blend or "ADD") end; t:SetSize(w * scale, h * scale)
+    t:SetTexture(fx .. file .. ".png"); if t.SetBlendMode then t:SetBlendMode(blend or "ADD") end; t:SetSize(w * scale, h * scale)
     return t
   end
   b.flare = tx("flare", "BACKGROUND", 2, "ADD", 70, 70)
@@ -587,6 +587,7 @@ function NG.Note(st, info, plate)
   table.insert(NG.log, 1, { t = date and date("%H:%M:%S") or "", text = line })
   while #NG.log > 15 do table.remove(NG.log) end
 end
+local clickAPI -- (below)
 function NG.BeaconReport()
   local out = { "Gilded Ledger " .. (GL.Version and GL.Version() or "") .. " - beacon check" }
   out[#out + 1] = ("box run: %s   beacon setting: %s"):format(GL.LockGuide and GL.LockGuide.Running() and "on" or "off", GL.settings.lockBeacon == false and "off" or "on")
@@ -604,8 +605,10 @@ function NG.BeaconReport()
   out[#out + 1] = ("nameplates %d, plate for the target: %s, beacon shown: %s"):format(plates, direct and "yes" or "no", NG.beacon and NG.beacon:IsShown() and "yes" or "no")
   local p = GL.Arrow and GL.Arrow.target
   if p then out[#out + 1] = ("arrow: %s, %s yd"):format(p.box or p.label or "?", tostring(GL.Nav.Measure(p) and math.floor(GL.Nav.Measure(p)))) end
-  local CT = NP and NP.GetNamePlateFriendlyClickThrough
-  out[#out + 1] = ("friendly nameplates: %s, click-through: %s"):format(tostring(C_CVar and C_CVar.GetCVar and C_CVar.GetCVar("nameplateShowFriends") or (GetCVar and GetCVar("nameplateShowFriends"))), CT and tostring(CT()) or "?")
+  local get = clickAPI()
+  local okC, ct = pcall(function() local v = get(); return type(v) == "table" and ((v[1] or 0) > 1000) or v end)
+  local function cv(k) return tostring(C_CVar and C_CVar.GetCVar and C_CVar.GetCVar(k) or (GetCVar and GetCVar(k))) end
+  out[#out + 1] = ("friendly nameplates: players %s, NPCs %s, click-through: %s"):format(cv("nameplateShowFriendlyPlayers"), cv("nameplateShowFriendlyNpcs"), okC and tostring(ct) or "?")
   out[#out + 1] = "recent:"
   for _, l in ipairs(NG.log) do out[#out + 1] = "  " .. l.t .. "  " .. l.text end
   return table.concat(out, "\n")
@@ -676,23 +679,84 @@ end
 -- herb), and with friendly nameplates on (the buff helper's button) on every NPC. A nameplate takes the mouse click,
 -- so the crate or NPC under it couldn't be clicked. While we need either, friendly nameplates are click-through;
 -- your own setting comes back when nothing of ours needs it. (Our glows never take the mouse themselves.)
-function NG.ClickThrough(key, on)
+-- 2.66.0: Forever does this with hit test insets (C_NamePlateManager); the function used before isn't in its client.
+clickAPI = function()
+  local M, E = rawget(_G, "C_NamePlateManager"), rawget(_G, "Enum")
+  if M and M.SetNamePlateHitTestInsets and M.GetNamePlateHitTestInsets then
+    local kind = E and E.NamePlateType and E.NamePlateType.Friendly or 0
+    return function() return { M.GetNamePlateHitTestInsets(kind) } end,
+      function(v) if v == true then v = { 10000, 10000, 10000, 10000 } end
+        v = type(v) == "table" and v or {}
+        M.SetNamePlateHitTestInsets(kind, v[1] or 0, v[2] or 0, v[3] or 0, v[4] or 0) end
+  end
   local NP = rawget(_G, "C_NamePlate")
-  if not (NP and NP.SetNamePlateFriendlyClickThrough) then return end
+  if NP and NP.SetNamePlateFriendlyClickThrough then
+    return function() return NP.GetNamePlateFriendlyClickThrough and NP.GetNamePlateFriendlyClickThrough() and true or false end,
+      function(v) NP.SetNamePlateFriendlyClickThrough(v and true or false) end
+  end
+end
+function NG.ClickThrough(key, on)
+  local get, set = clickAPI()
+  if not set then return end
   if InCombatLockdown and InCombatLockdown() then NG.pending = true; return end
   local st = GL.db.plateClick
   if on then
     if not st then
-      local was = NP.GetNamePlateFriendlyClickThrough and NP.GetNamePlateFriendlyClickThrough()
-      st = { was = was and true or false, by = {} }
+      local ok, was = pcall(get)
+      st = { was = ok and was or false, by = {} }
       GL.db.plateClick = st
     end
     st.by[key] = true
-    pcall(NP.SetNamePlateFriendlyClickThrough, true)
+    pcall(set, true)
   elseif st then
     st.by[key] = nil
-    if not next(st.by) then pcall(NP.SetNamePlateFriendlyClickThrough, st.was); GL.db.plateClick = nil end
+    if not next(st.by) then pcall(set, st.was); GL.db.plateClick = nil end
   end
+end
+-- Tools > "Put back: Clicking": the game's soft targeting back to the game's own defaults, forgetting
+-- anything we saved. Whatever of ours is on then asks for its settings again.
+NG.SOFT = { "SoftTargetInteract", "SoftTargetInteractArc", "SoftTargetInteractRange", "SoftTargetIconGameObject", "SoftTargetIconInteract", "SoftTargetNameplateInteract" }
+NG.SOFT_DEFAULT = { SoftTargetInteract = "1", SoftTargetInteractArc = "0", SoftTargetInteractRange = "10", SoftTargetIconGameObject = "0" }
+local function softDefault(k)
+  local d = C_CVar and C_CVar.GetCVarDefault and C_CVar.GetCVarDefault(k)
+  if d == nil then d = NG.SOFT_DEFAULT[k] end
+  return d
+end
+-- 2.67.0: box runs, glows and the fishing helper widen what the game picks out in front of you, and it could stay that
+-- way after they were off (a crash, or one helper saving another's values as "yours"). The arc, the reach and the icon
+-- on objects have no switch in the game's options, so a changed one is a leftover: once per account, all go back.
+-- The Interact Key alone (SoftTargetInteract 3) is the game's own option and is left as it is.
+function NG.Leftover()
+  local saved = GL.db.softSaved or {}
+  for _, k in ipairs({ "SoftTargetInteractArc", "SoftTargetInteractRange", "SoftTargetIconGameObject" }) do
+    local v, d = saved[k] or getCVar(k), softDefault(k)
+    if v ~= nil and d ~= nil and tonumber(v) ~= tonumber(d) then return k end
+  end
+end
+function NG.CleanOnce()
+  if GL.db.softCleaned or (InCombatLockdown and InCombatLockdown()) then return end
+  GL.db.softCleaned = true
+  if not NG.Leftover() then return end
+  NG.ResetSoft(true)
+  GL:Print("Put the game's click settings back to normal (left changed by a box run, glow or fishing). If you use the game's Interact Key, turn it on again under Options > Controls.")
+end
+-- on the way out everything goes back, so nothing of ours stays changed with the addon off; the next login asks again
+function NG.PutBack()
+  for k, v in pairs(GL.db.softSaved or {}) do setCVar(k, v) end
+  GL.db.softSaved = nil
+end
+GL.Register("PLAYER_LOGOUT")
+GL:On("PLAYER_LOGOUT", function() pcall(NG.PutBack) end)
+function NG.ResetSoft(quiet)
+  if InCombatLockdown and InCombatLockdown() then GL:Print("Not in combat: try again after the fight."); return end
+  GL.db.softSaved, GL.db.fishSoftWas = nil, nil
+  for _, k in ipairs(NG.SOFT) do
+    local def = softDefault(k)
+    if def ~= nil and getCVar(k) ~= nil then setCVar(k, def) end
+  end
+  NG.Apply()
+  if quiet then return end
+  GL:Print("Click settings are back to the game's defaults" .. (wanted() and ", plus what your glow or box run needs." or "."))
 end
 function NG.Toggle(on)
   if on == nil then on = not GL.settings.nodeGlow end
@@ -713,7 +777,10 @@ GL:On("NAME_PLATE_UNIT_ADDED", function() NG.Update() end)
 GL:On("NAME_PLATE_UNIT_REMOVED", function() NG.Update() end)
 GL:On("PLAYER_REGEN_ENABLED", function() if NG.pending then NG.Apply() end end)
 GL:On("READY", function()
-  if wanted() then NG.Apply() end
+  -- also when nothing of ours is on: settings left from a session that ended early go back (2.66.0)
+  if GL.db.plateClick and GL.db.plateClick.by then GL.db.plateClick.by.buff = nil end
+  pcall(NG.CleanOnce)
+  if wanted() or GL.db.softSaved or GL.db.plateClick then NG.Apply() end
   -- a light watch as well, for clients that don't send the soft-target event
   local t = 0
   local w = CreateFrame("Frame")

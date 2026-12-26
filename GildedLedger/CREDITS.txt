@@ -134,7 +134,7 @@ Gear planner item database (Data\ItemDB.lua, 2.52.0) - built by tools/itemdb.py 
 Artwork (Media\) - every texture was drawn for Gilded Ledger and is part of it
   under the same GPL-3.0-or-later license. Icons shown from the game itself are
   Blizzard Entertainment's.
-  The spec backdrops (Themes\<class>_<spec>\scene.blp) were painted for it from
+  The spec backdrops (Themes\<class>_<spec>\scene.jpg) were painted for it from
   scratch in code: shapes, light and fog, no outside pictures.
 
 
@@ -236,3 +236,30 @@ FISHING (2.45.0)
 BLACKWATER (2.43.0)
   The neutral auction houses' towns and 15% cut: Fingerlakes1, Power Up
   Gaming, Conquest Capped, wow.gg and Final Boss guides.
+CHECKED AGAINST THE GAME'S CODE (2.66.0)
+  How the game's roll frames, vendor buying, loot history, secure buttons and nameplate settings work was read in
+  Blizzard's interface code for WoW Forever 1.60.1 (71619), as mirrored in Gethe/wow-ui-source. Read for how they
+  handle the same things on Forever: ShadyDealer by Kdcargill, FarmSense by hapiuk, VenomCraft by ZyrtecJ (all
+  GPL-3), Forever Rogue by Nine Point Labs and ForeverGuide by prezus and RevoltLive85 (both MIT). No code of
+  theirs or Blizzard's is used.
+  The wording of Forever's loot roll messages (2.69.0) was checked in Ketho/BlizzardInterfaceResources.
+
+2.73.0: the settings window follows the layout idea of OneForAll by Smoergi (GPL-3.0-or-later): topics with counts and
+described switches. The code and artwork are Gilded Ledger's own.
+
+2.74.0: the banner, the menu down the left and the character among the gear slots follow the layout idea of OneForAll by
+Smoergi (GPL-3.0-or-later). The code and the banner paintings are Gilded Ledger's own.
+
+2.75.0: Data\DungeonQuestGuide.lua (the dungeon quests and the ones before them: givers, places, objectives) is taken from
+QuestieDB's WoW Forever data by the Questie team and its contributors (github.com/Questie/QuestieDB), used under GPL-3.0,
+the terms the Questie team offers for copying from it. The Dungeons list follows the layout idea of OneForAll by Smoergi.
+
+2.76.0: Data\DungeonFill.lua: NPC and quest ids and the raids' entrances from QuestieDB (GPL-3.0); boss places and abilities from
+CMaNGOS classic-db (GPL-3.0, github.com/cmangos/classic-db); the file ids of the game's own minimap squares from the community
+list (github.com/wowdev/wow-listfile). No pictures are included.
+
+2.77.0: Route.lua is our own; the inns' places in it are from QuestieDB (GPL-3.0). It uses the flight path lengths, landmarks and
+timetables already credited above (OneForAll by Smoergi; Azeroth Tripview by Cloverdev).
+
+2.78.0: Data\SellPrices.lua (what vendors pay for the original items, a first guess only) is from CMaNGOS classic-db (GPL-3.0,
+github.com/cmangos/classic-db).

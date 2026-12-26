@@ -312,7 +312,7 @@ function UI:GearView()
   local v = state.view
   for k, b in pairs(page.views) do b:SetActive(k == v) end
   local up = v == "up"
-  for _, b in ipairs(page.slots) do b:SetShown(up) end
+  page.doll:SetView(up)
   page.huntButton:SetShown(up)
   if not up then page.list:Hide(); page.detail:Hide(); page.empty:Hide() end
   page.pathView:SetShown(v == "path")

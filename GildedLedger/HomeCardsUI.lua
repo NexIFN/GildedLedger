@@ -3,8 +3,7 @@
 -- Free software under the GNU General Public License, version 3 or (at your option) any later version.
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
 -- Home in the card look (2.46.0): you along the top, eight cards on the left, and the card you open on the right -
--- a path, a title, one main button, three numbers and the rows, each with the button that does it. The classic
--- look keeps HomeUI.lua's page.
+-- a path, a title, one main button, three numbers and the rows, each with the button that does it. 
 local _, GL = ...
 local UI = GL.UI
 local kit = UI.kit
@@ -196,7 +195,6 @@ for _, cd in ipairs(HC.CARDS) do HC.BY[cd.key] = cd end
 -- ------------------------------------------------------------------ the page
 local function colour(name) return C[name] or C.text end
 function UI.BuildHomeCards(page)
-  page.cardsLook = true
   -- you, along the top of the left column
   local me = box(page, LW, 56, "card"); me:SetPoint("TOPLEFT", 0, 0)
   page.portrait = me:CreateTexture(nil, "ARTWORK"); page.portrait:SetSize(38, 38); page.portrait:SetPoint("LEFT", 10, 0)
@@ -366,17 +364,9 @@ function HC.Refresh(page)
   p.more:SetText(#rows > room and ("+%d more"):format(#rows - room) or "")
 end
 
--- in the card look, Home is this page
-local classicBuild, classicRefresh = UI.BuildHome, UI.RefreshHome
-function UI.BuildHome(page)
-  if Art.Cards() then return UI.BuildHomeCards(page) end
-  return classicBuild(page)
-end
+UI.BuildHome = UI.BuildHomeCards
 function UI:RefreshHome()
   local page = self.pages and self.pages.home
-  if page and page.cardsLook then
-    if not self.frame:IsShown() or not page:IsShown() then return end
-    return HC.Refresh(page)
-  end
-  return classicRefresh(self)
+  if not page or not self.frame:IsShown() or not page:IsShown() then return end
+  return HC.Refresh(page)
 end

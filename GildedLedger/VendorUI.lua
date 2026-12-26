@@ -37,22 +37,17 @@ local function qualityHex(q)
 end
 
 -- ------------------------------------------------------------------ buying (shared: restock and lists use it too)
--- How the game counts: for an item sold several at a time, the quantity is how many of those lots; one call never
--- buys more than one stack. So 1-at-a-time items go in chunks of up to a stack, lot items one lot per call.
--- Returns the list of calls, each { index, quantity }.
+-- How Forever counts (2.66.0, from the game's own MerchantFrame): BuyMerchantItem's quantity is single ITEMS, also
+-- for things sold several at a time, and one call never buys more than one stack. (2.65.0 passed the number of
+-- lots, so "1x" of 200 arrows asked for 1 arrow.) Returns the list of calls, each { index, items }.
 function V.Calls(index, lots)
   local info = GL.MerchantInfo(index)
   if not info or lots < 1 then return {} end
   local per = math.max(info.stackCount or 1, 1)
-  local calls = {}
-  if per == 1 then
-    local most = (GetMerchantItemMaxStack and GetMerchantItemMaxStack(index)) or 20
-    most = math.max(most or 1, 1)
-    local left = lots
-    while left > 0 do local n = math.min(left, most); calls[#calls + 1] = { index, n }; left = left - n end
-  else
-    for _ = 1, lots do calls[#calls + 1] = { index, 1 } end
-  end
+  local most = math.max((GetMerchantItemMaxStack and GetMerchantItemMaxStack(index)) or 20, 1)
+  most = math.max(math.floor(most / per) * per, per) -- whole lots only
+  local calls, left = {}, lots * per
+  while left > 0 do local n = math.min(left, most); calls[#calls + 1] = { index, n }; left = left - n end
   return calls
 end
 -- how many lots can be bought now: money, stock
@@ -93,7 +88,7 @@ function V.Pump()
   V.pumping = true
   local function step()
     V.pumping = false
-    if not V.open then wipe(V.queue); return end
+    if not V.merchant then wipe(V.queue); return end -- (the vendor, not our window: lists buy with it off too)
     V.Pump()
   end
   if V.GAP > 0 and C_Timer and C_Timer.After then C_Timer.After(V.GAP, step) else step() end
@@ -190,6 +185,18 @@ end
 
 function V.Click(d, lots)
   if d.buyback then if BuybackItem then BuybackItem(d.index) end; return end
+  -- marks, tokens and such: the game asks before spending them, so that happens in its own window
+  if d.extended then GL:Print(d.name .. " costs more than gold: buy it in the game's window, which asks first."); V.UseGame(); return end
+  -- a very expensive purchase asks for a second click (the game's own limit: 150g)
+  local cost = lots * (d.price or 0)
+  if cost >= (rawget(_G, "MERCHANT_HIGH_PRICE_COST") or 1500000) then
+    local sure = V.sure
+    if not (sure and sure.index == d.index and sure.lots == lots and GetTime() - sure.at < 5) then
+      V.sure = { index = d.index, lots = lots, at = GetTime() }
+      GL:Print(("That's %s. Click again to buy it."):format(money(cost))); return
+    end
+    V.sure = nil
+  end
   V.Buy(d.index, lots)
   C_Timer.After(0.4, function() V.Refresh() end)
 end
@@ -281,7 +288,7 @@ function V.Build()
   p.repair = button(p, "Repair", 110, 24, function() if RepairAllItems then RepairAllItems(); C_Timer.After(0.4, V.Refresh) end end)
   p.repair:SetPoint("TOPRIGHT", -14, -54)
   p.junk = button(p, "Sell junk", 80, 24, function()
-    if GL.QoL and GL.QoL.SellJunk then GL.QoL.SellJunk(function() V.Refresh() end) end
+    if GL.QoL and GL.QoL.SellJunk then GL.QoL.SellJunk(function() V.Refresh() end, true) end
   end)
   p.junk:SetPoint("RIGHT", p.repair, "LEFT", -6, 0)
   p.hint = text(p, 10, C.muted); p.hint:SetPoint("TOPLEFT", 16, -88); p.hint:SetWidth(V.W - 32)
@@ -360,8 +367,8 @@ function V.Closed()
 end
 
 GL.Register("MERCHANT_UPDATE", "PLAYER_MONEY", "BAG_UPDATE_DELAYED", "UPDATE_INVENTORY_DURABILITY")
-GL:On("MERCHANT_SHOW", function() V.Open() end)
-GL:On("MERCHANT_CLOSED", function() V.Closed() end)
+GL:On("MERCHANT_SHOW", function() V.merchant = true; V.Open() end)
+GL:On("MERCHANT_CLOSED", function() V.merchant = false; V.Closed() end)
 for _, e in ipairs({ "MERCHANT_UPDATE", "PLAYER_MONEY", "BAG_UPDATE_DELAYED", "UPDATE_INVENTORY_DURABILITY" }) do
   GL:On(e, function() if V.open then V.Refresh() end end)
 end

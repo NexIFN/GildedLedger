@@ -279,15 +279,28 @@ local function fname(f)
   if not n or n == "" then n = (f.GetObjectType and f:GetObjectType() or "frame") .. " (no name)" end
   return n
 end
+-- whose frame: the game knows which file made it (Interface/AddOns/<name>/...); its names are the fallback
+local function maker(f)
+  local ok, src = pcall(function() return f.GetSourceLocation and f:GetSourceLocation() end)
+  if ok and GL.QoL and GL.QoL.Plain then src = GL.QoL.Plain(src) end
+  local addon = ok and type(src) == "string" and src:match("[Aa]dd[Oo]ns[\\/]([^\\/]+)")
+  if not addon then return nil end
+  if addon == "GildedLedger" then return "Gilded Ledger", src end
+  if addon:find("^Blizzard_") then return "the game", src end
+  return "addon: " .. addon, src
+end
 local function owner(f)
   local hops = 0
   while f and hops < 12 do
+    if rawget(f, "glOwn") then return "Gilded Ledger" end
     local ok, n = pcall(function() return f:GetName() end)
     if ok and n then
       if n:find("^GildedLedger") then return "Gilded Ledger" end
       if n == "WorldFrame" then return "the game world" end
       if n == "UIParent" then return nil end
     end
+    local who = maker(f)
+    if who then return who end
     local okp, p = pcall(function() return f:GetParent() end)
     f = okp and p or nil; hops = hops + 1
   end
@@ -329,4 +342,211 @@ end
 function Diag:Mouse()
   local text = Diag.MouseReport()   -- read first: the window would be under the cursor afterwards
   self:Show(text, "Mouse check")
+end
+
+-- ------------------------------------------------------------------ /gl clicks (2.67.0)
+-- Records your next clicks: what was under the cursor, whose it was, what the game thought you pointed at, and whether
+-- anything opened. Play normally for a bit, then /gl clicks again (or 25 clicks) shows it. Only listens while recording.
+local CK = { MAX = 25, WAIT = 1.2 }
+Diag.Clicks = CK
+local WORKED = { "GOSSIP_SHOW", "QUEST_GREETING", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "MERCHANT_SHOW", "TRAINER_SHOW",
+  "LOOT_OPENED", "MAIL_SHOW", "BANKFRAME_OPENED", "TAXIMAP_OPENED", "AUCTION_HOUSE_SHOW", "UNIT_SPELLCAST_SENT", "PLAYER_TARGET_CHANGED" }
+local function hidden(v) if GL.QoL and GL.QoL.Plain then return GL.QoL.Plain(v) end return v end
+local function unit(u)
+  local ok, e = pcall(UnitExists, u)
+  if not ok or not hidden(e) then return nil end
+  local okN, n = pcall(UnitName, u)
+  n = okN and hidden(n)
+  return type(n) == "string" and n or "(hidden name)"
+end
+function CK.Size(f)
+  local ok, w, h = pcall(function() return hidden(f:GetWidth()), hidden(f:GetHeight()) end)
+  return ok and type(w) == "number" and type(h) == "number" and (" %dx%d"):format(w, h) or ""
+end
+function CK.Down(button)
+  if not CK.on or (button ~= "LeftButton" and button ~= "RightButton") then return end
+  local foci = GetMouseFoci and GetMouseFoci() or GetMouseFocus and { GetMouseFocus() } or {}
+  local f = foci[1]
+  local world = f == nil or f == WorldFrame
+  local tip = GameTooltip and GameTooltip:IsShown() and _G.GameTooltipTextLeft1 and hidden(_G.GameTooltipTextLeft1:GetText())
+  CK.list[#CK.list + 1] = { at = GetTime(), button = button == "LeftButton" and "left" or "right", world = world,
+    frame = not world and (fname(f) .. CK.Size(f)) or nil, owner = not world and owner(f) or nil, over = unit("mouseover"), soft = unit("softinteract"),
+    tip = type(tip) == "string" and tip or nil, swept = GL.NodeSweep and GL.NodeSweep.busy or nil }
+  if #CK.list >= CK.MAX then C_Timer.After(CK.WAIT, function() if CK.on then CK.Stop() end end) end
+end
+function CK.Opened(event, who)
+  if event == "UNIT_SPELLCAST_SENT" and who ~= "player" then return end
+  local c = CK.on and CK.list[#CK.list]
+  if c and not c.got and GetTime() - c.at <= CK.WAIT then c.got = event end
+end
+function CK.Report()
+  local out = { "Gilded Ledger " .. (GL.Version and GL.Version() or "") .. " - click check" }
+  local ours, others, nothing = 0, 0, 0
+  for i, c in ipairs(CK.list) do
+    if c.owner == "Gilded Ledger" then ours = ours + 1 elseif not c.world then others = others + 1
+    elseif not (c.over or c.tip) then nothing = nothing + 1 end
+    out[#out + 1] = ("%d. %s click on %s | pointing at %s | tooltip %s | soft target %s | %s%s"):format(i, c.button,
+      c.world and "the world" or ("a frame: %s%s"):format(c.frame or "?", c.owner and (" (" .. c.owner .. ")") or ""),
+      c.over or "no unit", c.tip or "none", c.soft or "none", c.got and ("then " .. c.got) or "nothing happened", c.swept and " | MINIMAP CHECK RUNNING" or "")
+  end
+  table.insert(out, 2, ("%d clicks: %d on Gilded Ledger frames, %d on other frames, %d on the world with nothing under the mouse"):format(#CK.list, ours, others, nothing))
+  local set = {}
+  for _, k in ipairs(GL.NodeGlow and GL.NodeGlow.SOFT or {}) do
+    set[#set + 1] = k:gsub("SoftTarget", "") .. " " .. tostring(C_CVar and C_CVar.GetCVar and C_CVar.GetCVar(k))
+  end
+  out[#out + 1] = "settings: " .. table.concat(set, ", ")
+  out[#out + 1] = ("on: node glow %s, quest glow %s, minimap check %s, box run %s, double-click fishing %s"):format(tostring(GL.settings.nodeGlow or false),
+    tostring(GL.settings.questGlow or false), tostring(GL.settings.nodeSweep or false),
+    tostring(GL.LockGuide and GL.LockGuide.Running() ~= nil or false), tostring(GL.settings.fishDouble or false))
+  return table.concat(out, "\n")
+end
+function CK.Start()
+  if not CK.frame then
+    CK.frame = CreateFrame("Frame")
+    CK.frame:SetScript("OnEvent", function(_, e, a) if e == "GLOBAL_MOUSE_DOWN" then pcall(CK.Down, a) else pcall(CK.Opened, e, a) end end)
+  end
+  CK.on, CK.list = true, {}
+  pcall(CK.frame.RegisterEvent, CK.frame, "GLOBAL_MOUSE_DOWN")
+  for _, e in ipairs(WORKED) do pcall(CK.frame.RegisterEvent, CK.frame, e) end
+  GL:Print("Recording your clicks. Click NPCs and quest items as you normally would, then type /gl clicks again to see what got in the way.")
+end
+function CK.Stop()
+  CK.on = false
+  CK.frame:UnregisterAllEvents()
+  Diag:Show(CK.Report(), "Click check")
+end
+function CK.Toggle() if CK.on then CK.Stop() else CK.Start() end end
+
+-- ------------------------------------------------------------------ /gl boxes (2.68.0)
+-- "It's like there's an invisible box on screen": finds every frame that catches the mouse but shows nothing, draws a
+-- red outline round it with a number, and lists whose it is. /gl boxes free 3 lets clicks through number 3 (until the
+-- next /reload). Gilded Ledger's own visible frames get a gold outline. /gl boxes again takes the outlines away.
+local BX = { MIN = 12, MAX = 60, SECONDS = 60, marks = {}, freed = {} }
+Diag.Boxes = BX
+local function shows(r) -- a texture or text you could actually see
+  if not (r.IsVisible and r:IsVisible()) then return false end
+  if (hidden(r:GetAlpha()) or 1) < 0.03 then return false end
+  local kind = r.GetObjectType and r:GetObjectType()
+  if kind == "FontString" then local t = hidden(r:GetText()); return t == nil or t ~= "" end
+  if kind == "Texture" then
+    if (r.GetDrawLayer and r:GetDrawLayer()) == "HIGHLIGHT" then return false end
+    return (r.GetTexture and r:GetTexture() ~= nil) or (r.GetAtlas and r:GetAtlas() ~= nil) or false
+  end
+  return kind ~= "MaskTexture" and kind ~= "Line"
+end
+local PAINTS = { Model = true, PlayerModel = true, ModelScene = true, Cooldown = true, StatusBar = true, MessageFrame = true, ScrollingMessageFrame = true,
+  Minimap = true, MovieFrame = true, Browser = true, ArchaeologyDigSiteFrame = true, QuestPOIFrame = true }
+local function painted(f, depth)
+  if PAINTS[f.GetObjectType and f:GetObjectType() or ""] then return true end
+  for _, r in ipairs({ f:GetRegions() }) do if shows(r) then return true end end
+  if depth < 5 then
+    for _, c in ipairs({ f:GetChildren() }) do
+      if not (c.IsForbidden and c:IsForbidden()) and c:IsVisible() and painted(c, depth + 1) then return true end
+    end
+  end
+  return false
+end
+local function rect(f)
+  local l, b, w, h = f:GetScaledRect()
+  l, b, w, h = hidden(l), hidden(b), hidden(w), hidden(h)
+  if not (type(l) == "number" and type(b) == "number" and type(w) == "number" and type(h) == "number") then return nil end
+  local s = UIParent:GetEffectiveScale()
+  return l / s, b / s, w / s, h / s
+end
+function BX.Look(f)
+  if (f.IsForbidden and f:IsForbidden()) or f == WorldFrame or f == UIParent or f.glMark then return nil end
+  if not f:IsVisible() then return nil end
+  local mouse = f.IsMouseClickEnabled and f:IsMouseClickEnabled() or (not f.IsMouseClickEnabled and f:IsMouseEnabled())
+  if not hidden(mouse) then return nil end
+  local l, b, w, h = rect(f)
+  if not l or w < BX.MIN or h < BX.MIN then return nil end
+  local W, H = UIParent:GetWidth(), UIParent:GetHeight()
+  if l >= W or b >= H or l + w <= 0 or b + h <= 0 then return nil end -- off screen
+  local ghost = (f.GetEffectiveAlpha and hidden(f:GetEffectiveAlpha()) or 1) < 0.05
+  if not ghost and not painted(f, 0) then
+    -- (a see-through button over something you can see, like an icon in a window, is no surprise)
+    ghost = true
+    local p, hops = f:GetParent(), 0
+    while p and p ~= UIParent and p ~= WorldFrame and hops < 8 do
+      if p.IsForbidden and p:IsForbidden() then break end
+      for _, r in ipairs({ p:GetRegions() }) do if shows(r) then ghost = false end end
+      if not ghost then break end
+      p, hops = p:GetParent(), hops + 1
+    end
+  end
+  return { f = f, l = l, b = b, w = w, h = h, ghost = ghost, name = fname(f), who = owner(f), src = select(2, maker(f)), strata = hidden(f:GetFrameStrata()) }
+end
+function BX.Find()
+  local ghosts, ours, n = {}, {}, 0
+  local f = EnumerateFrames and EnumerateFrames()
+  while f do
+    local ok, d = pcall(BX.Look, f)
+    if ok and d then
+      n = n + 1
+      if d.ghost then ghosts[#ghosts + 1] = d elseif d.who == "Gilded Ledger" then ours[#ours + 1] = d end
+    end
+    f = EnumerateFrames(f)
+  end
+  table.sort(ghosts, function(a, b) return a.w * a.h > b.w * b.h end)
+  return ghosts, ours, n
+end
+local function mark(i)
+  local m = BX.marks[i]
+  if m then return m end
+  m = CreateFrame("Frame", nil, UIParent); m.glMark = true
+  m:SetFrameStrata("TOOLTIP"); m:EnableMouse(false)
+  m.fill = m:CreateTexture(nil, "BACKGROUND"); m.fill:SetAllPoints()
+  m.lines = {}
+  for k, p in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" }, { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+    local t = m:CreateTexture(nil, "OVERLAY"); t:SetPoint(p[1]); t:SetPoint(p[2])
+    if k <= 2 then t:SetHeight(2) else t:SetWidth(2) end
+    m.lines[k] = t
+  end
+  m.text = m:CreateFontString(nil, "OVERLAY", "GameFontNormal"); m.text:SetPoint("TOPLEFT", 4, -4)
+  BX.marks[i] = m
+  return m
+end
+local function outline(i, d, label, r, g, b)
+  local m = mark(i)
+  m:ClearAllPoints(); m:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", d.l, d.b); m:SetSize(d.w, d.h)
+  m.fill:SetColorTexture(r, g, b, 0.12)
+  for _, t in ipairs(m.lines) do t:SetColorTexture(r, g, b, 1) end
+  m.text:SetText(label); m.text:SetTextColor(r, g, b); m:Show()
+end
+function BX.Hide() BX.on = false; for _, m in ipairs(BX.marks) do m:Hide() end end
+function BX.Report(ghosts, ours, n)
+  local out = { "Gilded Ledger " .. (GL.Version and GL.Version() or "") .. " - invisible boxes",
+    ("%d frames catch the mouse right now; %d of them show nothing (red, biggest first)."):format(n, #ghosts),
+    "To let clicks through one until the next /reload:  /gl boxes free 1", "" }
+  for i, d in ipairs(ghosts) do
+    out[#out + 1] = ("%d. %s  [%s]  %dx%d at %d, %d  %s%s"):format(i, d.name, d.who or "unknown", d.w, d.h, d.l, d.b, tostring(d.strata), d.src and ("  " .. d.src) or "")
+  end
+  if #ghosts == 0 then out[#out + 1] = "None." end
+  out[#out + 1] = ""; out[#out + 1] = ("Gilded Ledger's own, visible (gold): %d"):format(#ours)
+  for _, d in ipairs(ours) do out[#out + 1] = ("  %s  %dx%d at %d, %d"):format(d.name, d.w, d.h, d.l, d.b) end
+  local c = rawget(_G, "GroupLootContainer")
+  if c then out[#out + 1] = ("game's loot roll holder: shown %s, catches the mouse %s"):format(tostring(c:IsShown()), tostring(c:IsMouseEnabled())) end
+  return table.concat(out, "\n")
+end
+function BX.Show()
+  local ghosts, ours, n = BX.Find()
+  BX.Hide(); BX.on, BX.list = true, ghosts
+  local k = 0
+  for i, d in ipairs(ghosts) do if k < BX.MAX then k = k + 1; outline(k, d, i .. "  " .. (d.who or d.name), 1, 0.2, 0.2) end end
+  for _, d in ipairs(ours) do if k < BX.MAX then k = k + 1; outline(k, d, "Gilded Ledger", 1, 0.8, 0.2) end end
+  Diag:Show(BX.Report(ghosts, ours, n), "Invisible boxes")
+  local turn = {}; BX.turn = turn
+  C_Timer.After(BX.SECONDS, function() if BX.turn == turn and BX.on then BX.Hide() end end)
+end
+function BX.Free(i)
+  local d = BX.list and BX.list[i]
+  if not d then GL:Print("Type /gl boxes first, then /gl boxes free and the number on the red box."); return end
+  if InCombatLockdown and InCombatLockdown() then GL:Print("Not in combat: try again after the fight."); return end
+  local ok = pcall(d.f.EnableMouse, d.f, false)
+  if BX.marks[i] then BX.marks[i]:Hide() end
+  GL:Print(ok and ("Clicks go through %s (%s) now, until the next /reload."):format(d.name, d.who or "unknown") or "The game doesn't allow that for this one.")
+end
+function BX.Slash(arg)
+  local i = arg and tonumber(arg:match("free%s*(%d+)"))
+  if i then BX.Free(i) elseif BX.on then BX.Hide() else BX.Show() end
 end

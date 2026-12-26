@@ -119,7 +119,7 @@ function MP.Entries(mapID)
   for _, d in ipairs(Nav.Dungeons()) do
     for _, e in ipairs(Nav.Entrance(d.area) or {}) do
       local m = Nav.MapFor(e[1])
-      if m == mapID then
+      if m == mapID and not (WD.index and WD.index.moved and WD.index.moved[d.area]) then -- (its two halves have their own)
         local dg = WD.index and WD.index.dungeons[d.area]
         out[#out + 1] = { kind = "dungeon", x = e[2] / 100, y = e[3] / 100, title = d.name,
           sub = dg and dg.min and ("Level %d-%d"):format(dg.min, dg.max) or nil, click = "Click: dungeon info",
@@ -128,13 +128,24 @@ function MP.Entries(mapID)
     end
   end
   -- dungeons and raids only the reference list knows (new in WoW Forever, not in Questie yet)
-  for area, dg in pairs(WD.index and WD.index.dungeons or {}) do
-    if type(area) ~= "number" then
+  local seenDoor, extra = {}, {}
+  for area, dg in pairs(WD.index and WD.index.dungeons or {}) do if type(area) ~= "number" then extra[#extra + 1] = { area, dg } end end
+  table.sort(extra, function(a, b) return (a[2].min or 0) < (b[2].min or 0) or (a[2].min or 0) == (b[2].min or 0) and a[2].name < b[2].name end)
+  for _, e in ipairs(extra) do
+    local area, dg = e[1], e[2]
+    do
       for _, p in ipairs(WD.EntrancePoints(dg)) do
         if p.map == mapID then
-          out[#out + 1] = { kind = "dungeon", x = p.x, y = p.y, title = dg.name,
-            sub = dg.min and (dg.raid and "Raid, level %d+" or "Level %d+"):format(dg.min) or nil, click = "Click: dungeon info",
-            onClick = function() GL.UI:Show("dungeons"); GL.UI.ShowDungeon(area) end }
+          -- wings behind the same door get one pin with the name they share
+          local base = dg.name:match("^([^:]+): ") or dg.name:match("^%a+ (Blackrock Spire)$")
+          local at = base and ("%s %.1f %.1f"):format(base, p.x * 100, p.y * 100)
+          if at and seenDoor[at] then seenDoor[at].title = base
+          else
+            out[#out + 1] = { kind = "dungeon", x = p.x, y = p.y, title = dg.name,
+              sub = dg.min and (dg.raid and "Raid, level %d+" or "Level %d+"):format(dg.min) or nil, click = "Click: dungeon info",
+              onClick = function() GL.UI:Show("dungeons"); GL.UI.ShowDungeon(area) end }
+            if at then seenDoor[at] = out[#out] end
+          end
         end
       end
     end

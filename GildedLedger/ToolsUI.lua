@@ -62,9 +62,9 @@ T.COLUMNS = {
     { "go", "Lockboxes", function() GL.Actions.Pick:Toggle() end, "The lockbox window: pick or open the next box with one button." },
     { "go", "Disenchant bags", function() GL.Actions.Disenchant:Toggle() end, "Disenchant what's in your bags, one press at a time." },
     { "go", "Buff icon on / off", function() GL.Buffer.ToggleIcon() end, "The small buff icon: the best buff for each player around you, one click each. Right-click it for the list (/gl buff)." },
-    { "go", "Test loot roll", function() GL.LootRoll.Test() end, "A pretend Need / Greed roll, to see it and drag it where you want rolls to show (/gl rolls test)." },
+    { "go", "Test loot roll", function() GL.LootRoll.Test() end, "A pretend Need / Greed roll: drag it where you want rolls to show, click a button to see a pretend result (/gl rolls test)." },
     { "go", "Experience bar", function() UI:ToggleXP() end, "Set up Gilded Ledger's experience bar." },
-    { "go", "Helpers", function() UI:Show(); UI:ToggleHelpers() end, "Every everyday helper with its own switch." },
+    { "go", "Everyday helpers", function() UI:Show(); UI:ToggleHelpers() end, "Settings, open at Loot & vendors: looting, repairs, junk and bags." },
     { "go", "Node and quest glow", function() GL.NodeGlowUI.Toggle() end, "Pick the look of the glow on nodes and quest things." },
     { "go", "Item tracker", function() GL.Tracker.Slash("") end, "Show or hide the window that counts what you're collecting." },
     { "go", "Gear hunts", function() UI:ShowHunts() end, "Gear you're hunting, with the arrow to it." },
@@ -137,7 +137,11 @@ T.COLUMNS = {
     { "go", "Check built-in items", function() show(T.CheckItemsText(), "Gilded Ledger item check") end, "Compares the addon's item list with your game." },
     { "two", "Layout check", { "Open now", function() GL.Layout.Slash("") end }, { "Every page", function() GL.Layout.All() end },
       "Finds text that's cut off, buttons on top of each other and windows off screen, as the game really drew them. Copy the report into a message." },
-    { "go", "Reset window positions", function() GL.Screen.ResetWindows() end, "Puts every moved or resized Gilded Ledger window back." },
+    { icon = "INV_Misc_Spyglass_03", "two", function() return GL.Diag.Clicks.on and "Recording..." or "Can't click?" end,
+      { "Boxes", function() GL.Diag.Boxes.Slash() end }, { function() return GL.Diag.Clicks.on and "Stop" or "Record" end, function() GL.Diag.Clicks.Toggle() end },
+      "When you can't click an NPC or object. Boxes: outlines every invisible frame that catches the mouse and says whose it is (/gl boxes). Record: notes what's under the mouse at your next clicks; Stop shows the report (/gl clicks)." },
+    { icon = "Spell_Arcane_PortalStormwind", "two", "Put back", { "Windows", function() GL.Screen.ResetWindows() end }, { "Clicking", function() GL.NodeGlow.ResetSoft() end },
+      "Windows: every moved or resized Gilded Ledger window goes back. Clicking: the game's soft targeting (what it picks out in front of you) goes back to the game's defaults." },
   } },
   { title = "Rogue", col = 3, rows = {
     { "two", function() return "Pick marks: " .. onOff(GL.settings.pickMarks ~= false) end,
@@ -170,11 +174,11 @@ T.ICONS = {
 }
 function T.IconPath(name)
   if not name then return nil end
-  if name:sub(1, 3) == "gl:" then return "Interface\\AddOns\\GildedLedger\\Media\\Icons\\" .. name:sub(4) end
+  if name:sub(1, 3) == "gl:" then return "Interface\\AddOns\\GildedLedger\\Media\\Icons\\" .. name:sub(4) .. ".png" end
   return I .. name
 end
 
-local COLW, ROWH = 290, 28
+local COLW, ROWH = 290, 27
 local function labelOf(v) if type(v) == "function" then local ok, s = pcall(v); return ok and s or "?" end return v end
 local function tip(owner, line)
   owner:HookScript("OnEnter", function(self)
@@ -203,7 +207,7 @@ function UI.BuildTools(page)
       local item = { row = row, label = label }
       if kind == "go" then
         why = b
-        local bt = button(page, "", COLW - 8, 26, function() a(); UI:RefreshTools() end)
+        local bt = button(page, "", COLW - 8, 25, function() a(); UI:RefreshTools() end)
         bt:SetPoint("TOPLEFT", x, y); bt.label:SetWidth(COLW - 48)
         bt.label:ClearAllPoints(); bt.label:SetPoint("LEFT", 32, 0); if bt.label.SetJustifyH then bt.label:SetJustifyH("LEFT") end
         local ic = kit.icon(bt, 18); ic:SetPoint("LEFT", 7, 0); ic:SetTexture(T.IconPath(row.icon))
@@ -220,7 +224,7 @@ function UI.BuildTools(page)
           for k = 4, 3, -1 do
             local spec = row[k]
             if spec then
-              local bt = button(page, spec[1], 66, 24, function() spec[2](); UI:RefreshTools() end)
+              local bt = button(page, labelOf(spec[1]), 66, 24, function() spec[2](); UI:RefreshTools() end)
               bt:SetPoint("TOPRIGHT", page, "TOPLEFT", bx, y - 1); tip(bt, why)
               item["b" .. k] = bt
             end
@@ -262,6 +266,7 @@ function UI:RefreshTools()
   for _, it in ipairs(page.items) do
     local s = labelOf(it.label)
     if it.button then it.button.label:SetText(s) elseif it.text then it.text:SetText(s) end
+    for k = 3, 4 do local bt, spec = it["b" .. k], it.row[k]; if bt and type(spec[1]) == "function" then bt.label:SetText(labelOf(spec[1])) end end
   end
 end
 UI.AddPage("tools", "Tools", "tools", UI.BuildTools, function() UI:RefreshTools() end)

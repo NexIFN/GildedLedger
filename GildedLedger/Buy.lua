@@ -255,6 +255,7 @@ function Buy:Open(deal)
     return
   end
   self:Abandon()
+  GL.Flips.Detail(deal)
   if not self.queueOpening then self.queue = nil end
   self.resolving = false
   local p = self.panel or build()
@@ -297,7 +298,7 @@ function Buy:Resolved(results)
   local market = GL:Market()
   local e = market.items[s.key]
   if not best then
-    if e then market.items[s.key] = nil; GL:Fire("DATA_CHANGED") end
+    if e then market.items[s.key] = nil; GL.Flips:Touch(s.key); GL:Fire("DATA_CHANGED", "one") end
     self.state, self.notice = "ready", "Not listed any more."
     self.tiers, self.live = {}, nil
     return self:Render()
@@ -393,7 +394,8 @@ function Buy:Results(tiers, link, stale)
     elseif e then
       e.depth, e.link, e.min = tiers, link or e.link, tiers[1][1]
     end
-    GL:Fire("DATA_CHANGED")
+    GL.Flips:Touch(s.key)
+    GL:Fire("DATA_CHANGED", "one")
   end
   self:Render()
 end

@@ -93,18 +93,26 @@ function Nav.Entrance(areaId)
 end
 function Nav.IsDungeon(areaId) return Nav.Entrance(areaId) ~= nil end
 -- the dungeon an area belongs to (itself, or the dungeon it's a wing or floor of), or nil
+-- Questie's table holds the dungeons of every expansion (2.75.1: the list showed Black Temple and Dragon Soul). These are
+-- the ones WoW Forever has; its own new areas are numbered from 16500 on. Molten Core and the other old raids aren't open.
+local FOREVER = {}
+for _, id in ipairs({ 209, 491, 717, 718, 719, 721, 722, 796, 1176, 1337, 1477, 1581, 1583, 1584, 2017, 2057, 2100, 2159, 2437, 2557 }) do FOREVER[id] = true end
+-- one dungeon listed more than once: its other entrances and wings
+local SAME = { [10001] = 2017, [6066] = 2057, [10022] = 2557, [10023] = 2557, [10024] = 2557, [10025] = 2557, [10026] = 2557, [10027] = 2557 }
+function Nav.InForever(id) return type(id) == "number" and (FOREVER[id] or id >= 16500) or false end
 function Nav.DungeonArea(areaId)
   local d = zoneData()
   if not (d and areaId) then return nil end
-  if d.dungeons[areaId] then return areaId end
-  return d.alt[areaId]
+  local id = d.dungeons[areaId] and areaId or d.alt[areaId]
+  id = SAME[id or areaId] or id
+  return id and Nav.InForever(id) and id or nil
 end
--- every dungeon and raid Questie knows: { { area, name }, ... }
+-- every dungeon and raid of WoW Forever that Questie knows: { { area, name }, ... }
 function Nav.Dungeons()
   local d = zoneData()
   local out = {}
   for id, e in pairs(d and d.dungeons or {}) do
-    if type(e) == "table" then out[#out + 1] = { area = id, name = areaName(id) or e[1] or ("Dungeon " .. id) } end
+    if type(e) == "table" and Nav.InForever(id) then out[#out + 1] = { area = id, name = areaName(id) or e[1] or ("Dungeon " .. id) } end
   end
   table.sort(out, function(a, b) return a.name < b.name end)
   return out

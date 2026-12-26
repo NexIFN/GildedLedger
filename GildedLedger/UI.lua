@@ -19,18 +19,19 @@ local ICONS = {
   Cooking = "INV_Misc_Food_15", ["First Aid"] = "Spell_Holy_SealOfSacrifice",
 }
 local WIDTH, HEIGHT = 940, 740
-local SUB = 30 -- the row of sub-tabs under the index tabs
-local SIDE = 20 -- (the spine; the page area starts just right of it)
-local HEAD = 104 -- header and index tabs above the page
+-- 2.74.0: a painted banner over the tabs, and each tab's pages in a menu down the left (they were a row of sub-tabs)
+local MENU = 200 -- the menu's width
+local SIDE = 20 + MENU -- (the spine and the menu; the page area starts just right of them)
+local BANNER = 92
+local HEAD = 134 -- banner and tabs above the page
 Art.palette = C
 for k, v in pairs(Art.Derived(C)) do C[k] = v end -- (the card look's shades; Art.Apply keeps them in step with the theme)
 
 -- ---------------------------------------------------------------- widgets
 local function box(parent, w, h, style, kind)
   local f = CreateFrame(kind or "Frame", nil, parent)
-  f:SetSize(w, h)
-  if Art.Cards() then f.art = Art.round(f, style or "panel")
-  else f.art = Art.nine(f, style or "panel", 0.375, style == "window" and 16 or style == "card" and 10 or 11, "BACKGROUND") end
+  f:SetSize(w, h); f.glOwn = true -- (so the click check can tell whose it is)
+  f.art = Art.round(f, style or "panel")
   return f
 end
 local function text(parent, size, color, justify, font)
@@ -73,8 +74,7 @@ local function button(parent, label, w, h, onClick)
   function b:SetActive(on)
     self.active = on
     self.art:Set(on and "button_on" or "button")
-    -- (the card look's open pill is filled with the accent: dark letters on it)
-    if Art.Cards() then self.label:SetTextColor(unpack(on and C.ink or C.text)) end
+    self.label:SetTextColor(unpack(on and C.ink or C.text)) -- (an open pill is filled with the accent: dark letters on it)
   end
   return b
 end
@@ -168,7 +168,7 @@ local function list(parent, w, rowH, count, build, fill)
     f.rows[i] = r
   end
   local track = tex(f, { 0, 0, 0, 0.55 }); track:SetPoint("TOPRIGHT"); track:SetSize(6, rowH * count - 2)
-  local thumb = Art.image(f, "button_on", "OVERLAY"); thumb:SetWidth(6)
+  local thumb = tex(f, C.gold, "OVERLAY"); thumb:SetWidth(6)
   function f:Render()
     local n = #self.data
     self.offset = math.max(0, math.min(self.offset, n - count))
@@ -283,6 +283,7 @@ local function buildFlips(page)
     r.buy = button(r, "Buy", 46, 22, function() open(r) end); r.buy:SetPoint("RIGHT", -5, 0); r.buy.label:SetWidth(44)
     r:SetScript("OnClick", open)
   end, function(r, f)
+    GL.Flips.Detail(f)
     r.d = f
     r.icon:SetTexture(f.icon)
     local q = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[f.quality]
@@ -296,8 +297,10 @@ local function buildFlips(page)
     r.cells.roi:SetText(("%d%%"):format(math.min(f.roi * 100, 9999)))
     r.cells.roi:SetTextColor(unpack(C.green))
     r.conf:SetText(f.conf)
-    r.conf:SetTextColor(unpack((f.conf == "Sure" or f.conf == "High") and C.green or f.conf == "Medium" and C.amber or C.red))
-    r.tip = function(self) itemTip(self, f.itemID, f.link); GameTooltip:AddLine("Click to buy. Shift-click to link.", 0.93, 0.74, 0.36); GameTooltip:Show() end
+    r.conf:SetTextColor(unpack((f.conf == "Sure" or f.conf == "High") and C.green or (f.conf == "Medium" or f.unchecked) and C.amber or C.red))
+    r.tip = function(self) itemTip(self, f.itemID, f.link)
+      if f.unchecked then GameTooltip:AddLine("Far below its usual price in your earlier scans. Its other listings haven't been checked yet: click to look.", 1, 0.82, 0.4, true) end
+      GameTooltip:AddLine("Click to buy. Shift-click to link.", 0.93, 0.74, 0.36); GameTooltip:Show() end
   end)
   page.list:SetPoint("TOPLEFT", 0, -60)
 
@@ -334,8 +337,7 @@ function UI:RefreshFlips(keep)
     b.label:SetText(title .. ((on and not flipState.desc) and ": low to high" or ": high to low"))
     b:SetActive(on)
   end
-  local market, total = GL:Market(), 0
-  for _, f in ipairs(rows) do total = total + f.profit end
+  local market = GL:Market()
   local age = market.scanned > 0 and ("scanned %d min ago"):format((time() - market.scanned) / 60) or "never scanned"
   page.foot:SetText(("%d deals, %s"):format(#rows, age))
   page.cut.label:SetText("AH cut: " .. GL.Cut() .. "%" .. (GL.blackwater and " (Blackwater)" or ""))
@@ -903,16 +905,23 @@ UI.SECTIONS = {
   { "profs", "Professions", "level", { "level", "gathering", "fishing", "camping", "lockpicking" } },
   { "ledger", "Ledger", "ledger", { "ledger", "goldguide" } },
   { "gearsec", "Gear", "gear", { "gear", "talents", "training", "enchants", "pets", "armory" } },
-  { "world", "World", "hunt", { "dungeons", "groups", "classquests", "mounts", "attune", "library", "reals", "boats" } },
+  { "dungeonsec", "Dungeons", "dungeon", { "dungeons", "attune", "groups" } }, -- (2.75.0: a tab of its own; it was under World)
+  { "world", "World", "hunt", { "classquests", "mounts", "library", "reals", "boats" } },
   { "alts", "Alts", "alts", { "alts" } },
   { "toolsec", "Tools", "tools", { "tools" } }, -- (2.56.0: its own tab; it was under Home)
 }
 UI.SUBLABEL = { flips = "Flips", sell = "Sell", dis = "Disenchant", trade = "Trade board", profit = "Crafting profit", list = "Shopping list",
   cooldowns = "Cooldowns", favor = "Merchant's Favor", level = "Leveling", gathering = "Gathering", fishing = "Fishing", camping = "Camping", gear = "Best in slot", talents = "Talents",
   dungeons = "Dungeons", attune = "Attunements", boats = "Boats", training = "Training", enchants = "Enchants", pets = "Hunter pets", armory = "Armory", library = "Library Books", reals = "Undermine Reals", goldguide = "Gold guide", tools = "Tools", classquests = "Class quests", lockpicking = "Lockpicking", mounts = "Mounts", groups = "Group finder" }
--- shorter labels for a crowded row of sub-tabs
-UI.SUBSHORT = { library = "Library", reals = "Reals", classquests = "Class quests", attune = "Attunements", lockpicking = "Lockpicking", groups = "Groups" }
-UI.SUBROOM = 664 -- the sub-tab row's room left of the search box
+-- each page's picture in the menu, and where a tab with a single page can take you next
+UI.PAGE_ICON = { home = "INV_Misc_Rune_01", flips = "INV_Misc_Coin_02", sell = "INV_Misc_Coin_16", dis = "INV_Enchant_Disenchant", trade = "INV_Misc_GroupLooking",
+  profit = "INV_Misc_Gear_01", list = "INV_Misc_Note_02", cooldowns = "INV_Misc_PocketWatch_01", favor = "INV_Crate_01", level = "INV_Misc_Book_08",
+  gathering = "INV_Misc_Flower_02", fishing = "Trade_Fishing", camping = "Spell_Fire_Fire", lockpicking = "INV_Misc_Key_03", ledger = "INV_Misc_Book_11",
+  goldguide = "INV_Misc_Bag_10_Blue", gear = "INV_Chest_Plate06", talents = "Ability_Marksmanship", training = "INV_Misc_Book_09", enchants = "Trade_Engraving",
+  pets = "Ability_Hunter_BeastTaming", armory = "INV_Shield_06", dungeons = "INV_Misc_Head_Dragon_01", groups = "INV_Letter_15", classquests = "INV_Scroll_03",
+  mounts = "Ability_Mount_RidingHorse", attune = "INV_Misc_Key_10", library = "INV_Misc_Book_05", reals = "INV_Misc_Coin_01", boats = "INV_Misc_Map_01",
+  alts = "INV_Misc_Head_Human_01", tools = "INV_Misc_Wrench_01" }
+UI.NEXT = { dungeonsec = { "gear", "classquests", "list" }, home = { "gear", "level", "flips", "list", "dungeons" }, alts = { "armory", "cooldowns", "ledger" }, toolsec = { "gathering", "list", "goldguide" }, ledger = { "flips", "sell", "alts" } }
 function UI.SectionOf(key)
   for _, s in ipairs(UI.SECTIONS) do for _, k in ipairs(s[4]) do if k == key then return s end end end
 end
@@ -931,58 +940,66 @@ local function skills()
 end
 
 -- an index tab along the top of the ledger; the open one stands taller and joins the page
-local TABW = 97 -- (9 tabs since 2.56.0; was 106 for 8)
-local function indexTab(parent, label, art, onClick)
-  local b = CreateFrame("Button", nil, parent); b:SetSize(TABW, 34)
-  b.back = Art.nine(b, "tab", 0.3, 10, "BACKGROUND")
-  b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(16, 16); b.icon:SetPoint("LEFT", 8, -1)
-  b.icon:SetTexture("Interface\\AddOns\\GildedLedger\\Media\\Icons\\" .. art)
-  b.label = text(b, 11, C.text); b.label:SetPoint("LEFT", 27, -1); b.label:SetWidth(TABW - 29); b.label:SetText(label)
-  b.extra = text(b, 9, C.gold, "RIGHT"); b.extra:SetPoint("TOPRIGHT", -8, -3); b.extra:SetWidth(24)
-  b:SetScript("OnEnter", function(self) if not self.active then self.label:SetTextColor(1, 1, 1, 1) end end)
-  b:SetScript("OnLeave", function(self) if not self.active then self.label:SetTextColor(unpack(C.muted)) end end)
-  b:SetScript("OnClick", onClick)
-  function b:SetActive(on)
-    self.active = on
-    self.back:Set(on and "tab_on" or "tab")
-    self:SetHeight(on and 38 or 32)
-    self.label:SetTextColor(unpack(on and C.gold or C.muted))
-    self.icon:SetVertexColor(unpack(on and C.gold or C.muted))
-  end
-  b:SetActive(false)
-  return b
-end
-
--- the card look's section tab: a pill sized to its label, the open one filled with the accent, a red count when
--- something in that section wants you
-local function pillTab(parent, label, onClick)
-  local b = CreateFrame("Button", nil, parent); b:SetSize(80, 28)
-  b.back = Art.round(b, "pill")
-  b.label = text(b, 12, C.text, "CENTER"); b.label:SetPoint("CENTER"); b.label:SetText(label)
+-- the card look's section tab: a card with the section's icon, the open one lit from below, a red count when something
+-- in that section wants you
+local function pillTab(parent, label, onClick, art, w)
+  w = w or 107
+  local b = CreateFrame("Button", nil, parent); b:SetSize(w, 34)
+  b.back = Art.round(b, "panel")
+  b.shine = b:CreateTexture(nil, "BORDER"); b.shine:SetTexture("Interface\\AddOns\\GildedLedger\\Media\\fadeup.png"); b.shine:SetPoint("BOTTOMLEFT", 2, 2); b.shine:SetSize(w - 4, 24)
+  b.bar = tex(b, C.gold, "ARTWORK"); b.bar:SetPoint("BOTTOMLEFT", 6, 0); b.bar:SetSize(w - 12, 2)
+  b.icon = b:CreateTexture(nil, "ARTWORK"); b.icon:SetSize(16, 16)
+  b.icon:SetTexture("Interface\\AddOns\\GildedLedger\\Media\\Icons\\" .. (art or "home") .. ".png")
+  b.label = text(b, 12, C.text); b.label:SetText(label)
+  local tw = b.label.GetStringWidth and b.label:GetStringWidth()
+  tw = math.min(w - 32, type(tw) == "number" and tw > 0 and tw or #label * 7)
+  local x = math.floor((w - tw - 21) / 2)
+  b.icon:SetPoint("LEFT", x, 0); b.label:SetPoint("LEFT", x + 21, 0); b.label:SetWidth(w - x - 22)
   b.extra = text(b, 1, C.gold); b.extra:Hide() -- (older callers write here)
-  b.badge = CreateFrame("Frame", nil, b); b.badge:SetSize(18, 16); b.badge:SetPoint("LEFT", b.label, "RIGHT", 5, 0)
+  b.badge = CreateFrame("Frame", nil, b); b.badge:SetSize(18, 16); b.badge:SetPoint("TOPRIGHT", 5, 6)
   b.badge.back = Art.round(b.badge, "badge")
   b.badge.n = text(b.badge, 10, { 1, 1, 1, 1 }, "CENTER"); b.badge.n:SetPoint("CENTER")
   b.badge:Hide()
-  local tw = b.label.GetStringWidth and b.label:GetStringWidth()
-  b.baseW = math.max(64, math.floor(math.max(type(tw) == "number" and tw or 0, #label * 7) + 30))
-  b:SetWidth(b.baseW); b.label:SetWidth(b.baseW - 12)
+  b.baseW = w
   b:SetScript("OnEnter", function(self) if not self.active then self.back:Set("sub_on"); self.label:SetTextColor(unpack(C.text)) end end)
-  b:SetScript("OnLeave", function(self) if not self.active then self.back:Set("pill"); self.label:SetTextColor(unpack(C.muted)) end end)
+  b:SetScript("OnLeave", function(self) if not self.active then self.back:Set("panel"); self.label:SetTextColor(unpack(C.muted)) end end)
   b:SetScript("OnClick", onClick)
   function b:SetActive(on)
     self.active = on
-    self.back:Set(on and "pill_on" or "pill")
-    self.label:SetTextColor(unpack(on and C.ink or C.muted))
+    self.back:Set(on and "open" or "panel")
+    self.shine:SetShown(on); self.bar:SetShown(on)
+    self.shine:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 0.30)
+    local c = on and C.gold or C.muted
+    self.label:SetTextColor(unpack(c)); self.icon:SetVertexColor(c[1], c[2], c[3], 1)
   end
   function b:SetBadge(n)
     n = tonumber(n) or 0
     self.badge:SetShown(n > 0)
     self.badge.n:SetText(n > 9 and "9+" or tostring(n))
-    self:SetWidth(self.baseW + (n > 0 and 22 or 0))
-    self.label:ClearAllPoints()
-    if n > 0 then self.label:SetPoint("CENTER", -11, 0) else self.label:SetPoint("CENTER") end
   end
+  b:SetActive(false)
+  return b
+end
+
+-- a line of the menu down the left: picture, name, a count; the open one is lit with a bar at its edge
+local function menuItem(parent, small, onClick)
+  local h = small and 28 or 36
+  local b = CreateFrame("Button", nil, parent); b:SetSize(MENU - 14, h)
+  b.back = b:CreateTexture(nil, "BACKGROUND"); b.back:SetTexture("Interface\\AddOns\\GildedLedger\\Media\\fade.png"); b.back:SetAllPoints()
+  b.bar = tex(b, C.gold, "ARTWORK"); b.bar:SetPoint("LEFT"); b.bar:SetSize(3, h - 4)
+  b.icon = icon(b, small and 16 or 22); b.icon:SetPoint("LEFT", 12, 0)
+  b.label = text(b, small and 11 or 13, C.text); b.label:SetPoint("LEFT", small and 38 or 44, 0); b.label:SetWidth(MENU - (small and 56 or 84))
+  b.extra = text(b, 11, C.gold, "RIGHT"); b.extra:SetPoint("RIGHT", -8, 0); b.extra:SetWidth(26)
+  local function paint(self)
+    local lit = self.active or self.over
+    self.back:SetShown(lit and true or false); self.back:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], self.active and 0.26 or 0.12)
+    self.bar:SetShown(self.active and true or false)
+    self.label:SetTextColor(unpack(self.active and C.gold or lit and C.text or small and C.muted or C.text))
+  end
+  b:SetScript("OnEnter", function(self) self.over = true; paint(self) end)
+  b:SetScript("OnLeave", function(self) self.over = false; paint(self) end)
+  b:SetScript("OnClick", onClick)
+  function b:SetActive(on) self.active = on; paint(self) end
   b:SetActive(false)
   return b
 end
@@ -1032,43 +1049,34 @@ function UI:Build()
   if wide and wide > 0 and wide < W + 50 then f:SetScale(math.min(f:GetScale() or 1, wide / (W + 50))) end
   _G.GildedLedgerFrame = f; tinsert(UISpecialFrames, "GildedLedgerFrame") -- Esc closes
 
-  local cards = Art.Cards()
-  self.cards = cards
-  local sheet
-  if cards then
-    -- the card look: one flat rounded panel in the theme's colours, a hairline under the tabs and above the status line
-    local back = box(f, W, H, "window"); back:SetAllPoints(); back:SetFrameLevel(f:GetFrameLevel())
-    self.scene = Art.Scene(back, f, W, H, "BORDER", 0, 1) -- a spec theme's painting (2.51.0)
-    sheet = CreateFrame("Frame", nil, f); sheet:SetSize(W - 36, H - HEAD - 30); sheet:SetPoint("TOPLEFT", SIDE + 6, -HEAD + 4)
-    local hair = tex(f, C.line, "ARTWORK"); hair:SetPoint("TOPLEFT", 1, -HEAD + 2); hair:SetSize(W - 2, 1)
-    local foot = tex(f, C.line, "ARTWORK"); foot:SetPoint("BOTTOMLEFT", 1, 28); foot:SetSize(W - 2, 1)
-  else
-    -- the ledger: leather cover, a ribbed spine down the left, a page sheet under the tabs
-    local back = Art.tiled(f, "leather", W, H, 384, "BACKGROUND", -8); back:SetPoint("TOPLEFT")
-    local glow = Art.image(f, "light", "BACKGROUND", -5); glow:SetBlendMode("ADD"); glow:SetAlpha(0.16); Art.tint(glow, "light")
-    glow:SetPoint("TOPLEFT", 0, 20); glow:SetSize(W, 260)
-    local shade = Art.image(f, "vignette", "BACKGROUND", -4); shade:SetAllPoints()
-    self.scene = Art.Scene(f, f, W, H, "BACKGROUND", -3, 0.95)
-    local spine = Art.tiled(f, "spine", 22, H, 256, "BORDER"); spine:SetTexCoord(0, 1, 0, H / 256); spine:SetPoint("TOPLEFT", -2, 0)
-    sheet = box(f, W - 36, H - HEAD - 30, "card"); sheet:SetPoint("TOPLEFT", SIDE + 6, -HEAD + 4)
-    local rim = CreateFrame("Frame", nil, f); rim:SetAllPoints(); rim:SetFrameLevel(f:GetFrameLevel() + 20)
-    Art.nine(rim, "frame", 0.375, 48, "OVERLAY", 0, 14)
-  end
+  -- one flat rounded panel in the theme's colours, a hairline under the tabs and above the status line
+  local back = box(f, W, H, "window"); back:SetAllPoints(); back:SetFrameLevel(f:GetFrameLevel())
+  self.scene = Art.Scene(back, f, W, H, "BORDER", 0, 1) -- a spec theme's painting (2.51.0)
+  local sheet = CreateFrame("Frame", nil, f); sheet:SetSize(WIDTH - 16, H - HEAD - 30); sheet:SetPoint("TOPLEFT", SIDE + 6, -HEAD + 4)
+  local hair = tex(f, C.line, "ARTWORK"); hair:SetPoint("TOPLEFT", 1, -HEAD + 2); hair:SetSize(W - 2, 1)
+  local foot = tex(f, C.line, "ARTWORK"); foot:SetPoint("BOTTOMLEFT", 1, 28); foot:SetSize(W - 2, 1)
   self.sheet = sheet
 
-  -- header: (the wax seal,) the name, where you are, your purse and a few buttons
-  local top = CreateFrame("Frame", nil, f); top:SetAllPoints(); top:SetFrameLevel(f:GetFrameLevel() + 22)
-  if not cards then
-    local seal = Art.image(top, "seal", "ARTWORK"); seal:SetPoint("TOPLEFT", 14, 8); seal:SetSize(76, 76)
-    local rule = Art.image(f, "divider", "ARTWORK"); rule:SetPoint("TOPLEFT", 96, -46); rule:SetSize(220, 8); rule:SetAlpha(0.8)
+  -- the banner: a strip of the theme's picture, darker at both ends so the name and the buttons stand out
+  local bw, bh = W - 2, BANNER
+  self.banner = Art.Banner(f, bw, bh, "BORDER", 3, nil, nil, 1, 0); self.banner:SetPoint("TOPLEFT", 1, -1)
+  local MEDIA = "Interface\\AddOns\\GildedLedger\\Media\\"
+  for i, side in ipairs({ "LEFT", "RIGHT" }) do
+    local t = f:CreateTexture(nil, "BORDER", nil, 4); t:SetTexture(MEDIA .. "fade.png"); t:SetVertexColor(0, 0, 0, i == 1 and 0.82 or 0.7)
+    t:SetSize(i == 1 and 420 or 520, bh); t:SetPoint("TOP" .. side, self.banner, "TOP" .. side)
+    if i == 2 then t:SetTexCoord(1, 0, 0, 1) end
   end
-  local title = text(f, cards and 22 or 26, C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); title:SetPoint("TOPLEFT", cards and 24 or 96, cards and -20 or -16)
+  local under = f:CreateTexture(nil, "BORDER", nil, 5); under:SetTexture(MEDIA .. "fadeup.png"); under:SetPoint("BOTTOMLEFT", self.banner, "BOTTOMLEFT"); under:SetSize(bw, 34); Art.tint(under, C.bg)
+  self.bannerFade = under; under:SetShown(not Art.Theme().scene) -- (a painting runs on under the tabs: no edge to soften)
+  local brule = tex(f, C.goldDim, "ARTWORK"); brule:SetPoint("BOTTOMLEFT", self.banner, "BOTTOMLEFT", 0, -1); brule:SetSize(bw, 1)
+
+  -- header: the theme's emblem, the name, where you are, your purse and a few buttons
+  local top = CreateFrame("Frame", nil, f); top:SetAllPoints(); top:SetFrameLevel(f:GetFrameLevel() + 22)
+  local em = Art.image(top, "emblem", "ARTWORK"); em:SetPoint("TOPLEFT", 18, -16); em:SetSize(60, 60)
+  local title = text(f, 28, C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); title:SetPoint("TOPLEFT", 92, -22)
   title:SetText("Gilded Ledger")
-  self.section = text(f, 13, C.muted, "LEFT"); self.section:SetPoint("TOPLEFT", cards and 212 or 330, cards and -28 or -30); self.section:SetWidth(300)
-  self.purse = text(f, 15, cards and C.gold or C.text, "RIGHT"); self.purse:SetPoint("TOPRIGHT", -360, -23); self.purse:SetWidth(200)
-  local purseIcon = f:CreateTexture(nil, "ARTWORK"); purseIcon:SetSize(18, 18); purseIcon:SetPoint("RIGHT", self.purse, "LEFT", -4, 0)
-  purseIcon:SetTexture("Interface\\Icons\\INV_Misc_Bag_10"); purseIcon:Hide(); self.purseIcon = purseIcon
-  local close = button(f, "X", 26, 26, function() f:Hide() end); close:SetPoint("TOPRIGHT", -22, -18)
+  self.section = text(f, 13, C.muted, "LEFT"); self.section:SetPoint("TOPLEFT", 94, -54); self.section:SetWidth(300)
+  local close = button(f, "X", 26, 26, function() f:Hide() end); close:SetPoint("TOPRIGHT", -24, -20)
   close:SetFrameLevel(f:GetFrameLevel() + 25)
   local themes = button(f, "Themes", 74, 26, function() UI:ToggleThemes() end); themes:SetPoint("RIGHT", close, "LEFT", -6, 0)
   themes:SetFrameLevel(f:GetFrameLevel() + 25); self.themeButton = themes
@@ -1078,68 +1086,71 @@ function UI:Build()
     if GL.Scanner.state == "idle" then GL.Scanner:Start(IsShiftKeyDown()) else GL.Scanner:Stop("Stopped.") end
   end)
   self.sideScan:SetPoint("RIGHT", settings, "LEFT", -6, 0); self.sideScan:SetFrameLevel(f:GetFrameLevel() + 25)
-  self.who = text(f, 12, C.muted, "RIGHT"); self.who:SetPoint("TOPRIGHT", -24, -50); self.who:SetWidth(260)
+  self.who = text(f, 1, C.muted, "RIGHT"); self.who:Hide() -- (the card at the foot of the menu says it since 2.74.0)
   self.whoLine = self.who -- (one line now)
   Art.Effects(f, W, H, HEAD, 8)
+
 
   -- index tabs across the top of the page (the sections), sub-tabs under them, and the pages
   self.pages, self.tabs, self.titles, self.secTabs, self.subTabs, self.lastPage = {}, {}, {}, {}, {}, {}
   self.secOrder = {}
   for _, def in ipairs(NAV) do self.titles[def[1]] = def[2] end
   for _, e in ipairs(UI.EXTRA) do self.titles[e.key] = e.title end
-  local tabX = SIDE + 4
+  local tabX = 18
   for i, sec in ipairs(UI.SECTIONS) do
     local go = function() UI:Select(UI.lastPage[sec[1]] or sec[4][1]); Art.sound("tab") end
     local tab
-    if cards then
-      tab = pillTab(f, sec[2], go)
-      tab:SetPoint("BOTTOMLEFT", f, "TOPLEFT", tabX, -HEAD + 10); tabX = tabX + tab.baseW + 8
-      self.secOrder = self.secOrder or {}
-      self.secOrder[#self.secOrder + 1] = tab
-    else
-      tab = indexTab(f, sec[2], sec[3], go)
-      tab:SetPoint("BOTTOMLEFT", f, "TOPLEFT", SIDE + 12 + (i - 1) * (TABW + 2), -HEAD + 4)
-    end
+    tab = pillTab(f, sec[2], go, sec[3])
+    tab:SetPoint("BOTTOMLEFT", f, "TOPLEFT", tabX, -HEAD + 4); tabX = tabX + tab.baseW + 6
+    self.secOrder[#self.secOrder + 1] = tab
     tab:SetFrameLevel(sheet:GetFrameLevel() + 2)
     self.secTabs[sec[1]] = tab
     for _, key in ipairs(sec[4]) do
       self.tabs[key] = tab -- (older callers: the tab a page sits under)
-      local page = CreateFrame("Frame", nil, f); page:SetSize(WIDTH - 32, HEIGHT - HEAD - 52 - SUB); page:SetPoint("TOPLEFT", SIDE + 16, -HEAD - 8 - SUB)
+      local page = CreateFrame("Frame", nil, f); page:SetSize(WIDTH - 32, HEIGHT - HEAD - 52); page:SetPoint("TOPLEFT", SIDE + 16, -HEAD - 8)
       page:SetFrameLevel(sheet:GetFrameLevel() + 3)
       self.pages[key] = page
     end
   end
-  -- the sub-tabs: one row, rebuilt for the open section
-  local subRow = CreateFrame("Frame", nil, f); subRow:SetSize(WIDTH - 32, 26); subRow:SetPoint("TOPLEFT", SIDE + 16, -HEAD - 6)
-  subRow:SetFrameLevel(sheet:GetFrameLevel() + 4)
-  self.subRow = subRow
-  self.subRule = Art.image(subRow, "divider", "ARTWORK"); self.subRule:SetPoint("BOTTOMLEFT", 0, -4); self.subRule:SetSize(WIDTH - 32, 6)
-  self.subRule:SetAlpha(0.6)
-  if cards then self.subRule:Hide() end
-  for i = 1, 8 do
+  -- the menu: the open section's pages, somewhere to go next, and you at the foot
+  local menu = CreateFrame("Frame", nil, f); menu:SetSize(MENU, H - HEAD - 38); menu:SetPoint("TOPLEFT", 14, -HEAD - 6)
+  menu:SetFrameLevel(sheet:GetFrameLevel() + 4)
+  self.subRow, self.menu = menu, menu
+  local side = tex(f, C.line or C.edge, "ARTWORK"); side:SetPoint("TOPLEFT", SIDE + 4, -HEAD - 6); side:SetSize(1, H - HEAD - 42)
+  menu.icon = menu:CreateTexture(nil, "ARTWORK"); menu.icon:SetSize(26, 26); menu.icon:SetPoint("TOPLEFT", 6, -4)
+  menu.title = text(menu, 18, C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); menu.title:SetPoint("TOPLEFT", 42, -8); menu.title:SetWidth(MENU - 50)
+  for i = 1, 9 do
     local b
-    b = button(subRow, "", 150, 24, function() if b.key then UI:Select(b.key); Art.sound("tab") end end)
-    if cards then -- (sub-tabs: quieter pills; the open one lighter, not filled with the accent)
-      b.art:Set("sub")
-      function b:SetActive(on)
-        self.active = on
-        self.art:Set(on and "sub_on" or "sub")
-        self.label:SetTextColor(unpack(on and C.text or C.muted))
-      end
-    end
-    b:SetPoint("TOPLEFT", (i - 1) * 156, 0)
-    b.extra = text(b, 9, C.gold, "RIGHT"); b.extra:SetPoint("TOPRIGHT", -6, -2); b.extra:SetWidth(30)
+    b = menuItem(menu, false, function() if b.key then UI:Select(b.key); Art.sound("tab") end end)
+    b:SetPoint("TOPLEFT", 0, -78 - (i - 1) * 39)
     self.subTabs[i] = b
   end
+  menu.nextLabel = text(menu, 10, C.muted); menu.nextLabel:SetText("GO TO")
+  menu.nextLine = tex(menu, C.line or C.edge, "ARTWORK"); menu.nextLine:SetSize(MENU - 20, 1)
+  menu.next = {}
+  for i = 1, 5 do
+    local b
+    b = menuItem(menu, true, function() if b.key then UI:Select(b.key); Art.sound("tab") end end)
+    menu.next[i] = b
+  end
+  -- you: portrait, name, class, purse and how far to the next level
+  local me = box(menu, MENU - 8, 74, "panel"); me:SetPoint("BOTTOMLEFT", 0, 0)
+  menu.me = me
+  me.face = icon(me, 40); me.face:SetPoint("LEFT", 10, 4)
+  me.name = text(me, 13, C.text); me.name:SetPoint("TOPLEFT", 60, -9); me.name:SetWidth(MENU - 74)
+  me.what = text(me, 11, C.muted); me.what:SetPoint("TOPLEFT", 60, -26); me.what:SetWidth(MENU - 74)
+  self.purse = text(me, 12, C.gold); self.purse:SetPoint("TOPLEFT", 60, -42); self.purse:SetWidth(MENU - 74)
+  me.track = tex(me, { 0, 0, 0, 0.5 }, "ARTWORK"); me.track:SetPoint("BOTTOMLEFT", 8, 6); me.track:SetSize(MENU - 24, 3)
+  me.xp = tex(me, C.gold, "OVERLAY"); me.xp:SetPoint("BOTTOMLEFT", 8, 6); me.xp:SetSize(1, 3)
 
-  -- the search box, at the right end of the sub-tab row
-  -- (on the window itself, so pages without sub-tabs have it too)
-  local search = UI.BuildSearch(f, subRow:GetFrameLevel() + 2)
-  search:SetPoint("TOPRIGHT", subRow, "TOPRIGHT", 0, 0)
+  -- the search box, under the menu's title; its results drop to the right, over the page
+  local search = UI.BuildSearch(f, menu:GetFrameLevel() + 2)
+  search:SetPoint("TOPLEFT", menu, "TOPLEFT", 0, -42); search:SetWidth(MENU - 14)
+  GL.Search.drop:ClearAllPoints(); GL.Search.drop:SetPoint("TOPLEFT", search, "BOTTOMLEFT", 0, -2)
   self.search = search
 
   -- one profession strip, shared by Crafting Profit and Leveling, at the top of the page
-  local strip = CreateFrame("Frame", nil, f); strip:SetSize(WIDTH - 32, 44); strip:SetPoint("TOPLEFT", SIDE + 16, -HEAD - 6 - SUB)
+  local strip = CreateFrame("Frame", nil, f); strip:SetSize(WIDTH - 32, 44); strip:SetPoint("TOPLEFT", SIDE + 16, -HEAD - 6)
   strip:SetFrameLevel(sheet:GetFrameLevel() + 3)
   self.profStrip = strip
   self.profLabel = text(strip, 16, C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); self.profLabel:SetPoint("LEFT", 0, 2); self.profLabel:SetWidth(150)
@@ -1172,7 +1183,6 @@ function UI:Build()
   local status = text(f, 11, C.muted); status:SetPoint("BOTTOMLEFT", SIDE + 16, 9); status:SetWidth(600); self.status = status
   -- the card look's status line: the scan, the market you're on, the version
   self.foot = text(f, 11, C.muted, "RIGHT"); self.foot:SetPoint("BOTTOMRIGHT", -22, 9); self.foot:SetWidth(330)
-  self.foot:SetShown(cards)
   local bar = tex(f, C.gold, "OVERLAY"); bar:SetPoint("BOTTOMLEFT", 1, 1); bar:SetHeight(3); bar:Hide(); self.bar = bar
   f:Hide()
   Art.effects:Set(Art.Theme())
@@ -1190,7 +1200,7 @@ function UI:UpdateNav()
   -- the two pages that use the strip sit below it
   for _, k in ipairs({ "profit", "level" }) do
     local page = self.pages[k]
-    page:ClearAllPoints(); page:SetPoint("TOPLEFT", SIDE + 16, -HEAD - 58 - SUB); page:SetHeight(HEIGHT - HEAD - 102 - SUB)
+    page:ClearAllPoints(); page:SetPoint("TOPLEFT", SIDE + 16, -HEAD - 58); page:SetHeight(HEIGHT - HEAD - 102)
   end
   local slot = 0
   for _, prof in ipairs(self.profOrder) do
@@ -1218,23 +1228,17 @@ function UI:UpdateNav()
   if UnitClass then class = select(2, UnitClass("player")) end
   self.who:SetText(("%s, level %d %s"):format(name, UnitLevel and UnitLevel("player") or 0, class and (UnitClass("player")) or ""))
   self.purse:SetText(GetMoney and GL.Money(GetMoney()) or "")
-  if self.cards then
-    local badges = UI.Badges()
-    for sk, tab in pairs(self.secTabs) do if tab.SetBadge then tab:SetBadge(badges[sk]) end end
-    -- (a count widens its pill: lay the row out again)
-    local x = SIDE + 4
-    for _, tab in ipairs(self.secOrder or {}) do
-      tab:ClearAllPoints(); tab:SetPoint("BOTTOMLEFT", self.frame, "TOPLEFT", x, -HEAD + 10); x = x + tab:GetWidth() + 8
-    end
-    local m = GL.db and GL:Market()
-    local age = m and m.scanned and (time() - m.scanned)
-    local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
-    local mkey = tostring(GL.MarketKey and GL.MarketKey() or ""):gsub(":", " ")
-    local version = meta and meta("GildedLedger", "Version")
-    self.foot:SetText(("%s  |  %s market%s"):format(
-      age and ("scanned " .. (age < 3600 and (math.floor(age / 60) .. " min") or (math.floor(age / 3600) .. " h")) .. " ago") or "not scanned yet",
-      mkey, version and ("  |  " .. version) or ""))
-  end
+  self:RefreshMe(name, class)
+  local badges = UI.Badges()
+  for sk, tab in pairs(self.secTabs) do if tab.SetBadge then tab:SetBadge(badges[sk]) end end
+  local m = GL.db and GL:Market()
+  local age = m and m.scanned and (time() - m.scanned)
+  local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+  local mkey = tostring(GL.MarketKey and GL.MarketKey() or ""):gsub(":", " ")
+  local version = meta and meta("GildedLedger", "Version")
+  self.foot:SetText(("%s  |  %s market%s"):format(
+    age and ("scanned " .. (age < 3600 and (math.floor(age / 60) .. " min") or (math.floor(age / 3600) .. " h")) .. " ago") or "not scanned yet",
+    mkey, version and ("  |  " .. version) or ""))
   self.sideScan.label:SetText(GL.Scanner.state == "idle" and "Scan auctions" or "Stop scan")
 end
 
@@ -1274,41 +1278,7 @@ function UI:Select(key)
   for k, page in pairs(self.pages) do page:SetShown(k == key) end
   for sk, tab in pairs(self.secTabs) do tab:SetActive(sec and sec[1] == sk) end
   if sec then self.lastPage[sec[1]] = key end
-  -- the sub-tabs of this section (none when it has one page)
-  local subs = sec and sec[4] or {}
-  self.subRow:SetShown(#subs > 1)
-  for i, b in ipairs(self.subTabs) do
-    local k = #subs > 1 and subs[i]
-    b.key = k or nil
-    b:SetShown(k and true or false)
-    if k then
-      b.label:SetText(((#subs > 5) and UI.SUBSHORT[k]) or UI.SUBLABEL[k] or self.titles[k] or k); b:SetActive(k == key)
-    end
-    b.extra:SetText(k == "list" and (self.listCount or 0) > 0 and tostring(self.listCount) or "")
-  end
-  -- up to four at full width; more are sized to their labels and share the row left of the search box (2.43.0:
-  -- an even split cut "Undermine Reals" short and left no room for a seventh page)
-  if #subs > 4 then
-    local ws, total = {}, 0
-    for i = 1, #subs do
-      local b = self.subTabs[i]
-      local tw = b.label.GetStringWidth and b.label:GetStringWidth() or 80
-      ws[i] = math.max(64, math.floor(tw + 26)); total = total + ws[i] + 6
-    end
-    local f = total > UI.SUBROOM and (UI.SUBROOM / total) or 1
-    local x = 0
-    for i = 1, #subs do
-      local b, w = self.subTabs[i], math.floor(ws[i] * f)
-      b:SetWidth(w); b:ClearAllPoints(); b:SetPoint("TOPLEFT", x, 0); x = x + w + 6
-      if b.label.SetWidth then b.label:SetWidth(w - 8) end
-    end
-  else
-    for i = 1, #subs do
-      local b = self.subTabs[i]
-      b:SetWidth(150); b:ClearAllPoints(); b:SetPoint("TOPLEFT", (i - 1) * 156, 0)
-      if b.label.SetWidth then b.label:SetWidth(142) end
-    end
-  end
+  self:RefreshMenu(sec, key)
   if self.pages[key] then Art.fade(self.pages[key], 0.15) end
   self.section:SetText(self.titles[key])
   if key == "level" then
@@ -1322,6 +1292,42 @@ function UI:Select(key)
   elseif key == "home" then self:RefreshHome() elseif key == "alts" then self:RefreshAlts()
   elseif extra then extra.refresh()
   else self:RefreshLevel() end
+end
+-- the menu for a section: its pages, then (when there are few) somewhere to go next
+function UI:RefreshMenu(sec, key)
+  local menu = self.menu
+  if not (menu and sec) then return end
+  menu.icon:SetTexture("Interface\\AddOns\\GildedLedger\\Media\\Icons\\" .. sec[3] .. ".png"); menu.icon:SetVertexColor(C.gold[1], C.gold[2], C.gold[3], 1)
+  menu.title:SetText(sec[2])
+  local function fill(b, k)
+    b.key = k or nil
+    b:SetShown(k and true or false)
+    if not k then return end
+    b.icon:SetTexture("Interface\\Icons\\" .. (UI.PAGE_ICON[k] or "INV_Misc_QuestionMark"))
+    b.label:SetText(UI.SUBLABEL[k] or self.titles[k] or k); b:SetActive(k == key)
+    b.extra:SetText(k == "list" and (self.listCount or 0) > 0 and tostring(self.listCount) or "")
+  end
+  local subs = sec[4]
+  for i, b in ipairs(self.subTabs) do fill(b, subs[i]) end
+  local nxt = UI.NEXT[sec[1]] or {}
+  local y = -78 - #subs * 39 - 10
+  menu.nextLabel:SetShown(#nxt > 0); menu.nextLine:SetShown(#nxt > 0)
+  menu.nextLine:ClearAllPoints(); menu.nextLine:SetPoint("TOPLEFT", 4, y)
+  menu.nextLabel:ClearAllPoints(); menu.nextLabel:SetPoint("TOPLEFT", 8, y - 10)
+  for i, b in ipairs(menu.next) do fill(b, nxt[i]); b:ClearAllPoints(); b:SetPoint("TOPLEFT", 0, y - 28 - (i - 1) * 30) end
+end
+function UI:RefreshMe(name, class)
+  local me = self.menu and self.menu.me
+  if not me then return end
+  if SetPortraitTexture then pcall(SetPortraitTexture, me.face, "player") end
+  local c = RAID_CLASS_COLORS and class and RAID_CLASS_COLORS[class]
+  me.name:SetText(name or "?")
+  if c then me.name:SetTextColor(c.r, c.g, c.b, 1) else me.name:SetTextColor(unpack(C.text)) end
+  me.what:SetText(("Level %d %s"):format(UnitLevel and UnitLevel("player") or 0, class and (UnitClass("player")) or ""))
+  local xp, most = UnitXP and UnitXP("player"), UnitXPMax and UnitXPMax("player")
+  local part = type(xp) == "number" and type(most) == "number" and most > 0 and xp / most or 0
+  me.track:SetShown(part > 0); me.xp:SetShown(part > 0)
+  me.xp:SetWidth(math.max(1, (MENU - 24) * math.min(1, part)))
 end
 function UI:Show(key)
   if not self.frame then self:Build() end
@@ -1370,10 +1376,24 @@ local function soon()
     if UI.frame:IsShown() then UI:RefreshCurrent() end
   end)
 end
-GL:On("DATA_CHANGED", soon)
-GL:On("FLIPS_READY", function()
-  if UI.frame and UI.current == "flips" then UI:RefreshFlips(true) end
+GL:On("THEME_CHANGED", function(theme) if UI.bannerFade then UI.bannerFade:SetShown(not (theme and theme.scene)) end end)
+GL:On("DATA_CHANGED", function(what)
+  if (what == "scan" or what == "one") and UI.current == "flips" then return end -- (the deal list says itself when it changed)
+  soon()
 end)
+-- New deals don't move the rows under your mouse: with it on the list they wait until you take it off (2.78.0).
+local waiting
+local function showFlips()
+  local page = UI.pages and UI.pages.flips
+  if not (UI.frame and UI.frame:IsShown() and UI.current == "flips" and page) then waiting = nil return end
+  if page.list.IsMouseOver and page.list:IsMouseOver() and #page.list.data > 0 then
+    page.foot:SetText("|cffffd36aNew prices are in. Move the mouse off the list to see them.|r")
+    if not waiting then waiting = true; C_Timer.After(0.5, function() waiting = nil; showFlips() end) end
+    return
+  end
+  UI:RefreshFlips(true)
+end
+GL:On("FLIPS_READY", showFlips)
 -- a variant's full name arrived: patch the rows instead of working everything out again
 -- Blizzard's window fires this for hundreds of items as the auction house opens, so names are only noted
 -- here and patched in one batch half a second later, through an index instead of the whole deal list.
@@ -1396,7 +1416,7 @@ local function patchNames()
     end
   end
   named = {}
-  if hit and UI.frame and UI.frame:IsShown() and UI.current == "flips" then UI:RefreshFlips(true) end
+  if hit and UI.frame and UI.frame:IsShown() and UI.current == "flips" then UI.pages.flips.list:Render() end -- (only the rows shown: nothing moves)
 end
 GL:On("ITEM_KEY_ITEM_INFO_RECEIVED", function(itemID)
   if not itemID then return end

@@ -109,7 +109,8 @@ function XP:Build()
   b.quest = CreateFrame("StatusBar", nil, b); b.quest:SetAllPoints(); b.quest:SetFrameLevel(b:GetFrameLevel())
   b:SetFrameLevel(b.rested:GetFrameLevel() + 1)
   b.over = CreateFrame("Frame", nil, b); b.over:SetAllPoints(); b.over:SetFrameLevel(b:GetFrameLevel() + 2)
-  b.border = GL.Art.nine(b.over, "field", 0.375, 6, "BORDER", 0, 2)
+  b.border = GL.Art.nine(b.over, "round_line", 0.25, 5, "BORDER", 0, 1)
+  for _, p in ipairs(b.border.parts) do GL.Art.tint(p, GL.UI.kit.C.edge) end
   b.text = b.over:CreateFontString(nil, "OVERLAY")
   b.text:SetShadowOffset(1, -1); b.text:SetShadowColor(0, 0, 0, 1)
   b.ticks = {}

@@ -281,6 +281,10 @@ local function step()
   if InCombatLockdown and InCombatLockdown() then stopWhy = "combat" end
   if IsMouseButtonDown and IsMouseButtonDown() then stopWhy = "mouse button" end
   if GetTime() - job.started > 1.5 then stopWhy = "took too long" end
+  if S.at and job.i > 0 then -- the mouse is wanted again: give it back at once
+    local x, y = GetCursorPosition()
+    if math.abs(x - S.at.cx) + math.abs(y - S.at.cy) > 2 * S.MOVE_LIMIT then stopWhy = "the mouse moved" end
+  end
   if not stopWhy and job.i > 0 then
     local ok, hit, name = pcall(S.Read)
     if ok then settle(job.list[job.i], hit, name) else log("read failed: %s", tostring(hit)) end
@@ -319,9 +323,20 @@ function S.Sweep(force)
 end
 
 -- when: every few seconds, and soon after a spot nobody has looked at comes into range
+-- 2.67.0: only while the mouse has been lying still: a sweep puts the minimap under the cursor, which got in the way
+-- of pointing at NPCs and objects.
+S.STILL = 3
 local ticker
+local restX, restY, restAt
+function S.Resting()
+  local x, y = GetCursorPosition()
+  local now = GetTime()
+  if not restAt or math.abs(x - restX) > 1 or math.abs(y - restY) > 1 then restX, restY, restAt = x, y, now end
+  return now - restAt >= S.STILL
+end
 local function tick()
   if not GL.settings.nodeSweep or S.busy then return end
+  if not S.Resting() then return end
   local now = GetTime()
   local every = math.max(2, math.min(30, tonumber(GL.settings.nodeSweepEvery) or 8))
   local due = not S.last or now - S.last >= every
@@ -334,6 +349,14 @@ local function tick()
   end
 end
 GL:On("READY", function()
+  -- once: off for everyone who had it on (the game mostly stopped answering it, and it took the mouse)
+  if not GL.db.sweepRetired then
+    GL.db.sweepRetired = true
+    if GL.settings.nodeSweep then
+      GL.settings.nodeSweep = false
+      GL:Print("Turned the minimap node check off: it slides the minimap under your mouse, which could block clicks. Home > Tools turns it back on; it now waits until the mouse is still.")
+    end
+  end
   if ticker then return end
   ticker = CreateFrame("Frame", nil, UIParent)
   local t = 0

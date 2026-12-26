@@ -1,4 +1,4 @@
-GILDED LEDGER 2.65.0 - for World of Warcraft: Forever (interface 16001)
+GILDED LEDGER 2.80.0 - for World of Warcraft: Forever (interface 16001)
 Copyright (C) 2026 Flint. Free software under the GPL-3.0-or-later (LICENSE.txt). Sources and thanks: CREDITS.txt.
 
 INSTALL
@@ -1462,5 +1462,160 @@ ONEFORALL'S DATA, PART THREE (2.21)  -  more of the Data\ folder, see CREDITS.tx
   The game's window stays open behind it, out of sight, so right-click selling from your bags and everything else
     works as before. Hold Shift while talking to the vendor, or click "Game window", for the game's own; turn it
     off in Home > Tools ("Vendor window").
-  Fixed: buying a shopping list from a vendor asked for too many of items sold several at a time (20 arrows wanted
-    was asked for as 20 stacks).
+
+2.66.0  -  checked against the game's own code
+  Compared with the interface code of WoW Forever itself (1.60.1, build 71619) and other open-source addons.
+  Clicking NPCs and quest objects: after a group loot roll, the game's roll holder stayed on screen with nothing in
+    it - an invisible button near the bottom middle that took the clicks meant for what stood behind it, until a
+    /reload. It came with our Need / Greed window (2.57.0). The game now closes it itself when the roll ends.
+  Vendors: things sold several at a time (arrows, vials) were bought wrong in 2.65.0: the game counts single
+    items, so 1x of 200 arrows asked for 1 arrow. 1x is 200 again, for the window, restock and shopping lists.
+    (Shopping lists were right before 2.65.0, whose "fix" broke them; automatic restock had it wrong all along.) Big orders no longer stop
+    after the first stack when the vendor window is off. Buying for 150g or more asks for a second click, things
+    that cost marks or tokens open the game's window (it asks first), and Sell junk works with automatic selling off.
+  Loot rolls: in dungeons, everyone's choices and numbers on boss loot come from the game's loot history, which works
+    where chat is hidden from addons.
+  Buff icon: a key bound to it works. "Show friendly nameplates" uses Forever's setting for players (it did nothing).
+  Game settings our glows changed go back at login if a session ended early. New: Home > Tools > "Reset click
+    settings" puts the game's soft targeting back to its defaults.
+
+2.67.0  -  clicking, continued
+  Box runs, the node and quest glows and the fishing helper widen what the game picks out in front of you (its soft
+    targeting: further away, all round you, with an icon over objects). Those settings could stay changed after the
+    helper was off, and with the addon switched off too. They're put back to the game's defaults once, at your first
+    login with this version, and from now on every time you log out. The game's Interact Key alone is left as it is.
+  The minimap node check slides the minimap under the mouse for a moment. It's turned off once for everyone who had
+    it on; turned on again (Home > Tools) it waits until the mouse has been still for 3 seconds and stops the moment
+    it moves.
+  The game world is no longer listened to for the fishing double-click unless that is switched on.
+  New: /gl clicks (Home > Tools > "Click check") records your next clicks - what was under the mouse, whose it was,
+    and whether anything opened. Type it again to see and copy the report.
+
+2.68.0  -  show invisible boxes
+  /gl boxes (Home > Tools > "Show invisible boxes") draws a red outline round every frame on screen that catches the
+    mouse but shows nothing, with a number and whose it is: the game, Gilded Ledger or another addon. The window
+    lists them to copy. /gl boxes free 1 lets clicks through number 1 until the next /reload. Gilded Ledger's own
+    visible frames get a gold outline. /gl boxes again, or a minute, takes the outlines away.
+  /gl mouse and /gl clicks now name the addon that made a frame, too.
+
+2.69.0  -  loot rolls: full names, every number, closes after 5 seconds
+  Each player has a line of their own: the whole name (with the realm for someone from another one), what they
+    chose, and the number they rolled in its own column. The winner is first, in gold.
+  The card closes 5 seconds after the final result, with a countdown in its corner (15 seconds if no result ever
+    comes; its x closes it at once).
+  Fixed: the numbers and the winner often didn't show. WoW Forever starts its roll messages with a link that holds a
+    number of its own, which was read as the roll. Checked against Forever's own texts in 10 languages. It also
+    works with "Detailed Loot Information" off (the game then only says who won, and with what).
+  /gl rolls test: click a button on the test card to see a pretend result.
+
+2.71.0  -  a pink and blue femboy furry theme: Cotton Candy
+  Themes > Looks > Cotton Candy: a cozy bedroom at dusk with nobody in it. An ear hoodie on the wall, a gaming chair
+    with ears, a neon paw, a fluffy paw rug, a headset with ears, fairy lights. The room is a 3D scene made for Gilded
+    Ledger and rendered in Blender, not drawn. Pink leather with baby blue trim in the classic look, pink and blue paw
+    prints drifting by (Themes > Theme effects turns them off), and a paw emblem.
+  Tools: the right column ran past the bottom of the window. The rows for click trouble are now two: "Can't click?"
+    (Boxes, Record) and "Put back" (Windows, Clicking).
+
+2.72.0  -  buff icon: fresh buffs for everyone
+  Once nobody around you is missing a buff, the same button goes round again and recasts the ones people already have, so
+    everyone's time starts over. Still one press per player. The icon's border is green while someone is missing a buff
+    and blue on the fresh round, and it goes grey when everyone is done. A buff counts as fresh for 3 minutes (blessings
+    1 minute), then the button offers it again.
+  - paladins renew the blessing they gave, never a different one
+  - players with the group version (Prayer of Fortitude and the like) are left alone
+  - if the game refuses (a stronger rank is on them, or they're out of sight), it moves on to the next player
+  To turn it off: right-click the icon > "Fresh buffs for people who have one already".
+
+2.73.0  -  a new settings window
+  Settings and Helpers are one window now. Topics down the left (Auction house, Loot & vendors, Quests & NPCs, Tooltips
+    ...) show how many of their switches are on. On the right every setting has a switch and a line saying what it does,
+    with its choices, numbers and lists beside it. "Search all settings" finds any of them by a word.
+  - some that only had a button elsewhere are here too: the vendor window, class quests, pick marks, the lockpicking
+    run, the buff icon, holiday and class themes
+  - the Rogue topic shows for rogues, Buff players for classes that can buff
+  - "Louder splashes" while fishing can really be switched off here (its old tick box did nothing)
+  /gl settings opens it, /gl helpers opens it at Loot & vendors. Everything you had set stays as it was.
+
+2.73.1  -  nameplates off again
+  The buff list's "Show friendly nameplates" button could only turn them on. It turns them off too now, and both
+    friendly nameplate settings (players, NPCs) have a switch under Settings > Game windows, on every character.
+
+2.74.0  -  a new layout
+  - a painted banner across the top. Every look has its own (19 new landscapes); on the class and spec themes the
+    window's painting runs up through it.
+  - the tabs have pictures and use the whole width
+  - each tab's pages are in a menu down the left, with their pictures, instead of a row of small buttons. Tabs with few
+    pages list places to go next.
+  - the search box is at the top of that menu; your portrait, level, gold and experience are at its foot
+  - Gear > Best in slot: you, standing between your slots. Each slot shows what you wear, its quality around the edge
+    and how much better your best option is. Click a slot for its list, hover for the details, drag to turn yourself.
+    Your five stats are underneath.
+  The window is 200 wider; Settings > Look and feel > Window size makes it smaller. Works in both window looks.
+
+2.75.0  -  the Dungeons tab, and getting ready for a dungeon
+  Dungeons has a tab of its own now (with Attunements and Group finder).
+  - a list with each dungeon's picture, level, zone, key, and how many of its quests you've done; search it by name, zone
+    or boss
+  - click one to open it: bosses with their loot and drop chances, the other creatures, the map, and Get ready
+  Get ready: every quest of yours for that dungeon, and what to do about each BEFORE you go in.
+  - it starts with the quests that come before them, picks everything up, does whatever can be done outside, and hands in
+    what's finished. The arrow goes to the nearest of all those.
+  - when nothing is left outside it says so and points to the entrance; inside, the window lists what's left in there;
+    afterwards the arrow goes to everyone you hand them in to
+  - a small window keeps the list on screen (drag it, fold it with -). Click a quest to go to that one first, right-click
+    to leave it out, hover for the whole chain. /gl prep shows or hides it.
+  - quests for the other side or another class aren't listed; ones you're too low for wait until you're high enough
+  - works without Questie: 837 quests with their givers and places are built in
+
+2.75.1  -  only the dungeons of this game
+  - with Questie installed the Dungeons list also showed dungeons of later expansions (Black Temple, Dragon Soul...), all
+    with a skull instead of a picture. Now it lists WoW Forever's own, each once, and each has its picture. Their
+    entrances are gone from the world map too, and so are the old raids that aren't open (Molten Core and the others).
+
+2.76.0  -  every dungeon checked and filled in
+  - Scarlet Monastery, Dire Maul, Stratholme and Blackrock Spire are listed by their wings with Questie too (it showed one
+    entry with only the first wing's bosses from our list)
+  - every dungeon and raid has a map now: Blackfathom Deeps, The Drowned City, Krol'dok Stronghold, Alcaz Prison, Blackmaw
+    Hold and Shaper's Terrace had none. For those five new ones the bosses' places aren't known yet; Blackfathom Deeps has
+    the way and the bosses, without pictures of the rooms
+  - WoW Forever's own bosses show their 3D model and creature type; bosses missing on the old dungeons' maps are added
+  - Abilities: a row of icons on nearly every original dungeon boss, hover for the game's text (from Classic: WoW Forever
+    may have changed some). Hyjal Summit, Barrow Deeps and Onyxia keep their WoW Forever ones
+  - Hyjal Summit and Barrow Deeps have entrances for the arrow (Barrow Deeps both of them), and their quests can be tracked
+  - the map's legend was hidden behind the map; Lordaeron Captain's loot; The Butcher is gone (an old name of The Baron)
+
+2.77.0  -  the quickest way to a dungeon's quests
+  - tracking a dungeon's quests now works out how to get there: on foot, by the flight paths you know, by ship, zeppelin or
+    tram, or with your hearthstone, whichever is quickest (compared in seconds, with the real lengths and timetables)
+  - the window and the Get ready page list the steps (flight master, fly to, then on foot) with the time; the arrow goes to
+    the flight master, the dock or the spot, one after the other, and while you fly it shows what comes next
+  - the quests are put in the order that makes the shortest round, ending at the entrance
+  - the hearthstone is only used when it's ready and saves two minutes or more. It goes by the inn you're bound to.
+  - open the flight map once on each continent so it knows your flight paths; until then they're marked (?)
+  - Settings > Quests: "Flights and ships on the way" and "Hearthstone on the way" turn those off
+  - fixed: a boss's ability icons stayed on the screen in the other views of a dungeon
+
+2.78.0  -  a much faster auction scan and deal list
+  - deals show up while the auction house is still being read, seconds after you press Scan, not after all of it
+  - the best deals are checked in detail first; materials and busy items come after (the status line says when the deals
+    are done, and you can stop the scan there)
+  - "Unchecked": far below its usual price in your earlier scans, its other listings not looked at yet. Click it to look.
+  - a lone cheap listing with a known usual price is a deal too now; it never was listed before
+  - a changed price only works out that one item again, not the whole auction house (after every purchase, too)
+  - the game is asked for details of possible deals and gear only, not every item; vendor prices are remembered
+  - new prices don't move the rows while your mouse is on the list
+  - stopping a scan halfway keeps the prices read so far; the price history takes a fifth of the memory
+
+2.79.0  -  one look
+  - the card look is the only one now. The classic ledger look (leather cover, stitched frame, wax seal) is gone, with its
+    switch in Themes and /gl look. Every theme is still there.
+  - 379 pictures only the old look used are gone too: 25 MB less
+  - the theme picker shows a piece of each theme's own picture
+  - updating: delete the old GildedLedger folder first, or the old pictures stay on your disk
+
+2.80.0  -  smaller themes
+  - the pictures take 12 MB instead of 57 MB. No theme is gone and every painting is still 2048 x 1024: they were saved again
+    from the originals as high quality JPEG, and the small art as PNG
+  - the Fire mage painting had a green tint it was never meant to have; fixed
+  - the theme picker loads one small sheet instead of every painting at full size
+  - updating: delete the old GildedLedger folder first, or the old pictures stay on your disk

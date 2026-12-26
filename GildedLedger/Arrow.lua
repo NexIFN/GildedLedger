@@ -30,6 +30,9 @@ local function build()
     elseif button == "RightButton" and GL.db.trip then GL.Trainers:Stop()
     elseif button == "LeftButton" and GL.db.trip and GL.db.trip.title == "class quest" then GL.UI:Show("classquests")
     elseif button == "LeftButton" and GL.db.trip then GL.UI:Show("level")
+    elseif Arrow.hunt and Arrow.hunt.prep then
+      if button == "RightButton" then GL.Prep:Data().follow = nil; Arrow:Refresh(); GL:Print("The arrow stopped following the dungeon quests. Click one in its window to go on.")
+      else GL.UI:Show("dungeons"); GL.UI.ShowPrep(Arrow.hunt.name) end
     elseif button == "LeftButton" and Arrow.hunt and Arrow.hunt.classQuest then GL.UI:Show("classquests")
     elseif button == "RightButton" and Arrow.hunt and Arrow.hunt.classQuest then GL.ClassQuests:Follow(nil); GL:Print("The arrow stopped following the class quest. Click a chain on the tracker to follow it again.")
     elseif button == "RightButton" then GL.settings.arrow = false; Arrow:Refresh(); GL:Print("Arrow hidden. Settings or Home > Tools bring it back.")
@@ -68,9 +71,16 @@ function Arrow:Refresh()
     local ok, a, b, c = pcall(GL.ClassQuests.ArrowTarget, GL.ClassQuests)
     if ok then cq, cqText, cqStep = a, b, c end
   end
+  -- a dungeon being prepared (2.75.0)
+  local pq, pqText, pqStep
+  if not trip and GL.Prep and (GL.db.arrowFollow == "prep" or not (h or cq)) then
+    local ok, a, b, c = pcall(GL.Prep.ArrowTarget)
+    if ok then pq, pqText, pqStep = a, b, c end
+  end
   if trip then
     h = { name = trip.name, link = ("%s <%s>"):format(trip.name or "?", trip.title or "trainer"), trip = true }
     text, step = trip.text, { text = trip.text, sub = trip.sub or "Right-click to stop", points = trip.points }
+  elseif pq then h, text, step = pq, pqText, pqStep
   elseif cq then h, text, step = cq, cqText, cqStep
   elseif h then text, step = GL.Hunts:Now(h) end
   if type(step) ~= "table" then step = nil end

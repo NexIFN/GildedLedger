@@ -25,9 +25,7 @@ local function done(q) return q and C_QuestLog and C_QuestLog.IsQuestFlaggedComp
 WD.Done = done
 
 -- raids (everything else Questie lists as an instance is a dungeon)
-WD.RAIDS = { ["Molten Core"] = true, ["Onyxia's Lair"] = true, ["Blackwing Lair"] = true, ["Zul'Gurub"] = true,
-  ["Ruins of Ahn'Qiraj"] = true, ["Temple of Ahn'Qiraj"] = true, ["Ahn'Qiraj"] = true, ["Naxxramas"] = true,
-  ["Hyjal Summit"] = true, ["The Barrow Deeps"] = true }
+WD.RAIDS = { ["Onyxia's Lair"] = true, ["Hyjal Summit"] = true, ["The Barrow Deeps"] = true }
 -- the final quest of each attunement (searched by name: the chain before it comes from Questie's quest order)
 WD.ATTUNE_NAMES = { "Attunement to the Core", "Drakefire Amulet", "Blood of the Black Dragon Champion", "Blackhand's Command" }
 
@@ -264,6 +262,7 @@ function WD.MergeInfo(ix)
   for _, dg in ipairs(list) do
     GL.Yield()
     local info, key = WD.Info(dg.name)
+    if WD.PARTS[dg.area] then info = nil end -- (listed by its wings: SplitParts)
     if info then
       used[key] = true
       for k, v in pairs(I) do if info.instanceID and v.instanceID == info.instanceID then used[k] = true end end
@@ -281,6 +280,66 @@ function WD.MergeInfo(ix)
     end
   end
   WD.BuiltIn(ix)
+  WD.SplitParts(ix)
+end
+-- Questie has Scarlet Monastery, Blackrock Spire, Dire Maul and Stratholme as one place each; the list has their wings.
+-- What Questie knows goes to the wing it belongs to (by name, or by where the creature lives; what isn't known goes to the
+-- first wing, a quest to all of them), and the whole isn't listed on top.
+local PARTS = {
+  [796] = { "Scarlet Monastery: Graveyard", "Scarlet Monastery: Library", "Scarlet Monastery: Armory", "Scarlet Monastery: Cathedral" },
+  [1583] = { "Lower Blackrock Spire", "Upper Blackrock Spire" },
+  [2557] = { "Dire Maul: East", "Dire Maul: West", "Dire Maul: North" },
+  [2017] = { "Stratholme: Living", "Stratholme: Undead" },
+}
+WD.PARTS = PARTS
+function WD.SplitParts(ix)
+  local named = {}
+  for _, d in pairs(ix.dungeons) do named[d.name] = d end
+  for area, names in pairs(PARTS) do
+    local whole, parts, byKey = ix.dungeons[area], {}, {}
+    for _, n in ipairs(names) do
+      if named[n] then parts[#parts + 1] = named[n]; if named[n].info then byKey[named[n].info.key] = named[n] end end
+    end
+    if whole and #parts == #names then
+      GL.Yield()
+      local boss = {}
+      for _, h in ipairs(parts) do for i, b in ipairs(h.bosses) do boss[b.name] = { h, i } end end
+      local wings = GL.DUNGEON_WINGS and parts[1].info and GL.DUNGEON_WINGS[parts[1].info.instanceID] or {}
+      for _, b in ipairs(whole.bosses) do
+        local at = boss[b.name]
+        if at then
+          local old, seen = at[1].bosses[at[2]], {}
+          for _, id in ipairs(b.drops) do seen[id] = true end
+          for _, id in ipairs(old.drops) do if not seen[id] then b.drops[#b.drops + 1] = id end end
+          at[1].bosses[at[2]] = b
+        else local h = byKey[wings[b.id] or ""] or parts[1]; h.bosses[#h.bosses + 1] = b end
+      end
+      local own = {}
+      for _, t in ipairs(whole.trash) do
+        local h = byKey[wings[t.id] or ""] or parts[1]
+        if not own[h] then own[h] = true; h.trash = {} end
+        h.trash[#h.trash + 1] = t
+      end
+      for _, h in ipairs(parts) do
+        local quest = {}
+        for _, q in ipairs(h.quests) do quest[q.id] = true; if q.name then quest[q.name] = true end end
+        for _, q in ipairs(whole.quests) do if not quest[q.id] and not quest[q.name or ""] then h.quests[#h.quests + 1] = q end end
+      end
+      ix.dungeons[area] = nil
+      ix.moved = ix.moved or {}
+      ix.moved[area] = {}
+      for _, h in ipairs(parts) do h.whole = area; table.insert(ix.moved[area], h.area) end
+    end
+  end
+end
+-- where a dungeon went when it's listed by its wings: the wing with that boss, else the first
+function WD.Area(area, boss)
+  local to = WD.index and WD.index.moved and WD.index.moved[area]
+  if not to then return area end
+  for _, a in ipairs(boss and to or {}) do
+    for _, b in ipairs(WD.index.dungeons[a].bosses) do if b.id == boss or b.name == boss then return a end end
+  end
+  return to[1]
 end
 -- where a dungeon's entrance is, as arrow points: Questie's, else the reference's
 function WD.EntrancePoints(dg)
@@ -293,6 +352,13 @@ function WD.EntrancePoints(dg)
   if #pts == 0 and info and info.mapX and info.mapY then
     local map = Nav.MapByName(info.mapZone)
     if map then pts[1] = { map = map, x = info.mapX / 100, y = info.mapY / 100, zone = info.mapZone, unverified = info.coordsUnverified } end
+    for _, m in ipairs(info.more or {}) do -- (another way in)
+      map = Nav.MapByName(m[1])
+      if map then pts[#pts + 1] = { map = map, x = m[2] / 100, y = m[3] / 100, zone = m[1] } end
+    end
+  end
+  if #pts == 0 and dg.whole then -- (a wing: the instance's own door)
+    for _, e in ipairs(Nav.Entrance(dg.whole) or {}) do pts[#pts + 1] = { area = e[1], x = e[2] / 100, y = e[3] / 100 } end
   end
   return pts
 end
