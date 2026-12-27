@@ -158,8 +158,7 @@ function MP.Entries(mapID)
         local info = C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(to)
         out[#out + 1] = { kind = "transition", x = t[2] / 100, y = t[3] / 100, title = "To " .. (info and info.name or "the next zone"),
           click = "Click: open that map", onClick = function()
-            local m = rawget(_G, "WorldMapFrame")
-            if m and m.SetMapID and not (InCombatLockdown and InCombatLockdown()) then m:SetMapID(to) end
+            GL.ShowMap(to)
           end }
       end
     end
@@ -268,17 +267,13 @@ function MP.Refresh()
 end
 GL:On("GUILD_MAP_CHANGED", function() local m = rawget(_G, "WorldMapFrame"); if m and m:IsShown() then MP.Refresh() end end)
 GL:On("READY", function()
-  local m = rawget(_G, "WorldMapFrame")
-  if not m then return end
-  m:HookScript("OnShow", function()
+  GL.OnWorldMap({ show = function()
     -- the indexes fill in the background the first time; the pins follow
     if GL.Travel then GL.Travel.Masters() end
     GL.World.Build(function() MP.Refresh() end)
     if GL.Collect then GL.Collect.Books() end
     MP.Refresh()
-  end)
-  m:HookScript("OnHide", MP.HideAll)
-  if m.OnMapChanged and hooksecurefunc then hooksecurefunc(m, "OnMapChanged", MP.Refresh) end
+  end, hide = MP.HideAll, map = MP.Refresh })
 end)
 Q.OnChange("qMapPins", MP.Refresh)
 Q.OnChange("qZoneLevels", MP.Refresh)

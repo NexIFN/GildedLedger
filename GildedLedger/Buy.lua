@@ -57,7 +57,8 @@ local function build()
 
   p.icon = icon(p, 40); p.icon:SetPoint("TOPLEFT", 18, -18)
   p.name = text(p, 18, C.text); p.name:SetPoint("TOPLEFT", 70, -18); p.name:SetWidth(490)
-  p.detail = text(p, 12, C.muted); p.detail:SetPoint("TOPLEFT", 70, -44); p.detail:SetWidth(490)
+  p.detail = text(p, 12, C.muted); p.detail:SetPoint("TOPLEFT", 70, -44); p.detail:SetWidth(380)
+  p.graph = button(p, "Price history", 100, 22, function() if Buy.sel then UI.PriceWindow(Buy.sel.itemID) end end); p.graph:SetPoint("TOPRIGHT", -18, -42)
   local hover = CreateFrame("Frame", nil, p); hover:SetSize(320, 44); hover:SetPoint("TOPLEFT", 16, -16); hover:EnableMouse(true)
   hover:SetScript("OnEnter", function(self)
     local s = Buy.sel
@@ -126,12 +127,13 @@ function Buy:Render(typing)
   p.name:SetText((q and q.hex or "") .. s.name .. (q and "|r" or ""))
   p.detail:SetText(s.detail or "")
   local show = d or s
-  p.plan:SetText(show.kind == "Materials" and ("Your shopping list needs %d. The cheapest listings are marked."):format(s.need)
+  p.plan:SetText(s.cap and ("You wanted to pay up to %s each. The listings at that price are marked."):format(GL.Money(s.cap))
+    or show.kind == "Materials" and ("Your shopping list needs %d. The cheapest listings are marked."):format(s.need)
     or show.kind == "Disenchant"
     and ("Pay up to %s each. Disenchanting gives about %s in materials each, on average."):format(GL.Money(show.maxUnit), GL.Money(show.sellAt))
     or show.kind == "Vendor"
     and ("Pay up to %s each, then sell to any vendor for %s each."):format(GL.Money(show.maxUnit), GL.Money(show.sellAt))
-    or ("Pay up to %s each, then relist at %s each. Confidence: %s."):format(GL.Money(show.maxUnit), GL.Money(show.sellAt), show.conf))
+    or ("Pay up to %s each, then list them at %s each, their usual price. Should sell in: %s."):format(GL.Money(show.maxUnit), GL.Money(show.sellAt), GL.Flips.When(show):lower()))
   for i, row in ipairs(p.rows) do
     local t = self.tiers and self.tiers[i]
     row.price:SetText(t and GL.Money(t[1]) or "")
@@ -158,6 +160,11 @@ function Buy:Render(typing)
   p.gain:SetText(gain and ((gain > 0 and "Expected profit: +" or "Expected LOSS: ") .. GL.Money(math.abs(gain))) or "")
   p.gain:SetTextColor(unpack((gain or 0) > 0 and C.green or C.red))
 
+  -- paying well over what it usually goes for?
+  local info = d and s.kind == "Materials" and GL.Prices.Info(s.itemID)
+  local usual = info and info.usual
+  local over = usual and usual > 0 and pay and (pay / n) / usual - 1 or nil
+  if over and over < 0.4 then over = nil end
   local label, enabled, status = "Buy", false, ""
   local st = self.state
   if st == "scanning" then label, enabled, status = "Stop scan and check price", true, "A scan is reading the item list. Stop it to look this item up now."
@@ -166,12 +173,13 @@ function Buy:Render(typing)
   elseif st == "failed" then label, enabled, status = "Try again", true, "The auction house did not answer (it was asked 4 times)."
   elseif st == "blocked" then status = "The game would not let an addon buy this. Use Show in AH to buy it from the normal window."
   elseif st == "ready" then
-    if not d then status = s.kind == "Materials" and "Nothing is listed right now." or "This deal is gone: nothing listed is cheap enough any more."
+    if not d then status = s.cap and "Nothing is listed at your price right now." or s.kind == "Materials" and "Nothing is listed right now." or "This deal is gone: nothing listed is cheap enough any more."
     elseif pay and pay > gold() then status = "You don't have enough gold. Lower the quantity."
     else
       label, enabled = ("Buy %d for %s"):format(n, GL.Money(pay)), true
       if d.kind == "Resale" and n < d.units then status = "Buying fewer leaves cheaper listings below your relist price."
       elseif self.stale then status = "Prices from your last scan (checking live...). The server quotes the final price before you pay."
+      elseif over then status = ("|cfffab84dThat's %d%% over its usual price (%s each). It may be cheaper later.|r"):format(over * 100, GL.Money(usual, true))
       else status = "Live prices. You will be asked to confirm. Enter works as a click." end
     end
   elseif st == "quoting" then label, status = "Waiting for price...", "Asking the auction house for the final price."
@@ -380,12 +388,12 @@ function Buy:Results(tiers, link, stale)
   if s.kind == "Materials" then
     local units, price = 0, 0
     for _, t in ipairs(tiers) do
-      if units >= s.need then break end
+      if units >= s.need or s.cap and t[1] > s.cap then break end
       units, price = math.min(s.need, units + t[2]), t[1]
     end
     self.live = units > 0 and { kind = "Materials", units = units, maxUnit = price } or nil
   else
-    self.live = GL.Flips:Evaluate(s.kind, tiers, sell, s.ref, s.samples)
+    self.live = GL.Flips:Evaluate(s.kind, tiers, sell, s.ref, s.samples, s.perDay)
   end
   local market = GL:Market()
   local e = market.items[s.key]

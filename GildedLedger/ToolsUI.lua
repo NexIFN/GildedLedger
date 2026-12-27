@@ -2,7 +2,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Free software under the GNU General Public License, version 3 or (at your option) any later version.
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
--- Home > Tools: every window, switch, list and fix in one place, so nothing needs a typed command.
+-- Tools: every window, switch, list and fix in one place, so nothing needs a typed command.
 -- Also: Gilded Ledger in the game's Options > AddOns, and a key binding that opens it.
 local _, GL = ...
 local UI = GL.UI
@@ -66,6 +66,8 @@ T.COLUMNS = {
     { "go", "Experience bar", function() UI:ToggleXP() end, "Set up Gilded Ledger's experience bar." },
     { "go", "Everyday helpers", function() UI:Show(); UI:ToggleHelpers() end, "Settings, open at Loot & vendors: looting, repairs, junk and bags." },
     { "go", "Node and quest glow", function() GL.NodeGlowUI.Toggle() end, "Pick the look of the glow on nodes and quest things." },
+    { icon = "INV_Misc_Coin_17", "go", "Farming session", function() GL.Farm.Show() end, "A small window that adds up what you loot and what that makes an hour (/gl farm)." },
+    { icon = "INV_Misc_Spyglass_03", "go", "Price watch", function() UI:Show("watch") end, "Items you want at your price: Gilded Ledger tells you when they're listed." },
     { "go", "Item tracker", function() GL.Tracker.Slash("") end, "Show or hide the window that counts what you're collecting." },
     { "go", "Gear hunts", function() UI:ShowHunts() end, "Gear you're hunting, with the arrow to it." },
     { "go", "Trainers", function() UI:FindTrainer() end, "Where to train your profession's next rank." },
@@ -74,13 +76,18 @@ T.COLUMNS = {
     { "go", "Class quests", function() UI:Show("classquests") end, "Every class quest chain, what's done and the next step." },
     { "go", "Ask the assistant", function() GL.Assistant.Toggle(true) end, "Ask in plain words: what now, gold, prices, professions, quests." },
     { "go", "Lockpicking guide", function() UI:Show("lockpicking") end, "Rogues: the Lockpicking route, box spots on the map and the arrow." },
-    { "go", "Themes", function() UI:ToggleThemes() end, "The look of the window." },
     { "go", "Settings", function() UI:ToggleSettings() end, "Everything that can be adjusted." },
   } },
   { title = "Arrow and switches", rows = {
-    { "go", "Nearest ore", function() GL.GatherPins.GoNearest("Mining") end, "Point the arrow at the nearest ore you can mine that was seen up lately." },
-    { "go", "Nearest herb", function() GL.GatherPins.GoNearest("Herbalism") end, "Point the arrow at the nearest herb you can pick that was seen up lately." },
-    { "go", "Nearest node", function() GL.GatherPins.GoNearest() end, "Point the arrow at the nearest ore or herb." },
+    { icon = "INV_Pick_02", "two", "Nearest", { "Ore", function() GL.NodeArrow.GoNearest("Mining") end }, { "Herb", function() GL.NodeArrow.GoNearest("Herbalism") end },
+      "Point the arrow at the nearest known ore or herb spot you can gather." },
+    { "go", "Nearest node", function() GL.NodeArrow.GoNearest() end, "Point the arrow at the nearest ore or herb." },
+    { icon = "INV_Misc_Map_01", "go", function() return "Quest route: " .. onOff(GL.QuestRoute.Running()) end, function() GL.QuestRoute.Toggle() end,
+      "The arrow takes you round every quest in your log, the quickest way, with flights and ships (/gl route)." },
+    { icon = "INV_Hammer_20", "two", "Nearest", { "Repair", function() GL.Near.Go("repair") end }, { "Vendor", function() GL.Near.Go("vendor") end },
+      "The one you reach soonest, with the arrow to it (/gl repair, /gl vendor)." },
+    { icon = "INV_Misc_Rune_01", "two", "Nearest", { "Inn", function() GL.Near.Go("inn") end }, { "Bank", function() GL.Near.Go("bank") end },
+      "An innkeeper or a banker, with the arrow (/gl inn, /gl bank)." },
     { "go", "Nearest flight path", function() GL.Travel.GoNearest() end, "Point the arrow at the nearest flight master you haven't learned." },
     { "go", function() return "Arrow: " .. onOff(GL.settings.arrow ~= false) end, function()
         GL.settings.arrow = GL.settings.arrow == false; GL.Arrow:Refresh() end, "Show or hide the arrow." },
@@ -88,9 +95,6 @@ T.COLUMNS = {
       "A glow on the herb, vein, skinnable corpse or chest in front of you." },
     { "go", function() return "Quest glow: " .. onOff(GL.settings.questGlow) end, function() GL.QuestGlow.Toggle() end,
       "A glow on quest objects, corpses with your quest items and quest mobs." },
-    { "two", function() return "Node check: " .. onOff(GL.settings.nodeSweep) end,
-      { "On / off", function() GL.NodeSweep.Toggle() end }, { "Check now", function() GL.NodeSweep.Slash("") end },
-      "Slides the minimap under your mouse for a blink to see which known ore and herb spots have a node up (Find Minerals / Find Herbs on). Its log: /gl sweep log." },
     { "go", function() return "Class quest tracker: " .. onOff(GL.settings.classQuestTracker ~= false) end, function()
         GL.settings.classQuestTracker = GL.settings.classQuestTracker == false; GL.ClassQuests.RefreshWindow() end,
       "The small window with the class quest chains you track and the step to do now." },
@@ -249,15 +253,13 @@ function UI.BuildTools(page)
     colY[c] = y - 8
   end
   -- shift-clicking an item while the box has focus puts its name in
-  if hooksecurefunc and type(ChatEdit_InsertLink) == "function" then
-    hooksecurefunc("ChatEdit_InsertLink", function(link)
-      local e = page.trackBox
-      if e and e.HasFocus and e:HasFocus() and type(link) == "string" then
-        local name = link:match("%[(.-)%]")
-        if name then e:SetText(name); e.hint:Hide() end
-      end
-    end)
-  end
+  GL.OnLinkClick(function(link)
+    local e = page.trackBox
+    if e and e.HasFocus and e:HasFocus() then
+      local name = link:match("%[(.-)%]")
+      if name then e:SetText(name); e.hint:Hide() end
+    end
+  end)
 end
 
 function UI:RefreshTools()

@@ -45,8 +45,9 @@ local WEAPON_TOP_ESSENCE = { 2, 2 }
 -- blue gear: highest item level, shard. From 66 up there is also a 0.5% chance of a Nexus Crystal.
 local BLUE = { { 25, 10978 }, { 30, 11084 }, { 35, 11138 }, { 40, 11139 }, { 45, 11177 }, { 50, 11178 }, { 55, 14343 }, { 999, 14344 } }
 -- purple gear: highest item level, result, fewest, most. Weapon bands sit one level higher than armor.
-local PURPLE_ARMOR = { { 45, 11177, 2, 4 }, { 50, 11178, 2, 4 }, { 55, 14343, 2, 4 }, { 60, 20725, 1, 1 }, { 999, 20725, 1, 2 } }
-local PURPLE_WEAPON = { { 46, 11177, 2, 4 }, { 51, 11178, 2, 4 }, { 55, 14343, 2, 4 }, { 60, 20725, 1, 1 }, { 999, 20725, 1, 2 } }
+-- (above 60 the tables say one or two crystals; what players logged in WoW Forever was one, and guessing high makes you overpay)
+local PURPLE_ARMOR = { { 45, 11177, 2, 4 }, { 50, 11178, 2, 4 }, { 55, 14343, 2, 4 }, { 60, 20725, 1, 1 }, { 999, 20725, 1, 1 } }
+local PURPLE_WEAPON = { { 46, 11177, 2, 4 }, { 51, 11178, 2, 4 }, { 55, 14343, 2, 4 }, { 60, 20725, 1, 1 }, { 999, 20725, 1, 1 } }
 local function row(tbl, ilvl) for _, r in ipairs(tbl) do if ilvl <= r[1] then return r end end end
 
 -- What one disenchant gives on average: { { itemID, chance, average count, min, max }, ... }
@@ -56,9 +57,11 @@ function DE:Outcomes(quality, ilvl, weapon)
     local o = weapon and 12 or 9
     local eLo, eHi = r[6], r[7]
     if weapon and r[1] == 999 then eLo, eHi = WEAPON_TOP_ESSENCE[1], WEAPON_TOP_ESSENCE[2] end
+    -- green weapons of item level 21 to 30 give Greater Magic Essence, not an astral one (logged by players in WoW Forever)
+    local essence = weapon and ilvl >= 21 and ilvl <= 30 and 10939 or r[5]
     local out = {
       { r[2], r[o], (r[3] + r[4]) / 2, r[3], r[4] },
-      { r[5], r[o + 1], (eLo + eHi) / 2, eLo, eHi },
+      { essence, r[o + 1], (eLo + eHi) / 2, eLo, eHi },
     }
     if r[8] and r[o + 2] > 0 then out[3] = { r[8], r[o + 2], 1, 1, 1 } end
     return out
@@ -72,29 +75,34 @@ function DE:Outcomes(quality, ilvl, weapon)
   end
 end
 
--- What a material really sells for: the average of the cheapest 15% of everything listed (as forevermastery.com
--- prices it). One stray cheap listing doesn't drag the value down, and one expensive stack doesn't push it up.
+-- What a material really sells for (2.81.0): the price you'd get for yours now (GL.Worth in Market.lua), which skips a stray
+-- cheap listing and doesn't believe a price far over the usual. Three lesser essences make a greater one and back, so one
+-- prices the other when it isn't listed, and a greater one can't be worth much more than three lesser.
 -- Returns that price, the lowest listing, and whether only the lowest listing was known (no full price levels).
-local SHARE = 0.15
+local GREATER = { [10938] = 10939, [10998] = 11082, [11134] = 11135, [11174] = 11175, [16202] = 16203 }
+local LESSER = {}
+for l, g in pairs(GREATER) do LESSER[g] = l end
 function DE:Price(id)
+  local v, low, rough = self:Listed(id)
+  local l, g = LESSER[id], GREATER[id]
+  if l then
+    local p, _, r = self:Listed(l)
+    if p and (not v or v > p * 3.75) then return math.floor(p * (v and 3.75 or 3)), low or p * 3, rough or r end
+  elseif g and not v then
+    local p, _, r = self:Listed(g)
+    if p then return math.floor(p / 3), math.floor(p / 3), r end
+  end
+  return v, low, rough
+end
+function DE:Listed(id)
   local e = GL.Lowest(id)
-  if GL.TSM:Prefer(e) then
+  if GL.TSM:Prefer(e, id) then
     local v = GL.OutsidePrice(id)
     if v then return v, v, true end
   end
   if not e or not e.min then return end
-  local depth = e.depth
-  if not depth or #depth == 0 then return e.min, e.min, true end
-  local listed = 0
-  for _, t in ipairs(depth) do listed = listed + t[2] end
-  local want = math.max(1, math.ceil(math.max(e.qty or 0, listed) * SHARE))
-  local got, cost = 0, 0
-  for _, t in ipairs(depth) do
-    local q = math.min(t[2], want - got)
-    got, cost = got + q, cost + q * t[1]
-    if got >= want then break end
-  end
-  return math.floor(cost / got), e.min, false
+  local v, low, rough = GL.Worth(e)
+  return v, low, rough
 end
 
 -- Average value of one disenchant before the auction cut. nil when a likely result has no price.
@@ -128,6 +136,7 @@ local EXCLUDED = { INVTYPE_BODY = true, INVTYPE_TABARD = true, INVTYPE_BAG = tru
 
 -- Quality, item level and type of an auction entry; nil while the item is still loading or can't be disenchanted.
 function DE:Info(e)
+  if GL.NO_DISENCHANT and GL.NO_DISENCHANT[e.itemID] then return false end
   local fn = (C_Item and C_Item.GetItemInfo) or GetItemInfo
   if not fn then return end
   local name, _, quality, level, _, _, _, _, equipLoc, _, sell, classID = fn(e.link or e.itemID)
@@ -151,12 +160,13 @@ function DE:NetValue(e)
   return v and math.floor(v * (1 - GL.Cut() / 100))
 end
 
-local MAX_UNITS = 50
--- Every listing below the item's disenchant value.
+local MAX_UNITS = 20
+local MARGIN = 0.1 -- one disenchant is random and materials move: a deal has to make 10% on average
+-- Every listing far enough below the item's disenchant value.
 function DE.Flip(tiers, net)
   local units, cost, maxUnit = 0, 0, 0
   for _, t in ipairs(tiers or {}) do
-    if t[1] >= net or units >= MAX_UNITS then break end
+    if t[1] * (1 + MARGIN) >= net or units >= MAX_UNITS then break end
     local q = math.min(t[2], MAX_UNITS - units)
     units, cost, maxUnit = units + q, cost + t[1] * q, t[1]
   end

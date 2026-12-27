@@ -22,7 +22,7 @@ GL.PET_TAMES_EXTRA = {
   },
   ["Bear"] = {
     {name="Young Black Bear", level="5-6", zone="Dun Morogh", npcID=1128, mapID=1426, x=43.7, y=51.9},
-    {name="Black Bear", level="7", zone="Dun Morogh", npcID=1129, mapID=1426, x=65.4, y=12.9},
+    {name="Black Bear", level="6-7", zone="Dun Morogh", npcID=1129, mapID=1426, x=65.4, y=12.9},
     {name="Elder Black Bear", level="11-12", zone="Loch Modan", npcID=1186, mapID=1432, x=29.4, y=40.3},
     {name="Grizzled Black Bear", level="13-14", zone="Loch Modan", npcID=1188, mapID=1432, x=65.5, y=69.8},
     {name="Giant Grizzled Bear", level="12-13", zone="Silverpine Forest", npcID=1797, mapID=1421, x=52.9, y=51.8},
@@ -57,7 +57,7 @@ GL.PET_TAMES_EXTRA = {
     {name="Shriekling Matriarch", level="9", zone="Zephras Isle", npcID=253283, mapID=2521, x=52.2, y=65.9},
     {name="Shadowgale Shriekling", level="10-11", zone="Zephras Isle", npcID=256092, mapID=2521, x=58.5, y=39.6},
     {name="Jai'vhanel", level="12", zone="Darkshore", npcID=270196, mapID=1439, x=44.6, y=58.6},
-    {name="Child of Jai'vhanel", level="11-12", zone="Darkshore", npcID=270298, mapID=1439, x=44.3, y=58.6},
+    {name="Child of Jai'vhanel", level="10-12", zone="Darkshore", npcID=270298, mapID=1439, x=44.3, y=58.6},
     {name="Nightscreech", level="10 Rare", zone="Teldrassil", npcID=276101, mapID=1438, x=45.6, y=36.4},
   },
   ["Carrion Bird"] = {
@@ -107,7 +107,7 @@ GL.PET_TAMES_EXTRA = {
     {name="Zulian Tiger", level="60 Elite", zone="Zul'Gurub", npcID=11361},
     {name="Araga", level="35 Rare", zone="Alterac Mountains", npcID=14222, mapID=1416, x=30.2, y=72.1},
     {name="Zulian Prowler", level="60", zone="Zul'Gurub", npcID=15101},
-    {name="Prideclaw", level="5", zone="Zephras Isle", npcID=251245, mapID=2521, x=43.2, y=49.3},
+    {name="Prideclaw", level="5-6", zone="Zephras Isle", npcID=251245, mapID=2521, x=43.2, y=49.3},
     {name="Elder Snow Leopard", level="9-10", zone="Dun Morogh", npcID=260157, mapID=1426, x=75.8, y=57.0},
     {name="Snow Leopard Prowler", level="6", zone="Dun Morogh", npcID=269075, mapID=1426, x=27.4, y=62.9},
     {name="Ghostfang", level="10 Rare", zone="Dun Morogh", npcID=276111, mapID=1426, x=79.4, y=48.7},
@@ -152,7 +152,7 @@ GL.PET_TAMES_EXTRA = {
     {name="Juvenile Vuldren", level="1", zone="Zephras Isle", npcID=250873, mapID=2521, x=44.9, y=25.5},
     {name="Vuldren Alpha", level="10", zone="Zephras Isle", npcID=250874, mapID=2521, x=54.1, y=75.0},
     {name="Vulgara the Insatiable", level="8 Elite", zone="Zephras Isle", npcID=254589, mapID=2521, x=42.7, y=52.8},
-    {name="Slydris", level="10 Rare", zone="Zephras Isle", npcID=255887, mapID=2521, x=50.7, y=51.3},
+    {name="Slydris", level="6-10 Rare", zone="Zephras Isle", npcID=255887, mapID=2521, x=50.7, y=51.3},
     {name="Gray Fox", level="22-23", zone="Duskwood", npcID=277645, mapID=1431, x=18.5, y=55.0},
   },
   ["Gorilla"] = {
@@ -205,7 +205,7 @@ GL.PET_TAMES_EXTRA = {
     {name="Sunscale Screecher", level="13-15", zone="The Barrens", npcID=3255, mapID=1413, x=56.0, y=33.6},
     {name="Sunscale Scytheclaw", level="16-18", zone="The Barrens", npcID=3256, mapID=1413, x=47.8, y=43.2},
     {name="Deviate Creeper", level="15-16 Elite", zone="The Barrens", npcID=3632, mapID=1413, x=46.2, y=34.3},
-    {name="Deviate Slayer", level="15-16 Elite", zone="The Barrens", npcID=3633, mapID=1413, x=47.9, y=32.6},
+    {name="Deviate Slayer", level="15-17 Elite", zone="The Barrens", npcID=3633, mapID=1413, x=47.9, y=32.6},
     {name="Deviate Stalker", level="15-17 Elite", zone="The Barrens", npcID=3634, mapID=1413, x=46.6, y=36.2},
     {name="Deviate Ravager", level="18-19 Elite", zone="Wailing Caverns", npcID=3636},
     {name="Deviate Guardian", level="18-19 Elite", zone="Wailing Caverns", npcID=3637},
@@ -233,7 +233,7 @@ GL.PET_TAMES_EXTRA = {
     {name="Pygmy Venom Web Spider", level="18-19", zone="Duskwood", npcID=539, mapID=1431, x=28.8, y=27.6},
     {name="Sorrow Spinner", level="36-37", zone="Swamp of Sorrows", npcID=858, mapID=1435, x=27.7, y=43.4},
     {name="Black Widow Hatchling", level="24-25", zone="Duskwood", npcID=930, mapID=1431, x=34.9, y=46.0},
-    {name="Carrion Recluse", level="21-22", zone="Duskwood", npcID=949, mapID=1431, x=18.9, y=42.1},
+    {name="Carrion Recluse", level="21-26", zone="Duskwood", npcID=949, mapID=1431, x=18.9, y=42.1},
     {name="Leech Stalker", level="21-22", zone="Wetlands", npcID=1111, mapID=1437, x=52.4, y=62.8},
     {name="Cliff Lurker", level="13-14", zone="Loch Modan", npcID=1184, mapID=1432, x=57.1, y=65.2},
     {name="Young Night Web Spider", level="2-3", zone="Tirisfal Glades", npcID=1504, mapID=1420, x=28.3, y=57.4},
@@ -319,7 +319,7 @@ GL.PET_TAMES_EXTRA = {
     {name="Rabid Dire Wolf", level="20-21", zone="Duskwood", npcID=565, mapID=1431, x=33.1, y=29.4},
     {name="Ragged Timber Wolf", level="2", zone="Dun Morogh", npcID=704, mapID=1426, x=26.9, y=76.2},
     {name="Ragged Young Wolf", level="1", zone="Dun Morogh", npcID=705, mapID=1426, x=28.8, y=73.8},
-    {name="Young Black Ravager", level="22-23", zone="Duskwood", npcID=923, mapID=1431, x=40.4, y=65.0},
+    {name="Young Black Ravager", level="22-24", zone="Duskwood", npcID=923, mapID=1431, x=40.4, y=65.0},
     {name="Young Scavenger", level="1", zone="Tirisfal Glades", npcID=1508, mapID=1420, x=30.9, y=62.2},
     {name="Mottled Worg", level="11-12", zone="Silverpine Forest", npcID=1766, mapID=1421, x=54.9, y=13.6},
     {name="Enraged Stanley", level="24", zone="Hillsbrad Foothills", npcID=2275, mapID=1424, x=32.7, y=35.6},
@@ -397,7 +397,7 @@ GL.PET_TEACHERS_EXTRA = {
       {name="Ursera Scavenger", level="4", zone="Zephras Isle", npcID=250937, mapID=2521, x=37.3, y=25.7, family="Bear"},
       {name="Urs'anah", level="5", zone="Zephras Isle", npcID=251115, mapID=2521, x=35.7, y=26.1, family="Bear"},
       {name="Highlands Ursera", level="7-8", zone="Zephras Isle", npcID=250928, mapID=2521, x=50.2, y=59.3, family="Bear"},
-      {name="Black Bear", level="7", zone="Dun Morogh", npcID=1129, mapID=1426, x=65.4, y=12.9, family="Bear"},
+      {name="Black Bear", level="6-7", zone="Dun Morogh", npcID=1129, mapID=1426, x=65.4, y=12.9, family="Bear"},
       {name="Swoop", level="7-9", zone="Mulgore", npcID=2970, mapID=1412, x=47.6, y=50.0, family="Carrion Bird"},
     },
     [2] = {
@@ -418,7 +418,7 @@ GL.PET_TEACHERS_EXTRA = {
   },
   ["Cower"] = {
     [1] = {
-      {name="Prideclaw", level="5", zone="Zephras Isle", npcID=251245, mapID=2521, x=43.2, y=49.3, family="Cat"},
+      {name="Prideclaw", level="5-6", zone="Zephras Isle", npcID=251245, mapID=2521, x=43.2, y=49.3, family="Cat"},
       {name="Shriekling Fledgling", level="8-9", zone="Zephras Isle", npcID=253282, mapID=2521, x=51.6, y=66.3, family="Bird of Prey"},
       {name="Shal'ma", level="9", zone="Durotar", npcID=276198, mapID=1411, x=60.5, y=87.7, family="Cat"},
     },
@@ -430,7 +430,7 @@ GL.PET_TEACHERS_EXTRA = {
       {name="Roving Tallstrider", level="37-38", zone="Riverglades", npcID=263348, mapID=2548, x=65.4, y=55.9, family="Tallstrider"},
       {name="Wildplains Patriarch", level="38-39", zone="Riverglades", npcID=259054, mapID=2548, x=59.0, y=53.6, family="Cat"},
       {name="Wildplains Huntress", level="38-39", zone="Riverglades", npcID=259055, mapID=2548, x=59.0, y=53.6, family="Cat"},
-      {name="Crazed Sandstrider", level="39-40", zone="Desolace", npcID=4725, family="Tallstrider"},
+      {name="Crazed Sandstrider", level="37-40", zone="Desolace", npcID=4725, family="Tallstrider"},
     },
     [6] = {
       {name="Ta'shkal", level="57", zone="Mount Hyjal", npcID=268231, mapID=2482, x=26.5, y=65.1, family="Cat"},
@@ -439,7 +439,7 @@ GL.PET_TEACHERS_EXTRA = {
   ["Dash"] = {
     [1] = {
       {name="Sandstrider", level="30-31", zone="Desolace", npcID=4724, family="Tallstrider"},
-      {name="Crazed Sandstrider", level="39-40", zone="Desolace", npcID=4725, family="Tallstrider"},
+      {name="Crazed Sandstrider", level="37-40", zone="Desolace", npcID=4725, family="Tallstrider"},
     },
     [2] = {
       {name="Ombassa", level="41", zone="Riverglades", npcID=263315, mapID=2548, x=59.4, y=53.9, family="Cat"},
@@ -513,7 +513,7 @@ GL.PET_TEACHERS_EXTRA = {
     },
     [3] = {
       {name="Roving Tallstrider", level="37-38", zone="Riverglades", npcID=263348, mapID=2548, x=65.4, y=55.9, family="Tallstrider"},
-      {name="Crazed Sandstrider", level="39-40", zone="Desolace", npcID=4725, family="Tallstrider"},
+      {name="Crazed Sandstrider", level="37-40", zone="Desolace", npcID=4725, family="Tallstrider"},
     },
     [4] = {
       {name="Moonstrider", level="56-57", zone="Moonglade", npcID=272391, mapID=1450, x=40.6, y=57.4, family="Tallstrider"},
@@ -542,11 +542,11 @@ GL.PET_TEACHERS_EXTRA = {
   ["Mine!"] = {
     [1] = {
       {name="Nightscreech", level="10", zone="Teldrassil", npcID=276101, mapID=1438, x=45.6, y=36.4, family="Bird of Prey"},
-      {name="Child of Jai'vhanel", level="11-12", zone="Darkshore", npcID=270298, mapID=1439, x=44.3, y=58.6, family="Bird of Prey"},
+      {name="Child of Jai'vhanel", level="10-12", zone="Darkshore", npcID=270298, mapID=1439, x=44.3, y=58.6, family="Bird of Prey"},
       {name="Jai'vhanel", level="12", zone="Darkshore", npcID=270196, mapID=1439, x=44.6, y=58.6, family="Bird of Prey"},
     },
     [3] = {
-      {name="Marsh Owl", level="60", zone="Alterac Mountains", npcID=272389, mapID=1416, x=30.0, y=29.3, family="Bird of Prey"},
+      {name="Marsh Owl", level="34-60", zone="Alterac Mountains", npcID=272389, mapID=1416, x=30.0, y=29.3, family="Bird of Prey"},
     },
     [4] = {
       {name="Ironbeak Owl", level="48-49", zone="Felwood", npcID=7097, mapID=1448, x=49.0, y=81.5, family="Bird of Prey"},

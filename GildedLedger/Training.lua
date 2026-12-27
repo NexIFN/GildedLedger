@@ -84,6 +84,18 @@ function TN.Weapons()
   return out
 end
 
+-- the weapon skills you have, lowest first: { { name, rank, max } }
+local LINES = { 43, 44, 45, 46, 54, 55, 95, 136, 160, 162, 172, 173, 176, 226, 228, 229, 473 }
+function TN.Skills()
+  local out = {}
+  for _, id in ipairs(LINES) do
+    local rank, max, name = GL.SkillLine(id)
+    if rank and rank > 0 and name and (max or 0) > 1 then out[#out + 1] = { id = id, name = name, rank = rank, max = max } end
+  end
+  table.sort(out, function(a, b) local x, y = a.rank / a.max, b.rank / b.max; if x ~= y then return x < y end return a.name < b.name end)
+  return out
+end
+
 -- warlock grimoires you lack: { item, spell, name, rank, demon, lvl, cost, sellers = { {name, city, point} }, now }
 function TN.Grimoires()
   local _, class = UnitClass("player")

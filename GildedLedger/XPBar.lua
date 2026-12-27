@@ -196,12 +196,12 @@ function XP:ShowDefault(show)
     local f = _G[name]
     if f and f.Hide then
       if not show then
-        if not f.glHooked and hooksecurefunc then
-          f.glHooked = true
+        if not GL.Own(f).hooked and hooksecurefunc then
+          GL.Own(f).hooked = true
           hooksecurefunc(f, "Show", function(self) if XP:S().enabled and XP:S().hideDefault then self:Hide() end end)
         end
         f:Hide()
-      elseif f.glHooked and f.Show then
+      elseif GL.Own(f).hooked and f.Show then
         f:Show()
       end
     end

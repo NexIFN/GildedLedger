@@ -222,20 +222,7 @@ function Art.Season()
   for _, t in ipairs(Art.THEMES) do if inSeason(t.season, m, d) then return t end end
 end
 -- the spec you have the most talent points in: 1, 2 or 3 (nil when it can't be read or nothing is spent)
-function Art.TalentTab()
-  if not GetTalentTabInfo then return nil end
-  local best, bestPts = nil, 0
-  for i = 1, (GetNumTalentTabs and GetNumTalentTabs() or 3) do
-    local r = { pcall(GetTalentTabInfo, i) }
-    local pts = 0
-    if r[1] then
-      if type(r[2]) == "string" then pts = r[4] -- name, icon, points spent (the original game's order)
-      elseif type(r[2]) == "number" and type(r[3]) == "string" then pts = r[6] end -- id, name, description, icon, points
-    end
-    if type(pts) == "number" and pts > bestPts then best, bestPts = i, pts end
-  end
-  return best
-end
+function Art.TalentTab() return GL.MainTree() end
 -- your class's theme for the spec you play (the first spec until you spend points)
 function Art.ClassTheme()
   if not UnitClass then return end

@@ -105,28 +105,58 @@ end
 -- (retries and timeouts now live in the shared request queue)
 function Scanner:Watch() end
 
--- An item's price history is one flat list, { time, price, amount, time, price, amount, ... }, newest last (2.78.0:
--- a small table for each point came to 60 MB on a big auction house). Older saves are turned into it as they're met.
+-- An item's price history: { time, price, amount, time, price, amount, ... }, newest last. It is kept as one short text
+-- per item (2.94.0: minutes, price, amount, then minutes since the last one ...) and turned into the list when it's read. As
+-- lists, two auction houses came to 19 MB of saved data, and the game can refuse to read a file with too many numbers in it.
 local function flat(h)
+  if type(h) == "string" then
+    local out, n, t = {}, 0, 0
+    for dt, p, q in h:gmatch("(%d+),(%d+),(%d+)") do
+      t = t + dt
+      out[n + 1], out[n + 2], out[n + 3] = t * 60, tonumber(p), tonumber(q)
+      n = n + 3
+    end
+    return out
+  end
   if type(h[1]) ~= "table" then return h end
-  local out = {}
+  local out = {} -- (saves from before 2.78.0)
   for _, p in ipairs(h) do local n = #out; out[n + 1], out[n + 2], out[n + 3] = p.t or 0, p.p or 0, p.q or 0 end
   return out
 end
 GL.FlatHistory = flat
+local function pack(h)
+  local out, last = {}, 0
+  for i = 1, #h, 3 do
+    local t = math.max(last, math.floor((h[i] or 0) / 60))
+    out[#out + 1] = ("%d,%d,%d"):format(t - last, h[i + 1] or 0, h[i + 2] or 0)
+    last = t
+  end
+  return table.concat(out, ",")
+end
+GL.PackHistory = pack
 local KEEP = 14
-local function addHistory(history, key, price, qty)
-  local h = history[key]
-  if not h then history[key] = { time(), price, qty }; return end
-  if type(h[1]) == "table" then h = flat(h); history[key] = h end
-  local now, n = time(), #h
-  if n >= 3 and now - h[n - 2] < 3600 then h[n - 1], h[n] = price, qty return end
+local function addHistory(history, key, price, qty, at)
+  local h, now = history[key], at or time()
+  if not h then history[key] = pack({ now, price, qty }); return end
+  h = flat(h)
+  local n = #h
+  if n >= 3 and now - h[n - 2] < 3600 then h[n - 1], h[n] = price, qty; history[key] = pack(h) return end
   h[n + 1], h[n + 2], h[n + 3] = now, price, qty
   if n + 3 > KEEP * 3 then
-    for k = 1, n do h[k] = h[k + 3] end
+    -- full: the point that says least goes, the one with its neighbours closest in time (2.81.0: dropping the oldest meant
+    -- a few scans in one evening pushed out last week, and "usual" was only today). The newest six always stay.
+    local drop, least = 1, nil
+    for k = 4, n + 1 - 18, 3 do
+      local gap = h[k + 3] - h[k - 3]
+      if not least or gap < least then drop, least = k, gap end
+    end
+    if now - h[1] > 30 * 86400 then drop = 1 end
+    for k = drop, n do h[k] = h[k + 3] end
     h[n + 1], h[n + 2], h[n + 3] = nil, nil, nil
   end
+  history[key] = pack(h)
 end
+GL.AddHistory = addHistory
 
 -- Rows are counted by their item key, so a page the client reports twice (as ADDED and as UPDATED) counts once.
 -- from: skip the rows before it (the whole list comes back on UPDATED; only the new end is read)
@@ -153,7 +183,7 @@ function Scanner:Absorb(results, from)
       local e = { itemID = k.itemID, min = r.minPrice, qty = r.totalQuantity or 1, t = now }
       -- (only what isn't 0: 30,000 of these are kept)
       if (k.itemLevel or 0) ~= 0 then e.itemLevel = k.itemLevel end
-      if (k.itemSuffix or 0) ~= 0 then e.itemSuffix = k.itemSuffix end
+      if (k.itemSuffix or 0) ~= 0 then e.itemSuffix = k.itemSuffix; GL.FullScan.LearnEnding(k) end
       if (k.battlePetSpeciesID or 0) ~= 0 then e.battlePetSpeciesID = k.battlePetSpeciesID end
       self.seen[key] = e
       -- Every detailed check is one search, about a second each. Skip the ones that can't tell us anything new:
@@ -219,17 +249,37 @@ function Scanner:Advance()
   end
 end
 
+-- The usual price: the middle one of a price history, each price counting for the time it lasted (up to a day), so six
+-- scans in one evening don't outvote the week before. Returns it, how many prices, and the hours they span.
 local function median(h, skipLast)
-  local t = {}
-  if type(h[1]) == "table" then h = flat(h) end
-  for i = 2, #h - (skipLast and 3 or 0), 3 do t[#t + 1] = h[i] end
+  local t, total = {}, 0
+  if type(h) == "string" or type(h[1]) == "table" then h = flat(h) end
+  local last = #h - (skipLast and 3 or 0)
+  for i = 2, last, 3 do
+    local to = h[i + 2] or (i > 3 and h[i - 1] + (h[i - 1] - h[i - 4])) or h[i - 1] + 86400
+    local w = math.min(24, math.max(0.5, (to - h[i - 1]) / 3600))
+    t[#t + 1], total = { h[i], w }, total + w
+  end
   if #t == 0 then return end
-  table.sort(t)
-  return t[math.ceil(#t / 2)], #t
+  table.sort(t, function(a, b) return a[1] < b[1] end)
+  local sum = 0
+  for _, x in ipairs(t) do
+    sum = sum + x[2]
+    if sum >= total / 2 - 0.001 then return x[1], #t, (h[last - 2] - h[1]) / 3600 end
+  end
+  return t[#t][1], #t, 0
 end
 -- quick test, without sorting anything: is this price a quarter or more under the usual one?
 function GL.FarBelowUsual(h, price)
-  if type(h[1]) == "table" then h = flat(h) end
+  if type(h) == "string" then -- (asked for every item listed: no list is made of it)
+    local n, above, floor, prev = 0, 0, price / 0.75, nil
+    for p in h:gmatch("%d+,(%d+),%d+") do
+      if prev then n = n + 1; if prev > floor then above = above + 1 end end
+      prev = tonumber(p)
+    end
+    return n >= 3 and above > n / 2
+  end
+  if type(h) == "string" or type(h[1]) == "table" then h = flat(h) end
   local n, above, floor = 0, 0, price / 0.75
   for i = 2, #h - 3, 3 do n = n + 1; if h[i] > floor then above = above + 1 end end
   return n >= 3 and above > n / 2
@@ -244,7 +294,10 @@ function Scanner:Prune(market)
   local cutoff = time() - 30 * 86400
   local old = {}
   for key, h in pairs(market.history) do
-    local last = type(h[1]) == "table" and h[#h].t or h[#h - 2]
+    GL.Yield()
+    local f = flat(h)
+    if type(h) ~= "string" then market.history[key] = pack(f) end -- (an older save)
+    local last = f[#f - 2]
     if not market.items[key] and (not last or last < cutoff) then old[#old + 1] = key end
   end
   for i, key in ipairs(old) do market.history[key] = nil; if i % 200 == 0 then GL.Yield() end end
@@ -278,7 +331,10 @@ function Scanner:BuildQueue()
         local sell, sure = GL.SellOf(e.itemID)
         local many = math.min(e.qty or 1, 50)
         local gain = sure and sell > e.min and (sell - e.min) * many or 0
-        if h and GL.FarBelowUsual(h, e.min) then gain = math.max(gain, (median(h, true) * keep - e.min) * many) end
+        if h and GL.FarBelowUsual(h, e.min) then
+          local st = GL.MarketInfo:Stats(key) -- (as many as a day sells, not the whole pile)
+          if st and (st.perDay or 0) > 0 then gain = math.max(gain, (median(h, true) * keep - e.min) * math.min(many, math.max(1, st.perDay))) end
+        end
         if gain > 0 then deals[#deals + 1] = { key = key, rank = gain }
         else later[#later + 1] = key end
       end

@@ -234,6 +234,7 @@ local function travel(t, tree)
   end
   return t
 end
+P.Travel = travel
 -- on board: what's left after this ride
 local function aboard(t, old)
   if old.riding then old.of, old.phase = t.of or old.of, t.phase or old.phase return old end -- (the same ride)
@@ -247,6 +248,7 @@ local function aboard(t, old)
   t.secs = 0; for _, l in ipairs(legs) do t.secs = t.secs + (l.secs or 0) end
   return t
 end
+P.Aboard = aboard
 
 -- what to do now: the first stop of the shortest round (worked out in the background: Route.lua), until then the one
 -- reached soonest; a pick of yours goes first. Then the entrance, else nothing left.
@@ -355,6 +357,18 @@ end
 function P.Skip(q, on) P:Data().skip[q] = on or nil; if P.pick == q then P.pick = nil end; P:Changed(true) end
 function P.Pick(q) P.pick = P.pick ~= q and q or nil; P.chosen = nil; P:Data().follow = true; GL.db.arrowFollow = "prep"; GL.settings.arrow = true; GL.db.trip = nil; P:Changed(true) end
 
+-- the leg to do now of a way with several: text, step for the arrow; nil when there's only walking left
+function P.StepOf(t)
+  local l, after = t.legs and t.legs[1], t.legs and t.legs[2]
+  if t.riding then
+    local text = "On the way to " .. t.riding
+    return text, { text = text, sub = l and ("then: " .. l.text) or nil, points = l and l.points or {} }
+  end
+  if not (l and after) then return nil end
+  if l.kind == "walk" and (Nav.Measure(l.points[1]) or 1e5) < 15 then l, after = after, t.legs[3] end -- (you're standing there)
+  local text = l.kind == "fly" and l.from and ("Talk to %s: fly to %s"):format(l.from.master, l.to.name) or l.kind == "walk" and "Go to " .. l.text:gsub("^%u", string.lower) or l.text
+  return text, { text = text, sub = after and ("then: " .. after.text) or nil, points = l.points }
+end
 -- for the arrow: { what it's for }, text, step
 function P.ArrowTarget()
   local d = GL.db and P:Data()
@@ -363,13 +377,8 @@ function P.ArrowTarget()
   local sub = t.sub
   if (t.also or 0) > 0 then sub = (sub and sub .. "  " or "") .. ("+%d more here"):format(t.also) end
   local who = { name = d.name, link = d.name .. " quests", prep = true }
-  local l, after = t.legs and t.legs[1], t.legs and t.legs[2]
-  if t.riding then return who, "On the way to " .. t.riding, { text = "On the way to " .. t.riding, sub = l and ("then: " .. l.text) or nil, points = l and l.points or {} } end
-  if l and after then
-    if l.kind == "walk" and (Nav.Measure(l.points[1]) or 1e5) < 15 then l, after = after, t.legs[3] end -- (you're standing there)
-    local text = l.kind == "fly" and l.from and ("Talk to %s: fly to %s"):format(l.from.master, l.to.name) or l.kind == "walk" and "Go to " .. l.text:gsub("^%u", string.lower) or l.text
-    return who, text, { text = text, sub = after and ("then: " .. after.text) or nil, points = l.points }
-  end
+  local text, step = P.StepOf(t)
+  if step then return who, text, step end
   return who, t.text, { text = t.text, sub = sub, points = t.points }
 end
 
@@ -413,10 +422,11 @@ ticker:SetScript("OnUpdate", function(self, dt)
   if self.t < 4 then return end
   self.t = 0
   if not (GL.db and P.plan and P.Active()) then return end
-  local function sign(t) return t and (t.key or t.kind) .. "/" .. (t.riding or "") .. "/" .. (t.legs and #t.legs .. t.legs[1].text or "") end
-  local was = sign(P.next)
+  local function sign(t) return t and (t.key or t.kind) .. "/" .. (t.riding or "") .. "/" .. (t.legs and #t.legs .. (P.StepOf(t) or t.legs[1].text) or "") end
+  local was = P.shown or sign(P.next)
   P.next = P.Next(P.plan)
-  if sign(P.next) ~= was then GL:Fire("PREP_CHANGED") elseif P.frame and P.frame:IsShown() then local was = P.frame.wayHigh; P.PaintNext(); if P.frame.wayHigh ~= was then P.Paint() end end
+  P.shown = sign(P.next)
+  if P.shown ~= was then GL:Fire("PREP_CHANGED") elseif P.frame and P.frame:IsShown() then local was = P.frame.wayHigh; P.PaintNext(); if P.frame.wayHigh ~= was then P.Paint() end end
 end)
 
 -- ------------------------------------------------------------------ the window
@@ -452,7 +462,8 @@ function P.Way(t)
   if not (t and (t.legs and #t.legs > 1 or t.riding)) then return out end
   if t.riding then out[1] = { P.LEG_ICON.fly, "|cff73e68cOn the way to " .. t.riding .. "|r", "" } end
   for _, l in ipairs(t.legs or {}) do
-    out[#out + 1] = { P.LEG_ICON[l.kind], l.last and "Then on foot to the spot" or l.text, l.kind == "walk" and l.yards and yards(l.yards) or (Route.Time(l.secs):gsub("^about ", "")),
+    local fare = l.kind == "fly" and l.from and l.to and GL.Flights and GL.Flights.Cost(l.from.stop, l.to.stop)
+    out[#out + 1] = { P.LEG_ICON[l.kind], l.last and "Then on foot to the spot" or fare and ("%s (%s)"):format(l.text, GL.Money(fare, true)) or l.text, l.kind == "walk" and l.yards and yards(l.yards) or (Route.Time(l.secs):gsub("^about ", "")),
       maybe = l.maybe }
   end
   return out

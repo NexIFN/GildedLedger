@@ -36,8 +36,8 @@ function UI.BuildTrade(page)
     r:SetScript("OnClick", function(self, mouse)
       local p = self.d
       if mouse == "RightButton" then TB.Hide(p.who); return end
-      if IsShiftKeyDown() and p.items[1] and ChatEdit_InsertLink then ChatEdit_InsertLink(select(2, GL.ItemInfo(p.items[1]))); return end
-      if ChatFrame_SendTell then ChatFrame_SendTell(p.who) end
+      if IsShiftKeyDown() and p.items[1] then GL.InsertLink(select(2, GL.ItemInfo(p.items[1]))); return end
+      GL.Whisper(p.who)
     end)
   end, function(r, p)
     r.d = p
@@ -77,14 +77,14 @@ GL:On("TRADE_BOARD_CHANGED", function() if UI.current == "trade" then UI:Refresh
 function UI.BuildCooldowns(page)
   page.title = text(page, 16, C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); page.title:SetPoint("TOPLEFT", 0, -4); page.title:SetText("Profession cooldowns")
   page.note = text(page, 11, C.muted); page.note:SetPoint("TOPLEFT", 230, -8); page.note:SetWidth(460)
-  page.note:SetText("Noted when a character's profession window shows a recipe on cooldown.")
+  page.note:SetText("Noted when a character makes one, or its profession window shows it.")
   page.alerts = check(page, "Tell me when one is ready", "cdAlerts", function() end); page.alerts:SetWidth(200); page.alerts:SetPoint("TOPRIGHT", 0, -6)
   page.list = list(page, W, 30, 15, function(r)
     r.who = text(r, 12); r.who:SetPoint("LEFT", 10, 0); r.who:SetWidth(200)
     r.name = text(r, 12); r.name:SetPoint("LEFT", 220, 0); r.name:SetWidth(420)
     r.left = text(r, 12, C.text, "RIGHT"); r.left:SetPoint("RIGHT", -12, 0); r.left:SetWidth(140)
   end, function(r, d)
-    r.who:SetText(d.who); r.name:SetText(d.name); r.left:SetText(CD.Left(d.left))
+    r.who:SetText(d.who); r.name:SetText(d.name .. (d.also and d.also > 0 and "  |cffb39e7d(shared with " .. d.also .. " more)|r" or "")); r.left:SetText(CD.Left(d.left))
   end)
   page.list:SetPoint("TOPLEFT", 0, -34)
   page.empty = text(page, 13, C.muted, "CENTER"); page.empty:SetPoint("TOP", 0, -200); page.empty:SetWidth(600); page.empty:SetWordWrap(true)

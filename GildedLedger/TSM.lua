@@ -5,9 +5,7 @@
 -- TSM prices (TradeSkillMaster), read through TSM's public API when TSM is installed.
 -- TSM keeps its price data up to date by itself (its desktop app and its own scans), so when your own scan of
 -- an item is old, its price comes from TSM instead. Settings > Prices decides how:
---   auto (default): your scan when it is under 30 minutes old, TSM otherwise, your old scan when TSM has nothing
---   tsm: TSM whenever it has a price
---   scan: never TSM
+-- which one is used when several have a price is decided in Prices.lua.
 local _, GL = ...
 local TSM = {}
 GL.TSM = TSM
@@ -22,7 +20,7 @@ end
 
 -- prices are kept for a minute, so big lists don't ask TSM thousands of times; after that they are read again
 local cache, cachedAt = {}, 0
-function TSM:Forget() cache, cachedAt = {}, GetTime() end
+function TSM:Forget() cache, cachedAt = {}, GetTime(); if GL.Prices then GL.Prices.Forget() end end
 
 -- one TSM price in copper, or nil
 function TSM:Get(kind, id)
@@ -71,34 +69,10 @@ function ATR:Age(id)
   return ok and type(d) == "number" and d or nil
 end
 
--- A price from another addon: TSM's lowest (or market value), else Auctionator's. Returns price, "TSM" / "Auctionator".
-function GL.OutsidePrice(id)
-  local v = TSM:Get("lowest", id) or TSM:Get("market", id)
-  if v then return v, "TSM" end
-  v = ATR:Get(id)
-  if v then return v, "Auctionator" end
-end
-function GL.OutsideAvailable() return TSM:Available() or ATR:Available() end
-
--- should this item's auction price come from TSM rather than our own scan?
--- e: our market entry (may be nil)
-function TSM:Prefer(e)
-  local mode = GL.settings.prices or "auto"
-  if mode == "scan" or not GL.OutsideAvailable() then return false end
-  if mode == "tsm" or not e or not e.min then return true end
-  local when = e.t or GL:Market().scanned or 0
-  return time() - when > self.FRESH
-end
-
--- The lowest auction price for an item: from our scan or from TSM, whichever fits the setting.
--- Returns price, where from ("scan" or "TSM"), and our entry (for its price levels) when ours is used.
-function GL.AuctionPrice(id)
-  local e = GL.Lowest(id)
-  if TSM:Prefer(e) then
-    local v, from = GL.OutsidePrice(id)
-    if v then return v, from end
-  end
-  if e and e.min then return e.min, "scan", e end
+-- how many sell a day in the whole region (TSM rounds to whole numbers, so it's asked for a thousand times as much)
+function TSM:PerDay(id)
+  local v = self:Get("1000 * DBRegionSoldPerDay", id)
+  return v and v / 1000 or nil
 end
 
 -- What an item usually sells for (TSM market value), for comparing against today's listings

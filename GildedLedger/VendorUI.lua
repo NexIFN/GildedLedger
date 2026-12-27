@@ -9,7 +9,7 @@
 --   * Buyback tab, Repair (with the cost) and Sell junk buttons.
 --   * The game's window stays open behind it (invisible and out of the way), so selling by right-clicking bags,
 --     sell prices in tooltips and other addons keep working. Hold Shift while talking to the vendor, or click
---     "Game window", for the game's own. Off in Home > Tools ("Vendor window").
+--     "Game window", for the game's own. Off in Tools ("Vendor window").
 local _, GL = ...
 local UI = GL.UI
 local kit = UI.kit
@@ -256,7 +256,7 @@ local function makeRow(p, i)
   r:SetScript("OnClick", function(self, btn)
     local d = self.d
     if not d then return end
-    if shift() and d.link and ChatEdit_InsertLink then ChatEdit_InsertLink(d.link); return end
+    if shift() and d.link then GL.InsertLink(d.link); return end
     if btn == "RightButton" then V.Click(d, 1) end
   end)
   return r

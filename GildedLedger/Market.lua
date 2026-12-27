@@ -8,28 +8,56 @@ local Market = {}
 GL.MarketInfo = Market
 
 -- From the scan history of one listing key: usual price, how much sells per day, and today's price against usual.
--- Sales are estimated from listings disappearing between scans, so they are rough (new listings hide some sales).
+-- Sales are estimated from listings disappearing between scans. Auctions also just run out (24 hours at most), so the part
+-- of a drop that running out explains is taken off (2.81.0: every listing gone used to count as a sale), and scans more
+-- than 30 hours apart say nothing. Still rough: new listings hide some sales.
 function Market:Stats(key)
   local m = GL:Market()
   local h = m.history[key]
   if not h or #h == 0 then return end
   h = GL.FlatHistory(h)
-  local prices = {}
-  for i = 2, #h, 3 do prices[#prices + 1] = h[i] end
-  table.sort(prices)
-  local usual = prices[math.ceil(#prices / 2)]
+  local usual, samples = GL.Median(h)
   local sold, hours = 0, 0
   for i = 4, #h, 3 do
     local gap = (h[i] - h[i - 3]) / 3600
-    if gap >= 0.5 and gap <= 72 then sold, hours = sold + math.max(0, h[i - 1] - h[i + 2]), hours + gap end
+    if gap >= 0.5 and gap <= 30 then
+      local had, has = h[i - 1], h[i + 2]
+      sold, hours = sold + math.max(0, had - has - had * math.min(0.25, gap / 96)), hours + gap
+    end
   end
   local e = m.items[key]
   local now = e and e.min
+  -- counted auction by auction when there have been two full scans (FullScan.lua); by what's listed otherwise
+  local real = e and not e.itemSuffix and GL.FullScan.PerDay(e.itemID, m)
   return {
-    usual = usual, samples = #prices, now = now,
-    perDay = hours >= 1 and (sold / hours * 24) or nil,
+    usual = usual, samples = samples, now = now, sure = real and true or nil,
+    perDay = real or hours >= 1 and (sold / hours * 24) or nil,
     change = (now and usual and usual > 0) and (now - usual) / usual or nil,
   }
+end
+
+-- What one of these would really sell for now (2.81.0), for everything that needs a value and not just today's lowest
+-- listing: the price you'd post at (just under the wall, past a few stray cheap ones; see Pricing.lua), and never more than
+-- a tenth over its usual price, because an asking price nobody has paid isn't a value.
+-- Returns it, the lowest listing, whether only the lowest listing is known, and the usual price.
+function GL.Worth(e)
+  if not (e and e.min) then return end
+  local key = GL.KeyOf(e)
+  local st = key and Market:Stats(key)
+  local v, rough = e.min, not (e.depth and #e.depth > 0)
+  if not rough then
+    local perDay = st and st.perDay
+    if (perDay or 0) <= 0 then -- not known: a fifth of what's listed, 20 at most
+      local listed = 0
+      for _, t in ipairs(e.depth) do listed = listed + t[2] end
+      perDay = math.max(1, math.min(listed * GL.Pricing.WALL_SHARE, 20)) * 24 / GL.Pricing.WALL_HOURS
+    end
+    local _, wall = GL.Pricing.Wall(e.depth, perDay)
+    if wall then v = math.max(v, wall.price) end
+  end
+  local usual = st and st.samples >= 3 and st.usual or nil
+  if usual then v = math.min(v, math.floor(usual * 1.1)) end
+  return math.max(1, v), e.min, rough, usual
 end
 
 function Market.Age(secs)
@@ -74,34 +102,33 @@ Market.extraLines = {} -- other parts add their own lines: function(itemID, link
 local function addLines(tt, link)
   if not GL.db or GL.settings.tooltips == false or not link then return end
   local id = tonumber(tostring(link):match("item:(%d+)"))
-  if not id or tt.glDone == link then return end
-  tt.glDone = link
+  if not id or GL.Own(tt).done == link then return end
+  GL.Own(tt).done = link
   local lines = {}
-  local e = GL.Lowest(id)
-  if e then
-    local key = GL.KeyOf(e)
-    local st = key and Market:Stats(key)
-    local right = money(e.min)
-    if st and st.change and st.samples >= 3 and math.abs(st.change) >= 0.15 then
-      right = right .. (st.change < 0 and ("  |cff73e68c%d%% below usual|r"):format(-st.change * 100)
-        or ("  |cfff26b6b%d%% above usual|r"):format(st.change * 100))
+  local p = GL.Prices.Info(id, link)
+  if p then
+    local right = money(p.price)
+    local change = p.usual and p.usual > 0 and (p.price - p.usual) / p.usual
+    if change and math.abs(change) >= 0.15 then
+      right = right .. (change < 0 and ("  |cff73e68c%d%% below usual|r"):format(-change * 100) or ("  |cfff26b6b%d%% above usual|r"):format(change * 100))
     end
-    lines[#lines + 1] = { "Auction (lowest)", right }
-    if st and st.samples >= 3 then lines[#lines + 1] = { "Usual price", money(st.usual) } end
-    local rate = Market.RateText(st)
-    if rate then lines[#lines + 1] = { "Demand", rate } end
+    lines[#lines + 1] = { p.kind and "Auction (this kind)" or p.otherKinds and "Auction (cheapest kind)" or "Auction", right }
+    if p.kind and p.any and p.any < p.price then lines[#lines + 1] = { "Cheapest other kind", money(p.any) } end
+    if p.usual then lines[#lines + 1] = { "Usual price", money(p.usual) } end
+    if p.worth and math.abs(p.worth - p.price) > p.price * 0.05 then lines[#lines + 1] = { "Would sell for about", money(p.worth) } end
+    local rate = Market.RateText(p)
+    if rate then lines[#lines + 1] = { p.region and "Demand (all realms)" or "Demand", rate } end
     -- auction or vendor: what the auction house pays after its cut against what a merchant pays (2.43.0)
     local vendor = GL.SellPrice and GL.SellPrice(id)
     local call, pays, gain
-    if GL.Pricing then call, pays, gain = GL.Pricing.VendorCall(e.min, vendor) end
+    if GL.Pricing then call, pays, gain = GL.Pricing.VendorCall(p.price, vendor) end
     if call == "vendor" then
       lines[#lines + 1] = { "|cfffab84dVendor it|r", ("|cfffab84dAH pays only %s after the cut|r"):format(money(pays)) }
     elseif call and vendor and vendor > 0 then
       lines[#lines + 1] = { "AH pays", ("%s  |cff73e68c+%s vs vendor|r"):format(money(pays), money(gain)) }
     end
-    if e.t and time() - e.t > 3600 then
-      lines[#lines + 1] = { "|cff8a7a62Price seen|r", ("|cff8a7a62%s ago|r"):format(Market.Age(time() - e.t)) }
-    end
+    -- where it's from and how old it is, always
+    lines[#lines + 1] = { "|cff8a7a62Price from|r", ("|cff8a7a62%s, %s ago|r"):format(GL.Prices.WORDS[p.from] or p.from, Market.Age(p.age or 0)) }
   end
   local DE = GL.Disenchant
   if DE then
@@ -135,6 +162,6 @@ GL:On("READY", function()
     end
   end
   for _, tt in ipairs({ GameTooltip, ItemRefTooltip }) do
-    if tt and tt.HookScript then tt:HookScript("OnTooltipCleared", function(self) self.glDone = nil end) end
+    if tt and tt.HookScript then tt:HookScript("OnTooltipCleared", function(self) GL.Own(self).done = nil end) end
   end
 end)

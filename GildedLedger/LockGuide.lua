@@ -86,7 +86,7 @@ end
 local cache, cacheAt
 function LG.Skill()
   if cache and GetTime() - cacheAt < 2 then return cache end
-  local r = fromSkillList() or fromApis()
+  local r = GL.SkillLine(LG.SKILL_LINE) or fromSkillList() or fromApis()
   local saved = GL.db and LG.Saved()
   if r and r > 0 then
     if saved then saved.rank, saved.how = r, "game" end
@@ -109,6 +109,7 @@ end
 function LG.SkillReport()
   local log = {}
   cache = nil
+  log[#log + 1] = "game: " .. tostring((GL.SkillLine(LG.SKILL_LINE)))
   fromSkillList(log)
   fromApis(log)
   local saved = LG.Saved()
@@ -125,32 +126,109 @@ function LG.Stops(side)
   for _, s in ipairs(R.stops) do if s.side == "B" or s.side == side then out[#out + 1] = s end end
   return out
 end
--- the best stop for a skill: one whose range has it, with a tier you can open; the one closest to you on ties
+-- How likely a lock gives a point (2.83.0): sure until 40 over its skill, most of the time until 65 over, less and less until
+-- 100 over, then never. From players' numbers in Forever (175 boxes sure to 215, 225 ones yellow to 290, practice boxes grey
+-- at 100). What your own picks say wins: DRY_TIER in a row without a point and the lock counts as done.
+LG.DRY_TIER = 8                    -- (a lock that should give most of the time; 25 for a slow one)
+local function chanceOf(over)
+  if over < 0 or over >= 100 then return 0 elseif over < 40 then return 1 elseif over < 65 then return 0.75 end
+  return 0.35 - 0.3 * (over - 65) / 35
+end
+function LG.DryLimit(tier, skill) return chanceOf(math.max(skill or LG.Skill(), 1) - tier) >= 0.75 and LG.DRY_TIER or 25 end
+function LG.Chance(tier, skill)
+  skill = skill or LG.Skill()
+  local s = LG.session
+  if s and s.dryT and (s.dryT[tier] or 0) >= LG.DryLimit(tier, skill) then return 0 end
+  return chanceOf(math.max(skill, 1) - tier)
+end
+-- several picks without a point that should have given some
+function LG.Stuck()
+  local s = LG:Session()
+  return (s.dry or 0) >= LG.DRY and (not s.lastTier or LG.DryLimit(s.lastTier) == LG.DRY_TIER)
+end
+function LG.ChanceText(tier, skill)
+  local c = LG.Chance(tier, skill)
+  if c >= 1 then return "a point every time" elseif c >= 0.75 then return "a point most times" elseif c > 0 then return "a point now and then" end
+  return "no points any more"
+end
+-- points a minute at a stop: its boxes that still give some, the way between them, and how soon they're back
+function LG.Rate(stop, skill)
+  skill = skill or LG.Skill()
+  local level = UnitLevel and UnitLevel("player") or 60
+  local best = 0
+  for _, least in ipairs({ 1, 0.75, 0.01 }) do
+    local n, sum = 0, 0
+    local back, wet = 0, false
+    for _, t in ipairs(stop.tiers) do
+      local c = t[1] <= math.max(skill, 1) and LG.Chance(t[1], skill) or 0
+      if c >= least and #t[3] > 0 then
+        n, sum = n + #t[3], sum + c * #t[3]
+        back = math.max(back, stop.back and stop.back[t[1]] or 300)
+        wet = wet or stop.water and t[1] >= (stop.wetFrom or 0)
+      end
+    end
+    if n > 0 then
+      local each = back <= 10 and 8 or math.max(5 + math.max(15, math.min(60, 35 * math.sqrt(12 / n))) * (stop.tight or 1), back / n)
+      if wet then each = each + 6 end
+      if stop.key == "storms" then each = each + 40 end -- (a whole coast)
+      if stop.elite then each = each + (level < 58 and 40 or 15) end
+      -- enemies over your level: slow and deadly work
+      local least = stop.mobs and tonumber(stop.mobs:match("^%d+"))
+      if least and level < least then each = each * (level < least - 2 and 3 or 1.6) end
+      best = math.max(best, 60 * (sum / n) / each)
+    end
+  end
+  return best
+end
+-- ... over the next 40 minutes, the way there included
+function LG.Worth(stop, skill)
+  local rate = LG.Rate(stop, skill)
+  if rate <= 0 then return 0 end
+  local secs = LG.Secs(stop)
+  local d = not secs and LG.Distance(stop)
+  local mins = secs and secs / 60 or d and d / 420 or 25 -- (no way known: far)
+  return rate * math.max(2, 40 - mins)
+end
+-- the best stop for a skill: most points in the next while; the one you're running keeps a head start
 function LG.Best(skill, side)
   skill = skill or LG.Skill()
   local best, bestScore
+  local run = LG.Running()
   for _, s in ipairs(LG.Stops(side)) do
-    if skill >= s.lo and skill < s.hi then
-      local top = 0
-      for _, t in ipairs(s.tiers) do if t[1] <= skill and t[1] > top then top = t[1] end end
-      if top > 0 or s.lo <= 1 then
-        -- the highest tier you can open is worth most (easy locks give fewer points); then how near you are
-        local score = top * 1000
-        local d = LG.Distance(s)
-        score = score - math.min(999, d and d / 50 or 500)
-        if not bestScore or score > bestScore then best, bestScore = s, score end
-      end
-    end
+    local score = s.lo <= math.max(skill, 1) and LG.Worth(s, skill) or 0
+    if run and run.stop == s.key then score = score * 1.15 end
+    if score > 0 and (not bestScore or score > bestScore) then best, bestScore = s, score end
   end
   return best
 end
 -- the spots of a stop: { map, x, y, skill, box, label } (only tiers you can open, unless all)
 local mapIds = {}
 local function mapOf(zone)
-  if mapIds[zone] == nil then mapIds[zone] = Nav.MapByName and Nav.MapByName(zone) or false end
+  if not mapIds[zone] then mapIds[zone] = Nav.MapByName and Nav.MapByName(zone) or nil end -- (a miss is asked again)
   return mapIds[zone] or nil
 end
 LG.MapOf = mapOf
+-- boxes you picked where the guide knew none: kept, and part of the run from then on
+function LG.Found(key) return GL.db and GL.db.lockFound and GL.db.lockFound[key] or {} end
+function LG.Learn(id, name)
+  local tier = GL.LOCK_TIER[id or 0]
+  local trip = LG.Running()
+  local stop = trip and LG.Find(trip.stop)
+  if not (tier and tier > 1 and name and stop) then return false end
+  local map, x, y = Nav.Player()
+  if not map or map ~= mapOf(stop.zone) then return false end
+  local fits
+  for _, t in ipairs(stop.tiers) do if t[1] == tier then fits = true end end
+  if not fits then return false end
+  for _, p in ipairs(LG.Spots(stop, nil, true)) do local d = Nav.Measure(p); if d and d < 20 then return false end end
+  GL.db.lockFound = GL.db.lockFound or {}
+  local list = GL.db.lockFound[stop.key] or {}
+  GL.db.lockFound[stop.key] = list
+  if #list >= 60 then return false end
+  list[#list + 1] = { x = math.floor(x * 1000 + 0.5) / 1000, y = math.floor(y * 1000 + 0.5) / 1000, skill = tier, box = name,
+    label = ("%s (%d)"):format(name, tier), found = true, back = stop.back and stop.back[tier] or nil }
+  return true
+end
 function LG.Find(key) for _, s in ipairs(R.stops) do if s.key == key then return s end end end
 function LG.Spots(stop, skill, all)
   skill = skill or LG.Skill()
@@ -160,13 +238,35 @@ function LG.Spots(stop, skill, all)
   for _, t in ipairs(stop.tiers) do
     if all or t[1] <= math.max(skill, 1) then
       for _, p in ipairs(t[3]) do
-        out[#out + 1] = { map = map, x = p[1] / 100, y = p[2] / 100, skill = t[1], box = t[2], label = ("%s (%d)"):format(t[2], t[1]) }
+        out[#out + 1] = { map = map, x = p[1] / 100, y = p[2] / 100, skill = t[1], box = t[2], label = ("%s (%d)"):format(t[2], t[1]),
+          wet = p[3] == 1 or nil, back = stop.back and stop.back[t[1]] or nil }
       end
     end
   end
-  -- every spawn of those boxes in the zone, from Questie (their tier isn't known)
-  for _, p in ipairs(LG.extra[stop.key] or {}) do out[#out + 1] = p end
+  -- other spawns of those boxes in the zone, from Questie, and the ones you found yourself
+  for _, list in ipairs({ LG.extra[stop.key] or {}, LG.Found(stop.key) }) do
+    for _, p in ipairs(list) do if all or not p.skill or p.skill <= math.max(skill, 1) then p.map = p.map or map; out[#out + 1] = p end end
+  end
   return out
+end
+-- seconds to get there the quickest way (nil: can't tell)
+function LG.Secs(stop) return GL.Way and GL.Way.Secs(LG.Points(stop), 20) end
+local points = {}
+function LG.Points(stop)
+  local extra = LG.extra[stop.key]
+  local c = points[stop.key]
+  if not c or c.extra ~= extra or #c.list == 0 then c = { extra = extra, list = LG.Spots(stop, 300, true) }; points[stop.key] = c end
+  return c.list
+end
+-- the way to a stop (see TripWay.lua), nil when you're close or it's only walking
+function LG.WayTo(stop)
+  if not (stop and GL.Way) then return nil end
+  local run = LG.Running()
+  if run and run.stop == stop.key and GL.Way.now then return GL.Way.now end
+  local d = LG.Distance(stop)
+  if d and d < GL.Way.CLOSE then return nil end
+  local t = GL.Way.To(LG.Points(stop), stop.place, 5)
+  return t and t.legs and #t.legs > 1 and t or nil
 end
 function LG.Distance(stop)
   local pts = LG.Spots(stop, 300, true)
@@ -178,9 +278,10 @@ end
 -- ---------------------------------------------------------------- the arrow
 -- the box run: the arrow leads you box to box at your stop. A box you picked, or a spot you reached that had no box,
 -- is skipped until it comes back (lockRespawn seconds); then it's in the run again.
-GL.defaults.lockRespawn = 300      -- seconds before a picked box is counted back
+GL.defaults.lockRespawn = "auto"   -- seconds before a picked box is counted back; "auto": what is known of each kind
 GL.defaults.lockArrowAuto = true   -- start the run when you arrive in your stop's zone
-LG.RESPAWNS = { 180, 300, 480, 600 }
+LG.RESPAWNS = { "auto", 180, 300, 480, 600 }
+function LG.Respawn(p) local v = GL.settings.lockRespawn; return type(v) == "number" and v or p and p.back or 300 end
 LG.gone = {}                       -- spot key -> when it was picked or found empty
 LG.NEAR, LG.EMPTY_AFTER = 9, 5     -- yards from a spot, and seconds there without seeing its box, before it counts as empty
 local function spotKey(p) return ("%s:%d:%d"):format(tostring(p.map or 0), math.floor(p.x * 1000 + 0.5), math.floor(p.y * 1000 + 0.5)) end
@@ -189,7 +290,7 @@ LG.SpotKey = spotKey
 function LG.Back(p)
   local t = LG.gone[spotKey(p)]
   if not t then return nil end
-  local left = (GL.settings.lockRespawn or 300) - (GetTime() - t)
+  local left = LG.Respawn(p) - (GetTime() - t)
   if left <= 0 then LG.gone[spotKey(p)] = nil; return nil end
   return left
 end
@@ -204,6 +305,14 @@ local function minutes(sec) local m = math.ceil(sec / 60); return m <= 1 and "a 
 function LG.RunSpots(stop, skill)
   local all = LG.Spots(stop, skill)
   if #all == 0 then all = LG.Spots(stop, skill, true) end
+  -- only locks that still give points; the slow ones only while there's little else
+  local good, some = {}, {}
+  for _, p in ipairs(all) do
+    local c = p.skill and LG.Chance(p.skill, skill) or 0.75
+    if c >= 0.75 then good[#good + 1] = p end
+    if c > 0 then some[#some + 1] = p end
+  end
+  all = #good >= 4 and good or #some > 0 and some or all
   local ready, soonest, wait = {}, nil, nil
   for _, p in ipairs(all) do
     local left = LG.Back(p)
@@ -237,7 +346,7 @@ function LG.Update(force)
   if force or sig ~= trip.sig then
     trip.sig, trip.points = sig, pts
     GL:Fire("TRIP_CHANGED")
-  elseif textChanged and GL.Arrow and GL.Arrow.frame and GL.Arrow.frame:IsShown() and GL.Arrow.frame.step then
+  elseif textChanged and GL.Arrow and GL.Arrow.frame and GL.Arrow.frame:IsShown() and GL.Arrow.frame.step and not (GL.Way and GL.Way.now) then
     GL.Arrow.frame.step:SetText(text .. "\n|cff8a7a62" .. trip.sub .. "|r")
   end
   -- (every second while all boxes are picked: only when the countdown it shows moves on)
@@ -254,7 +363,11 @@ function LG.GoTo(stop, skill)
   GL.db.trip = { name = stop.place, title = "lockpicking", stop = stop.key, points = {} }
   GL.settings.arrow = true
   LG.Update(true)
-  GL:Print(("Box run at %s, %s: the arrow leads you box to box and skips the ones you've picked."):format(stop.place, stop.zone))
+  local way = GL.Way and GL.Way.now
+  local first = way and GL.Prep.StepOf(way)
+  if first then
+    GL:Print(("Box run at %s, %s, %s away. First: %s. Then the arrow leads you box to box."):format(stop.place, stop.zone, GL.Route.Time(way.secs), first))
+  else GL:Print(("Box run at %s, %s: the arrow leads you box to box and skips the ones you've picked."):format(stop.place, stop.zone)) end
 end
 function LG.StopRun()
   if LG.Running() then GL.db.trip = nil; GL:Fire("TRIP_CHANGED"); GL:Fire("LOCK_GUIDE") end
@@ -278,6 +391,7 @@ end
 function LG.Skip()
   local p = GL.Arrow and GL.Arrow.target
   if not (LG.Running() and p) then return end
+  if not p.box then GL:Print("You're still on the way there: nothing to skip yet.") return end
   LG.gone[spotKey(p)] = GetTime()
   GL:Print(("Skipped the %s - the arrow moves to the next box."):format(p.box or "box"))
   LG.Update()
@@ -335,8 +449,9 @@ function LG.AutoStart()
   end
 end
 -- which box this is and the skill it needs (for the glow over it): the tier of the nearest spot with that name
-function LG.BoxInfo(name)
+function LG.BoxInfo(name, id)
   if type(name) ~= "string" or not LG.IsRogue() then return nil end
+  if id and GL.LOCK_TIER[id] then return GL.LOCK_TIER[id] end -- (the object number says which lock it is)
   local need, bestD
   for _, s in ipairs(R.stops) do
     for _, t in ipairs(s.tiers) do
@@ -376,6 +491,9 @@ function LG.Picked()
   if LG.Running() then
     local last = GL.NodeGlow and GL.NodeGlow.last
     local name = last and (last.name or (last.id and GL.NodeGlow.BOX_IDS[last.id]))
+    local tier = last and last.id and GL.LOCK_TIER[last.id]
+    if tier then s.dryT = s.dryT or {}; s.dryT[tier] = (s.dryT[tier] or 0) + 1; s.lastTier = tier end
+    if last and last.id then LG.Learn(last.id, name) end
     LG.MarkNear(name and LG.BoxInfo(name) and 25 or 8)
   end
   C_Timer.After(0.6, LG.CheckSkill)
@@ -387,11 +505,25 @@ function LG.CheckSkill()
   if now > s.skill then
     s.gained = s.gained + (now - s.skill)
     s.skill, s.dry, s.last = now, 0, GetTime()
+    if s.lastTier and s.dryT then s.dryT[s.lastTier] = 0 end
     local best = LG.Best(now)
-    if best and s.stop and best.key ~= s.stop then
+    local run = LG.Running()
+    local at = run and LG.Find(run.stop)
+    if at and best and best.key ~= at.key and LG.Worth(best, now) > LG.Worth(at, now) * 1.3 then
+      -- the run goes on at the next stop, and the arrow takes you there
+      GL:Print(("Lockpicking %d: time to move on."):format(now))
+      LG.GoTo(best, now)
+    elseif best and s.stop and best.key ~= s.stop then
       GL:Print(("Lockpicking %d: time to move on to %s, %s."):format(now, best.place, best.zone))
     end
     s.stop = best and best.key
+  elseif s.lastTier and s.dryT and s.dryT[s.lastTier] >= LG.DryLimit(s.lastTier, now) and s.said ~= s.lastTier then
+    -- a kind of lock that ran dry before it should have
+    s.said = s.lastTier
+    local run, best = LG.Running(), LG.Best(now)
+    local at = run and LG.Find(run.stop)
+    GL:Print(("%d picks on locks of %d without a point: they're done for you."):format(s.dryT[s.lastTier], s.lastTier))
+    if at and best and best.key ~= at.key and LG.Rate(at, now) <= 0 then LG.GoTo(best, now) else LG.Update() end
   end
   GL:Fire("LOCK_GUIDE")
 end
@@ -457,7 +589,8 @@ function LG.ReadQuestie()
               for _, t in ipairs(s.tiers) do for _, q in ipairs(t[3]) do
                 if math.abs(q[1] / 100 - p.x) < 0.006 and math.abs(q[2] / 100 - p.y) < 0.006 then dup = true end
               end end
-              if not dup then list[#list + 1] = { map = p.map, x = p.x, y = p.y, box = f.name, label = f.name, questie = true } end
+              local tier = GL.LOCK_TIER[f.id]
+              if not dup then list[#list + 1] = { map = p.map, x = p.x, y = p.y, box = f.name, label = tier and ("%s (%d)"):format(f.name, tier) or f.name, skill = tier, questie = true, back = tier and s.back and s.back[tier] or nil } end
             end
           end
         end
@@ -481,8 +614,8 @@ function LG.MapEntries(mapID, out)
     if s and mapOf(s.zone) == mapID then
       for _, p in ipairs(LG.Spots(s, skill, true)) do
         local can = not p.skill or p.skill <= math.max(skill, 1)
-        local sub = ("%s - %s%s"):format(s.place, p.skill and ("needs Lockpicking %d"):format(p.skill) or "tier not known",
-          p.skill and not can and " (too hard for you yet)" or "")
+        local sub = ("%s - %s%s%s"):format(s.place, p.skill and ("needs Lockpicking %d"):format(p.skill) or "tier not known",
+          p.skill and (not can and " (too hard for you yet)" or ", " .. LG.ChanceText(p.skill, skill)) or "", p.wet and ", under water" or "")
         out[#out + 1] = { kind = "lock", x = p.x, y = p.y, title = p.box, sub = sub, click = "Click: arrow",
           tint = (not can) and { 0.85, 0.35, 0.35 } or p.questie and { 0.75, 0.75, 0.75 } or nil,
           size = p.questie and 14 or 18,
@@ -496,6 +629,8 @@ function LG.MapEntries(mapID, out)
 end
 if GL.MapPins and GL.MapPins.AddProvider then GL.MapPins.AddProvider(LG.MapEntries) end
 GL:On("READY", function()
+  -- (2.83.0: 5 minutes for every box was the old default, not a choice)
+  if not GL.db.lockAuto then GL.db.lockAuto = true; if GL.settings.lockRespawn == 300 then GL.settings.lockRespawn = "auto" end end
   if not LG.IsRogue() then return end
   LG:Session()
   C_Timer.After(10, LG.ReadQuestie)

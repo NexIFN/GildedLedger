@@ -108,6 +108,8 @@ From OneForAll by Smoergi (GPL-3.0-or-later, the same license as Gilded Ledger):
     BoeItems.lua - CMaNGOS classic-db (GPL-3.0) and QuestieDB Forever
     BisLists.lua - the WoW Forever BiS lists of wowtbc.gg
       (https://wowtbc.gg/warcraftforever/bis-list)
+    BisSources.lua (ours) - item names and sources for those lists, from this addon's own data and QuestieDB Forever (GPL-3);
+      Tier 1 tokens checked against conquestcapped.com and Wowhead Forever, Horn of Ve'han's quest against method.gg
   Code ported from OneForAll and fitted to Gilded Ledger (each file says so at
   the top): QoLMore.lua (short green stats with OneForAll's English and German
   patterns, ammo count, chat font size, game-setting switches, leftover quest
@@ -261,5 +263,32 @@ list (github.com/wowdev/wow-listfile). No pictures are included.
 2.77.0: Route.lua is our own; the inns' places in it are from QuestieDB (GPL-3.0). It uses the flight path lengths, landmarks and
 timetables already credited above (OneForAll by Smoergi; Azeroth Tripview by Cloverdev).
 
+2.83.0: Data\LockSpots.lua (box positions and which lock each box has) is from CMaNGOS classic-db (GPL-3.0), turned into map
+coordinates with QuestieDB (GPL-3.0); skill-up ranges from wow-professions.com and ConquestCapped, facts only.
+
+2.81.0: Data\NoDisenchant.lua (gear that can't be disenchanted) is from CMaNGOS classic-db (GPL-3.0), and the disenchant
+chances were checked against it.
+
 2.78.0: Data\SellPrices.lua (what vendors pay for the original items, a first guess only) is from CMaNGOS classic-db (GPL-3.0,
 github.com/cmangos/classic-db).
+
+2.92.0: Data\WorldTab.lua (library books, the zones' quests, bosses that give Reals, the weekly quests) is made from QuestieDB
+and Questie's list of unavailable quests (both GPL-3.0). Where the books lie is in our own words, after guides on
+almostgaming.com and leprestore.com; zone levels and quest counts were checked against classicwowforever.com, mount vendors
+against warcraftmaps.com and wofwforever.com. Facts only. The zone maps are the game's own pictures, drawn by the game.
+
+2.93.0: recipe materials, skills, colours (Data\SkillColors.lua) and the missing enchants are from LibForeverRecipes by Spotnick2 (MIT,
+see THIRD_PARTY_LICENSES.txt), checked against SkillUp Forever by cjber (GPL-3.0-or-later), which also gave recipe names. Trainer
+fees and weapon trainers: data from Efficient Games (https://efficient.games), licensed under CC BY 4.0, reduced to the price
+without a reputation discount. Keeping a leveling plan until a new one is clearly cheaper is an idea of ProfPath's (MIT). The
+disenchant corrections (crystals from purples, essence from green weapons) are facts recorded by Forever Flip (GPL-3.0).
+
+2.94.0: Share.lua packs its numbers and paces its messages after BetterAHDB by Alvaro Castro (MIT, see THIRD_PARTY_LICENSES.txt).
+How the full scan waits for its list, and how sales are read from auctions that went, are ideas and facts from Forever Flip by
+ErorNya (GPL-3.0) and GlassHouse (MIT); the code is our own.
+
+2.95.0
+- Dungeon loot, bosses and kill counts: LibForeverLoot (MIT).
+- Dungeon quests and some boss spots: dLootTable (GPL-3.0).
+- Item stats, boss fight positions, vendors and creature levels: Data from Efficient Games (https://efficient.games), licensed under
+  CC BY 4.0 (converted to this addon's own form and merged with the older data).

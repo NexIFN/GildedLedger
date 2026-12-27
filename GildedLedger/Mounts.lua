@@ -49,7 +49,9 @@ end
 function MT.Has(m)
   local owned = MT.Owned()
   -- exact names only: "Swift Brown Wolf" must not count as owned because you have a "Brown Wolf"
-  return owned[MT.Norm(m.n)] == true
+  if owned[MT.Norm(m.n)] == true then return true end
+  for _, n in ipairs(m.aka or {}) do if owned[MT.Norm(n)] then return true end end
+  return false
 end
 -- 2.50.0: what each mount looks like, from the game's own mount journal: its model, icon and the game's
 -- description. Matched by name; { [norm] = { id, display, icon, spell, text, source } }, built once.
@@ -83,7 +85,11 @@ function MT.Looks()
   return out
 end
 function MT.Look(m)
-  return m and MT.Looks()[MT.Norm(m.n)]
+  if not m then return nil end
+  local looks = MT.Looks()
+  local l = looks[MT.Norm(m.n)]
+  for _, n in ipairs(m.aka or {}) do l = l or looks[MT.Norm(n)] end
+  return l
 end
 GL:On("COMPANION_LEARNED", function() MT.cache = nil end)
 GL:On("NEW_MOUNT_ADDED", function() MT.cache = nil; MT.looks = nil end)
@@ -191,7 +197,8 @@ end
 function MT.Where(m)
   local parts = {}
   if m.who then parts[#parts + 1] = m.who end
-  if m.where then parts[#parts + 1] = m.where elseif m.zone then parts[#parts + 1] = m.zone end
+  if m.where then parts[#parts + 1] = m.where end
+  if m.zone and not (m.where and m.where:find(m.zone, 1, true)) then parts[#parts + 1] = m.zone end
   return #parts > 0 and table.concat(parts, ", ") or nil
 end
 function MT.CostText(m, s)

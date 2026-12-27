@@ -9,9 +9,9 @@
 -- Which recipes: ones you know, ones a trainer you've visited offered (with its fee and skill), and the ones
 -- the bundled guide uses. Recipes only found as drops or on vendors aren't suggested until you've learned them.
 --
--- How likely a craft is to give a point: orange always, yellow then green less and less, grey never.
--- The game shows each known recipe's colour in the profession window; every time you open it, the colours
--- at your skill are noted, so the estimates of where each recipe turns yellow and grey get sharper as you play.
+-- How likely a craft is to give a point: orange always, yellow then green less and less, grey never. Where each recipe
+-- changes colour comes from the game's own tables (Data\SkillColors.lua, 2.93.0; before that it was guessed from the skill
+-- it's learned at, and hundreds of guesses were off by 10 points or more). What the game shows you still wins.
 local _, GL = ...
 local Planner = GL.Planner
 
@@ -50,10 +50,8 @@ function Planner.RecipeBlocked(item)
   local spec = GL.RECIPE_SPEC and GL.RECIPE_SPEC[item]
   if spec and not hasSpell(spec) then return "specialization" end
   local rep = GL.RECIPE_REP and GL.RECIPE_REP[item]
-  if rep and GetFactionInfoByID then
-    local ok, _, _, standing = pcall(GetFactionInfoByID, rep[1])
-    if ok and standing and standing < rep[2] then return "reputation" end
-  end
+  local standing = rep and GL.FactionStanding(rep[1])
+  if standing and standing - 1 < rep[2] then return "reputation" end
 end
 function Planner.NeedsStation(spell) return spell and GL.RECIPE_STATION and GL.RECIPE_STATION[spell] or nil end
 local TOOL_NAME = { [12] = "Philosopher's Stone", [14] = "Arclight Spanner", [15] = "Gyromatic Micro-Adjustor", [161] = "Gnomish Army Knife",
@@ -122,17 +120,36 @@ function Planner:NoteTrainerRecipe(prof, name, skill, fee, npc)
   GL.db.trainerRecipes[prof] = p
 end
 
--- where a recipe turns yellow and grey: estimated from the skill it's learned at, then fitted to what
+-- the game's own numbers for a recipe: learned at, yellow, green, grey (nil when they aren't known)
+local colorOf
+function GL.SkillColor(spell)
+  if not spell then return end
+  if not colorOf then
+    colorOf = {}
+    for _, text in pairs(GL.SKILL_COLORS or {}) do
+      for id, rest in text:gmatch("(%d+):(%S+)") do colorOf[tonumber(id)] = rest end
+    end
+    GL.SKILL_COLORS = nil
+  end
+  local v = colorOf[spell]
+  if not v then return end
+  local l, y, g, z = v:match("(%d+):(%d+):(%d+):(%d+)")
+  return tonumber(l), tonumber(y), tonumber(g), tonumber(z)
+end
+
+-- where a recipe turns yellow and grey: the game's numbers, else estimated from the skill it's learned at, then fitted to what
 -- the game has shown and what the guide relies on
 local function thresholds(c)
   local L = c.learn
   local Y = L + (L < 100 and 20 or 15)
   local G = L + (L < 100 and 55 or 40)
   local o = c.spell and colors()[c.spell]
+  local _, realY, _, realG = GL.SkillColor(c.spell)
+  if realY and realG then Y, G = realY, realG end
   if o and o.gHi and o.gHi <= L then L = o.gHi - 1 end
-  local yLo, yHi, gLo, gHi = L + 1, 999, L + 2, 999
+  local yLo, yHi, gLo, gHi = realY and 1 or L + 1, 999, realY and 2 or L + 2, 999
   -- the guide uses it up to here, so it's probably not grey before; what the game showed wins
-  if c.guideTo then gLo = math.max(gLo, math.min(c.guideTo + 1, o and o.gHi or 999)) end
+  if c.guideTo and not realG then gLo = math.max(gLo, math.min(c.guideTo + 1, o and o.gHi or 999)) end
   local seen = false
   if o then
     seen = true
@@ -145,7 +162,7 @@ local function thresholds(c)
   gLo = math.max(gLo, Y + 1)
   if gHi < gLo then gHi = gLo end
   G = math.max(gLo, math.min(G, gHi))
-  local sure = o and o.yHi and o.gHi and true or false
+  local sure = realG and true or o and o.yHi and o.gHi and true or false
   return Y, G, sure, seen
 end
 
@@ -190,13 +207,16 @@ function Planner:Candidates(prof)
     if skip[c.name] or self.OnCooldown(c.spell, c.name) or Planner.NeedsStation(c.spell) then return end
     if c.spell and GL.CRAFT_COOLDOWN and GL.CRAFT_COOLDOWN[c.spell] then return end
     if c.recipeAH and not c.known and Planner.RecipeBlocked(c.recipeAH) then return end
+    local real = GL.SkillColor(c.spell)
+    if real and not c.live then c.learn = real end -- (what a trainer asked for in front of you wins)
     c.Y, c.G, c.sure, c.seen = thresholds(c)
     out[#out + 1] = c
   end
-  for _, r in ipairs(GL.Profit:All()) do
+  for _, r in ipairs(GL.Profit:Spells()) do
     if r.prof == prof then
       spells[r.spell] = true
       local isKnown, t, g = known[r.spell], taught[r.name], guide[r.name]
+      local live = t and (t.skill or 0) > 0
       -- a recipe every trainer teaches (Data\ProfessionFees.lua), with its fee, unless it needs a specialization
       local fee = not t and Planner.Fee(prof, r.spell)
       if fee and not fee[3] then t = { skill = fee[2], fee = fee[1], data = true } end
@@ -212,7 +232,7 @@ function Planner:Candidates(prof)
         if not learn and isKnown and o then learn = math.min(o.at or 1, o.yLo and o.yLo - 1 or 999) end
         if not learn and isKnown then learn = 1 end
         add({ spell = r.spell, name = r.name, item = r.item, yield = r.yield or 1, learn = learn, known = isKnown and true or false,
-              fee = (not isKnown and t and t.fee) or 0, mats = r.mats, guideTo = g and g.to,
+              live = live, fee = (not isKnown and t and t.fee) or 0, mats = r.mats, guideTo = g and g.to,
               source = isKnown and "You know it" or t and "Trainer" or g and g.source or "Trainer", note = g and g.note,
               recipeAH = not isKnown and g and g.recipeAH or nil })
       end
@@ -258,6 +278,11 @@ function Planner:UnitCost(c, prof)
     total, rank = total + cost, math.max(rank, r or 0)
   end
   local unit = total / BATCH
+  -- parts you'd make on the way (bolts, cured hides, blasting powder) can give points too: how many a craft needs
+  c.parts = nil
+  for id, n in pairs(s.make) do
+    if n > 0 then c.parts = c.parts or {}; c.parts[id] = n / BATCH / math.max(1, GL.Parts[id] and GL.Parts[id].yield or 1) end
+  end
   c.back = 0
   if c.item and GL.settings.levelSellBack ~= false then
     c.back = (GL.Profit:VendorPays(c.item) or 0) * (c.yield or 1)
@@ -267,13 +292,44 @@ function Planner:UnitCost(c, prof)
   return unit, rank
 end
 
+-- the points one craft of this recipe gives at skill s, with the parts made for it (their recipes, by item, in made)
+local function points(c, s, made)
+  local ch = chance(c, s)
+  if not ch then return nil end
+  for id, n in pairs(ch > 0 and c.parts or {}) do
+    local p = made[id]
+    if p and p ~= c then ch = ch + n * (chance(p, s) or 0) end
+  end
+  return ch
+end
+
+-- What the plan was last time, per profession: { [skill point] = recipe }. It stays put until a new one is worth it
+-- (LOCK_SAVES cheaper), so a price that moves a little doesn't send you to other recipes with half your shopping done.
+Planner.LOCK_SAVES = 0.10
+function Planner:Locked(prof)
+  GL.db.levelPlan = GL.db.levelPlan or {}
+  local mine = GL.MyEntry(GL.db.levelPlan, function() return {} end)
+  mine[prof] = type(mine[prof]) == "table" and mine[prof] or {}
+  return mine[prof]
+end
+function Planner:Replan(prof)
+  local mine = GL.db.levelPlan and GL.MyEntry(GL.db.levelPlan)
+  if mine then if prof then mine[prof] = nil else wipe(mine) end end
+end
+
 -- The cheapest way through every skill point. best[s] is the least it costs to reach skill s; run[c][s] the least
 -- with recipe c being crafted at that point, so its fee or recipe is paid once when you start it, not again for
 -- every point. One pass up the skill points, then back down to read the route.
-function Planner:Cheapest(prof, skill, target)
+function Planner:Cheapest(prof, skill, target, look) -- look: only a look, the plan you're following isn't changed
   local cands = self:Candidates(prof)
   if #cands == 0 then return nil end
-  for _, c in ipairs(cands) do self:UnitCost(c, prof) end
+  local made, byName = {}, {}
+  for _, c in ipairs(cands) do
+    self:UnitCost(c, prof)
+    if c.item and (c.known or (c.fee or 0) >= 0 and not c.recipeAH) then made[c.item] = made[c.item] or c end
+    byName[c.name] = c
+  end
+  local function per(c) return (c.rank < 2 and math.max(c.unit or 0, 0) or UNPRICED) + CRAFT_TIME end
 
   local best, came, run, how = { [skill] = 0 }, {}, {}, {}
   for _, c in ipairs(cands) do run[c], how[c] = {}, {} end
@@ -281,14 +337,13 @@ function Planner:Cheapest(prof, skill, target)
     local b = best[s]
     local nb, nc
     for _, c in ipairs(cands) do
-      local ch = chance(c, s)
+      local ch = points(c, s, made)
       if ch and ch > 0 then
-        local per = (c.rank < 2 and math.max(c.unit or 0, 0) or UNPRICED) + CRAFT_TIME
         local fresh = b + (c.fee or 0) + (c.recipeCost or 0)
         local prev = run[c][s]
         local base, kept = fresh, false
         if prev and prev <= fresh then base, kept = prev, true end
-        local v = base + per / ch
+        local v = base + per(c) / ch
         run[c][s + 1], how[c][s + 1] = v, kept
         if not nb or v < nb then nb, nc = v, c end
       end
@@ -305,12 +360,26 @@ function Planner:Cheapest(prof, skill, target)
       s = s - 1
     else
       repeat
-        picks[s - skill] = { s = s - 1, c = c, ch = chance(c, s - 1) }
+        picks[s - skill] = { s = s - 1, c = c, ch = points(c, s - 1, made) }
         local kept = how[c][s]
         s = s - 1
       until not kept or s <= skill
     end
   end
+  -- the plan you already had, at today's prices: kept unless the new one is clearly cheaper
+  local old, cost, last, whole = self:Locked(prof), 0, nil, true
+  local before = {}
+  for i = skill, target - 1 do
+    local c = old[i] and byName[old[i]]
+    local ch = c and points(c, i, made)
+    if not (ch and ch > 0) then whole = false; break end
+    if c ~= last then cost = cost + (c.fee or 0) + (c.recipeCost or 0); last = c end
+    cost = cost + per(c) / ch
+    before[i - skill + 1] = { s = i, c = c, ch = ch }
+  end
+  local kept = whole and target > skill and best[target] > cost * (1 - self.LOCK_SAVES)
+  if kept then picks = before
+  elseif not look then for _, p in ipairs(picks) do old[p.s] = p.c and p.c.name or nil end end
 
   -- runs of points with the same recipe become steps
   local segs, totalVar = {}, 0
@@ -320,8 +389,9 @@ function Planner:Cheapest(prof, skill, target)
     while j <= #picks and picks[j].c == c do
       if c then
         local ch = picks[j].ch
-        expect, var = expect + 1 / ch, var + (1 - ch) / (ch * ch)
-        lo, hi = math.min(lo, ch), math.max(hi, ch)
+        expect, var = expect + 1 / ch, var + math.max(0, 1 - ch) / (ch * ch)
+        local own = chance(c, picks[j].s) or ch
+        lo, hi = math.min(lo, own), math.max(hi, own)
       end
       j = j + 1
     end
@@ -334,7 +404,7 @@ function Planner:Cheapest(prof, skill, target)
   local buffer = self.Z90 * math.sqrt(totalVar)
   local safeMode = GL.settings.levelSafe ~= false
 
-  local plan = { rows = {}, total = 0, rank = 0, prof = prof, mode = "cheapest", gaps = 0, skipped = self:SkippedCount(prof) }
+  local plan = { rows = {}, total = 0, rank = 0, prof = prof, mode = "cheapest", kept = kept or nil, gaps = 0, skipped = self:SkippedCount(prof) }
   local st = { stock = {}, owned = {}, ah = {}, vendor = {}, make = {}, used = {}, est = {}, short = {}, missing = {} }
   for _, g in ipairs(segs) do
     local c, from, to = g.c, g.from, g.to
@@ -376,7 +446,7 @@ end
 
 -- the recipe to craft right now, at your current skill (for the reminder in chat)
 function Planner:Now(prof, skill)
-  local plan = self:Cheapest(prof, skill, math.min(skill + 40, 300))
+  local plan = self:Cheapest(prof, skill, math.min(skill + 40, 300), true)
   local row = plan and plan.rows[1]
   return row and not row.gap and row or nil
 end

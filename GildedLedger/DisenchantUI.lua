@@ -35,7 +35,7 @@ local function buildSide(page)
   d.note = text(d, 10, C.muted); d.note:SetPoint("TOPLEFT", 12, -148); d.note:SetWidth(276); d.note:SetWordWrap(true)
 
   local rule = GL.Art.image(d, "divider", "ARTWORK"); rule:SetPoint("TOPLEFT", 8, -176); rule:SetSize(284, 8)
-  local head = text(d, 13, C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); head:SetPoint("TOPLEFT", 12, -188); head:SetText("Material prices (cheapest 15% avg)")
+  local head = text(d, 13, C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); head:SetPoint("TOPLEFT", 12, -188); head:SetText("Material prices")
   d.mats = list(d, 282, 20, 10, function(r)
     r.icon = icon(r, 14); r.icon:SetPoint("LEFT", 4, 0)
     r.name = text(r, 11, C.text); r.name:SetPoint("LEFT", 24, 0); r.name:SetWidth(170)
@@ -45,7 +45,7 @@ local function buildSide(page)
       local p, low, rough = DE:Price(self.d)
       if p then
         GameTooltip:AddLine(" ")
-        GameTooltip:AddDoubleLine("Value used (cheapest 15%)", GL.Money(p, true), 1, .82, 0, 1, 1, 1)
+        GameTooltip:AddDoubleLine("Value used", GL.Money(p, true), 1, .82, 0, 1, 1, 1)
         GameTooltip:AddDoubleLine("Lowest listing", GL.Money(low, true), 1, .82, 0, 1, 1, 1)
         if rough then GameTooltip:AddLine("* Only the lowest listing is known. Scan again for full price levels.", 1, .6, .3, true) end
       end
@@ -140,7 +140,7 @@ function UI.BuildDisenchant(page)
     r.buy = button(r, "Buy", 44, 22, function() if r.d then GL.Buy:Open(r.d) end end)
     r.buy:SetPoint("RIGHT", -6, 0)
     r:SetScript("OnClick", function(self)
-      if IsShiftKeyDown() and self.d.link and ChatEdit_InsertLink then ChatEdit_InsertLink(self.d.link); return end
+      if IsShiftKeyDown() and self.d.link then GL.InsertLink(self.d.link); return end
       state.row = self.d; page.list:Render(); showSide(page)
     end)
     r.tip = function(self)

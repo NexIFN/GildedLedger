@@ -83,6 +83,7 @@ function Chars:Update()
   if #profs > 0 then c.profs = profs end
   c.seen = time()
   c.days = c.days or {}
+  if (c.gold or 0) > 0 then for d, g in pairs(c.days) do if g == 0 then c.days[d] = nil end end end -- (left by that)
   c.days[today()] = c.gold
   -- two weeks of daily gold is plenty
   local keep = {}
@@ -148,4 +149,5 @@ for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_MONEY", "BAG_UPDATE_DELAYE
   GL:On(e, soon)
 end
 GL:On("READY", soon)
-GL:On("PLAYER_LOGOUT", function() if GL.db then Chars:Update() end end)
+-- (nothing is read at logout: on a real quit the character has already left the world and the game answers 0 gold and 0 XP,
+-- which is what an alt then showed until 2.93.0)

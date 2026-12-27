@@ -4,7 +4,7 @@
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
 -- The assistant's window: a chat of your questions and its answers, each answer with buttons that do the thing,
 -- suggestions to tap, and a box to type in (shift-click an item into it to ask about it).
--- Open it from Home > Tools, a key binding, or /gl ask (with a question after it to ask straight away).
+-- Open it from Tools, a key binding, or /gl ask (with a question after it to ask straight away).
 local _, GL = ...
 local AS, UI = GL.Assistant, GL.UI
 local kit = UI.kit
@@ -150,11 +150,9 @@ local function build()
   f.send:SetPoint("LEFT", f.input, "RIGHT", 6, 0)
   f:SetScript("OnShow", function() AS.Render(); if f.input.SetFocus then f.input:SetFocus() end end)
   -- shift-click an item while typing: its link goes into the box
-  if hooksecurefunc and ChatEdit_InsertLink then
-    hooksecurefunc("ChatEdit_InsertLink", function(link)
-      if f:IsShown() and f.input.HasFocus and f.input:HasFocus() and link then f.input:Insert(link) end
-    end)
-  end
+  GL.OnLinkClick(function(link)
+    if f:IsShown() and f.input.HasFocus and f.input:HasFocus() then f.input:Insert(link) end
+  end)
   return f
 end
 

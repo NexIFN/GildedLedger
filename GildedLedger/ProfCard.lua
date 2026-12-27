@@ -13,7 +13,7 @@ local COLOR = { [0] = { "orange", 1, 0.5, 0.25 }, [1] = { "yellow", 1, 1, 0 }, [
 local DIFF = { optimal = 0, medium = 1, easy = 2, trivial = 3 }
 
 local function recipeOf(spell)
-  for _, r in ipairs(GL.Profit:All()) do if r.spell == spell then return r end end
+  for _, r in ipairs(GL.Profit:Spells()) do if r.spell == spell then return r end end
 end
 PC.RecipeOf = recipeOf
 
@@ -99,27 +99,14 @@ function PC.Show(spell, anchor)
 end
 function PC.Hide() if card then card:Hide() end end
 
--- which recipe the window has selected
-local function hookWindows()
-  local P = rawget(_G, "ProfessionsFrame")
-  local form = P and P.CraftingPage and P.CraftingPage.SchematicForm
-  if form and form.Init and not PC.hookedNew then
-    PC.hookedNew = true
-    hooksecurefunc(form, "Init", function(_, recipeInfo) pcall(PC.Show, recipeInfo and recipeInfo.recipeID, P) end)
-    P:HookScript("OnHide", PC.Hide)
-  end
-  if rawget(_G, "TradeSkillFrame_SetSelection") and not PC.hookedOld then
-    PC.hookedOld = true
-    hooksecurefunc("TradeSkillFrame_SetSelection", function(index)
-      local link = GetTradeSkillRecipeLink and GetTradeSkillRecipeLink(index)
-      local spell = link and tonumber(tostring(link):match("enchant:(%d+)"))
-      pcall(PC.Show, spell, rawget(_G, "TradeSkillFrame"))
-    end)
-    if TradeSkillFrame then TradeSkillFrame:HookScript("OnHide", PC.Hide) end
-  end
-end
-GL:On("ADDON_LOADED_ANY", function(name)
-  if name == "Blizzard_Professions" or name == "Blizzard_TradeSkillUI" then pcall(hookWindows) end
+-- which recipe the window has selected: the window says so itself (nothing of ours runs inside it)
+GL:On("READY", function()
+  local R = rawget(_G, "EventRegistry")
+  if not (R and R.RegisterCallback) then return end
+  R:RegisterCallback("ProfessionsRecipeListMixin.Event.OnRecipeSelected", function(_, info)
+    local id = type(info) == "table" and info.recipeID
+    C_Timer.After(0, function() if id then pcall(PC.Show, id) end end)
+  end, PC)
 end)
-GL:On("READY", function() pcall(hookWindows) end)
-GL:On("TRADE_SKILL_SHOW", function() pcall(hookWindows) end)
+GL.Register("TRADE_SKILL_CLOSE")
+GL:On("TRADE_SKILL_CLOSE", function() PC.Hide() end)

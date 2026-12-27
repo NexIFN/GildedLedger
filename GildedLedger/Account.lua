@@ -50,14 +50,7 @@ function AC.ReadGear()
   store().gear = g
 end
 function AC.ReadRep()
-  if not (GetNumFactions and GetFactionInfo) then return end
-  local out = {}
-  for i = 1, GetNumFactions() or 0 do
-    local name, _, standing, barMin, barMax, value, _, _, isHeader, _, hasRep = GetFactionInfo(i)
-    if name and (not isHeader or hasRep) and standing then
-      out[#out + 1] = { n = name, st = standing, v = (value or 0) - (barMin or 0), m = (barMax or 0) - (barMin or 0) }
-    end
-  end
+  local out = GL.Factions()
   if #out > 0 then store().rep = out end
 end
 

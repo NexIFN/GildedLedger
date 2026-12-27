@@ -52,27 +52,28 @@ local function lootPattern(fmt)
   return type(fmt) == "string" and "^" .. fmt:gsub("([%(%)%.%%%+%-%*%?%[%]%^%$])", "%%%1"):gsub("%%%%s", "(.+)"):gsub("%%%%d", "(%%d+)") .. "$" or nil
 end
 local PAT
+-- your own loot from the chat line: item id, how many, link, and how ("loot", "given" or "made")
 GL:On("CHAT_MSG_LOOT", function(msg)
-  if not Q.Get("qLootFeed") then return end
   msg = Q.Plain(msg)
   if type(msg) ~= "string" then return end
-  PAT = PAT or { lootPattern(rawget(_G, "LOOT_ITEM_SELF_MULTIPLE")), lootPattern(rawget(_G, "LOOT_ITEM_PUSHED_SELF_MULTIPLE")),
-    lootPattern(rawget(_G, "LOOT_ITEM_SELF")), lootPattern(rawget(_G, "LOOT_ITEM_PUSHED_SELF")),
-    lootPattern(rawget(_G, "LOOT_ITEM_CREATED_SELF_MULTIPLE")), lootPattern(rawget(_G, "LOOT_ITEM_CREATED_SELF")) }
-  for _, p in ipairs(PAT) do
-    local link, n = msg:match(p)
+  PAT = PAT or { { lootPattern(rawget(_G, "LOOT_ITEM_SELF_MULTIPLE")), "loot" }, { lootPattern(rawget(_G, "LOOT_ITEM_PUSHED_SELF_MULTIPLE")), "given" },
+    { lootPattern(rawget(_G, "LOOT_ITEM_SELF")), "loot" }, { lootPattern(rawget(_G, "LOOT_ITEM_PUSHED_SELF")), "given" },
+    { lootPattern(rawget(_G, "LOOT_ITEM_CREATED_SELF_MULTIPLE")), "made" }, { lootPattern(rawget(_G, "LOOT_ITEM_CREATED_SELF")), "made" } }
+  for i = 1, 6 do
+    local link, n = nil, nil
+    if PAT[i][1] then link, n = msg:match(PAT[i][1]) end
     if link then
       local id = tonumber(link:match("item:(%d+)"))
-      local _, _, quality = GL.ItemInfo(id or 0)
-      if id and (quality or 1) >= (Q.Get("qLootQuality") or 1) then
-        S.Feed(link .. ((tonumber(n) or 1) > 1 and (" x" .. n) or ""), GL.ItemIcon(id))
+      if not id then return end
+      if Q.Get("qLootFeed") then
+        local _, _, quality = GL.ItemInfo(id)
+        if (quality or 1) >= (Q.Get("qLootQuality") or 1) then S.Feed(link .. ((tonumber(n) or 1) > 1 and (" x" .. n) or ""), GL.ItemIcon(id)) end
       end
-      return
+      return GL:Fire("LOOTED", id, tonumber(n) or 1, link, PAT[i][2])
     end
   end
 end)
 GL:On("CHAT_MSG_MONEY", function(msg)
-  if not (Q.Get("qLootFeed") and Q.Get("qLootMoney")) then return end
   msg = Q.Plain(msg)
   if type(msg) ~= "string" then return end
   local copper = 0
@@ -80,7 +81,9 @@ GL:On("CHAT_MSG_MONEY", function(msg)
     unit = unit:lower()
     copper = copper + (unit:find("^gold") and n * 10000 or unit:find("^silver") and n * 100 or unit:find("^copper") and n or 0)
   end
-  if copper > 0 then S.Feed(GL.Money(copper), "Interface\\Icons\\INV_Misc_Coin_01") end
+  if copper <= 0 then return end
+  if Q.Get("qLootFeed") and Q.Get("qLootMoney") then S.Feed(GL.Money(copper), "Interface\\Icons\\INV_Misc_Coin_01") end
+  GL:Fire("LOOTED_MONEY", copper)
 end)
 GL:On("CHAT_MSG_SKILL", function(msg)
   if not (Q.Get("qLootFeed") and Q.Get("qLootSkills")) then return end
@@ -231,7 +234,7 @@ local function build()
     GameTooltip:Show()
   end)
   f.hover:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  f.hover:SetScript("OnClick", function() if f.target and IsModifiedClick and IsModifiedClick("CHATLINK") and ChatEdit_InsertLink then ChatEdit_InsertLink(f.target.link) end end)
+  f.hover:SetScript("OnClick", function() if f.target and IsModifiedClick and IsModifiedClick("CHATLINK") then GL.InsertLink(f.target.link) end end)
   f.name = kit.text(f, 13); f.name:SetPoint("TOPLEFT", f.icon, "TOPRIGHT", 10, -2); f.name:SetWidth(200)
   f.worth = kit.text(f, 11, kit.C.muted); f.worth:SetPoint("TOPLEFT", f.name, "BOTTOMLEFT", 0, -5); f.worth:SetWidth(200)
   -- cycling: < 2 of 7 >  (or the mouse wheel over the card)
@@ -342,9 +345,10 @@ GL:On("READY", function()
 end)
 
 -- ------------------------------------------------------------------ move Blizzard windows (drag the title area)
-local WINDOWS = { "CharacterFrame", "SpellBookFrame", "QuestLogFrame", "FriendsFrame", "MerchantFrame", "GossipFrame", "QuestFrame",
-  "TaxiFrame", "MailFrame", "BankFrame", "TradeFrame", "PVEFrame", "DressUpFrame", "LootFrame", "ClassTrainerFrame",
-  "TradeSkillFrame", "AuctionHouseFrame", "PlayerTalentFrame", "MacroFrame", "AchievementFrame", "WorldMapFrame", "ProfessionsFrame" }
+local WINDOWS = { "CharacterFrame", "PlayerSpellsFrame", "ProfessionsBookFrame", "ProfessionsFrame", "FriendsFrame", "CommunitiesFrame",
+  "MerchantFrame", "GossipFrame", "QuestFrame", "ItemTextFrame", "TaxiFrame", "FlightMapFrame", "MailFrame", "BankFrame", "TradeFrame",
+  "InspectFrame", "PVEFrame", "LFGParentFrame", "DressUpFrame", "LootFrame", "ClassTrainerFrame", "AuctionHouseFrame", "MacroFrame",
+  "CollectionsJournal", "AchievementFrame", "AddonList" }
 local moved = {}
 local function combat() return InCombatLockdown and InCombatLockdown() end
 local function store() GL.db.windows = GL.db.windows or {}; return GL.db.windows end
@@ -405,12 +409,12 @@ local function makeMovable(name)
     end
     if button ~= "LeftButton" or not Q.Get("qMoveWindows") or (combat() and f:IsProtected()) then return end
     if f.IsMaximized and f:IsMaximized() then return end
-    f.glMoving = true; f:StartMoving()
+    GL.Own(f).moving = true; f:StartMoving()
   end
   local function up(_, button)
     if button == "RightButton" then sizeStop(); return end
-    if not f.glMoving then return end
-    f.glMoving = nil; f:StopMovingOrSizing()
+    if not GL.Own(f).moving then return end
+    GL.Own(f).moving = nil; f:StopMovingOrSizing()
     if f.SetUserPlaced then pcall(f.SetUserPlaced, f, false) end
     local left, top = f:GetLeft(), f:GetTop()
     if left and top then store()[name] = { left = math.floor(left + 0.5), top = math.floor(top + 0.5) } end
@@ -439,7 +443,7 @@ function S.ApplyWindows()
       if not Q.Get("qMoveWindows") then return end
       for n in pairs(store()) do
         local w = rawget(_G, n)
-        if type(w) == "table" and moved[n] and not w.glMoving and w:IsShown() then pcall(applyPos, w, n) end
+        if type(w) == "table" and moved[n] and not GL.Own(w).moving and w:IsShown() then pcall(applyPos, w, n) end
       end
     end)
   end

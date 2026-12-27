@@ -88,14 +88,14 @@ function UI.BuildLockpicking(page)
   page.desc = text(page, 11, C.text); page.desc:SetPoint("TOPLEFT", X, -174); page.desc:SetWidth(536)
   if page.desc.SetWordWrap then page.desc:SetWordWrap(true) end; page.desc:SetHeight(46); page.desc:SetJustifyV("TOP")
   page.respawn = button(page, "", 262, 22, function()
-    local cur, nxt = GL.settings.lockRespawn or 300, LG.RESPAWNS[1]
+    local cur, nxt = GL.settings.lockRespawn or "auto", LG.RESPAWNS[1]
     for i, v in ipairs(LG.RESPAWNS) do if v == cur then nxt = LG.RESPAWNS[i % #LG.RESPAWNS + 1] end end
     GL.settings.lockRespawn = nxt; LG.Update(); UI:RefreshLockpicking()
   end)
   page.respawn:SetPoint("TOPLEFT", X, -222)
   page.respawn:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine("Box comes back after", 1, 0.82, 0.3)
-    GameTooltip:AddLine("How long the run skips a box you picked or found gone. Click to change.", 1, 1, 1, true); GameTooltip:Show()
+    GameTooltip:AddLine("How long the run skips a box you picked or found gone. By its kind: seconds on the ship and at the mill, 3 to 10 minutes elsewhere. Click to change.", 1, 1, 1, true); GameTooltip:Show()
   end)
   page.respawn:SetScript("OnLeave", function() GameTooltip:Hide() end)
   page.auto = button(page, "", 262, 22, function()
@@ -187,12 +187,12 @@ function UI:RefreshLockpicking()
   local dry = s.dry or 0
   page.session:SetText(("This session: %s%d|r points from %d picks%s.  Picks since your last point: %s%d|r%s"):format(
     s.gained > 0 and "|cff73e68c+" or "|cffd9d9d9+", s.gained, s.picks, ph and (", about %d an hour"):format(ph) or "",
-    dry >= LG.DRY and "|cffffb347" or "|cffd9d9d9", dry, dry >= LG.DRY and " - move on" or ""))
+    LG.Stuck() and "|cffffb347" or "|cffd9d9d9", dry, LG.Stuck() and " - move on" or ""))
   local best = LG.Best(skill)
   if skill >= 300 then page.next:SetText("Lockpicking is maxed.")
   elseif best then
-    local d = LG.Distance(best)
-    page.next:SetText(("Go to: %s, %s%s"):format(best.place, best.zone, d and ("  (%s)"):format(yards(d)) or ""))
+    local d, way = LG.Distance(best), LG.WayTo(best)
+    page.next:SetText(("Go to: %s, %s%s"):format(best.place, best.zone, way and ("  (%s away)"):format(GL.Route.Time(way.secs)) or d and ("  (%s)"):format(yards(d)) or ""))
   else page.next:SetText(skill == 0 and "Start: see Training quests." or "No stop for this skill on your side yet.") end
   page.pins.label:SetText(PINS[GL.settings.lockPins or "now"][1])
   local run = LG.Running()
@@ -200,7 +200,7 @@ function UI:RefreshLockpicking()
   local LOOK = { soft = "Soft", medium = "Medium", bright = "Bright" }
   page.beacon.label:SetText("Beacon over boxes: " .. (GL.settings.lockBeacon ~= false and ("|cff73e68c" .. (LOOK[GL.settings.lockBeaconLook or "soft"] or "Soft") .. "|r") or "|cff8a7a62Off|r"))
   page.range.label:SetText(("Beacon reach: %d yd"):format(GL.settings.lockBeaconRange or 30))
-  page.respawn.label:SetText(("Box comes back after: %d min"):format((GL.settings.lockRespawn or 300) / 60))
+  page.respawn.label:SetText("Box comes back after: " .. (type(GL.settings.lockRespawn) == "number" and ("%d min"):format(GL.settings.lockRespawn / 60) or "|cff73e68cby its kind|r"))
   page.auto.label:SetText("Start the run when I arrive: " .. (GL.settings.lockArrowAuto ~= false and "|cff73e68cOn|r" or "|cff8a7a62Off|r"))
   page.tracker.label:SetText("Tracker window: " .. (GL.settings.lockTracker ~= false and "|cff73e68cOn|r" or "|cff8a7a62Off|r"))
   -- the route
@@ -223,17 +223,17 @@ function UI:RefreshLockpicking()
     local st = LG.Find(view.key) or (rows[1] and rows[1].stop)
     if st then
       page.head:SetText(("%s, %s"):format(st.place, st.zone))
-      page.desc:SetText(("Skill %d to %d. %s"):format(st.lo, st.hi, st.note or ""))
+      page.desc:SetText(("Skill %d to %d%s. %s"):format(st.lo, st.hi, st.mobs and (", enemies " .. st.mobs) or "", st.note or ""))
       for _, t in ipairs(st.tiers) do
         local can = t[1] <= math.max(skill, 1)
         for _, p in ipairs(t[3]) do
-          local pt = { map = LG.MapOf(st.zone), x = p[1] / 100, y = p[2] / 100, box = t[2], label = t[2] }
+          local pt = { map = LG.MapOf(st.zone), x = p[1] / 100, y = p[2] / 100, box = t[2], label = t[2], skill = t[1], back = st.back and st.back[t[1]] or nil }
           local d = pt.map and GL.Nav.Measure(pt)
           local back = pt.map and LG.Back(pt)
           out[#out + 1] = { name = ("%s  |cffb39e7d(%d)|r"):format(t[2], t[1]), point = pt.map and pt or nil,
-            sub = ("%.1f, %.1f%s"):format(p[1], p[2], back and ("  - picked, back in about " .. LG.Clock(back))
-              or can and "  - click for the arrow" or "  - too hard for you yet"),
-            right = d and yards(d) or "", colour = (can and not back) and C.text or C.muted, d = d, can = can, tier = t[1] }
+            sub = ("%.1f, %.1f%s%s"):format(p[1], p[2], p[3] == 1 and "  under water" or "", back and ("  - picked, back in about " .. LG.Clock(back))
+              or can and "  - " .. LG.ChanceText(t[1], skill) .. ", click for the arrow" or "  - too hard for you yet"),
+            right = d and yards(d) or "", colour = (can and not back and LG.Chance(t[1], skill) > 0) and C.text or C.muted, d = d, can = can and LG.Chance(t[1], skill) > 0, tier = t[1] }
         end
       end
       -- boxes you can open first, then nearest first
@@ -244,8 +244,18 @@ function UI:RefreshLockpicking()
         return (a.tier or 0) > (b.tier or 0)
       end)
       page.desc:SetText(page.desc:GetText() .. ("  |cffb39e7d%d box spots.|r"):format(#out))
+      -- far away: how to get there comes first
+      local way = LG.WayTo(st)
+      if way then
+        local steps = GL.Prep.Way(way)
+        for i, w in ipairs(steps) do
+          table.insert(out, i, { name = ("|T%s:14:14:0:0:64:64:5:59:5:59|t  %d. %s"):format(w[1], i, w[2]), right = w[3], colour = C.gold,
+            sub = w.maybe and "I can't tell yet if you know that flight path: open the flight map once."
+              or i == 1 and (LG.Running() and "The arrow shows this step now." or "The way there. Start box run and the arrow leads you step by step.") or "" })
+        end
+      end
       local extra = LG.extra[st.key] or {}
-      if #extra > 0 then out[#out + 1] = { name = ("+ %d more box spawns from Questie"):format(#extra), sub = "On the world map as smaller pins (their skill isn't known).", colour = C.muted } end
+      if #extra > 0 then out[#out + 1] = { name = ("+ %d more box spawns from Questie"):format(#extra), sub = "On the world map as smaller pins, and part of the run.", colour = C.muted } end
       if #out == 0 then out[1] = { name = "No coordinates for this stop yet", sub = "With Questie, its boxes show on the world map.", colour = C.muted } end
     end
   elseif view.tab == "quests" then
@@ -258,13 +268,14 @@ function UI:RefreshLockpicking()
     for _, j in ipairs(R.junkboxes) do
       out[#out + 1] = { name = j[1], sub = ("From mobs of level %s"):format(j[3]), right = ("opens at %d"):format(j[2]), colour = skill >= j[2] and C.text or C.muted }
     end
+    for _, b in ipairs(R.lockboxes) do out[#out + 1] = { name = b[1], sub = "From enemies", right = ("opens at %d"):format(b[2]), colour = skill >= b[2] and C.text or C.muted } end
     for _, dd in ipairs(R.doors) do out[#out + 1] = { name = dd[1]:sub(1, 70), sub = #dd[1] > 70 and dd[1]:sub(71) or nil, right = ("%d"):format(dd[2]), colour = skill >= dd[2] and C.text or C.muted } end
   else
     page.head:SetText("Tips")
     page.desc:SetText("What changed in Forever, and how to level it fastest.")
     for _, l in ipairs(R.tips) do out[#out + 1] = { name = l:sub(1, 78) .. (#l > 78 and "..." or ""), sub = #l > 78 and ("..." .. l:sub(79)) or nil } end
   end
-  page.rows:Set(out)
+  page.rows:Set(out, true)
 end
 UI.AddPage("lockpicking", "Lockpicking", "profs", UI.BuildLockpicking, function() UI:RefreshLockpicking() end)
 GL:On("LOCK_GUIDE", function() if UI.current == "lockpicking" and UI.frame and UI.frame:IsShown() then UI:RefreshLockpicking() end end)
@@ -315,10 +326,13 @@ function LG.RefreshWindow()
   f.l2:SetText(best and ("%s - %s%s"):format(best.place, top and top[2] or best.tiers[1][2], top and (" (" .. top[1] .. ")") or "") or (skill >= cap and "At your cap: level up for more" or "-"))
   local dry = s.dry or 0
   f.l3:SetText(skill >= cap and ("Cap %d at level %d"):format(cap, UnitLevel and UnitLevel("player") or 1)
-    or dry >= LG.DRY and ("|cffffb347%d picks without a point - move on|r"):format(dry)
+    or LG.Stuck() and ("|cffffb347%d picks without a point - move on|r"):format(dry)
     or ("%d pick%s since your last point"):format(dry, dry == 1 and "" or "s"))
   local run = LG.Running()
-  f.l4:SetText(run and run.text and ("|cffffd16e" .. run.text .. "|r") or "|cff8a7a62Click to start the box run|r")
+  local way = best and LG.WayTo(best)
+  local step = run and GL.Way and GL.Way.now and GL.Prep.StepOf(GL.Way.now)
+  f.l4:SetText(step and ("|cffffd16e" .. step .. "|r") or run and run.text and ("|cffffd16e" .. run.text .. "|r")
+    or way and ("|cff8a7a62Click for the way there (%s)|r"):format(GL.Route.Time(way.secs):gsub("^about ", "")) or "|cff8a7a62Click to start the box run|r")
   f:Show()
 end
 GL:On("LOCK_GUIDE", LG.RefreshWindow)

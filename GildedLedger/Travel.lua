@@ -151,7 +151,7 @@ function TV.Remind()
     local miss = TV.Missing(zone, list)
     if #miss > 0 and not told[zone] then
       told[zone] = true
-      GL:Print(("You haven't learned the flight path in %s yet: %s. Home > Tools > Nearest flight path points the arrow there."):format(zone, miss[1].name))
+      GL:Print(("You haven't learned the flight path in %s yet: %s. Tools > Nearest flight path points the arrow there."):format(zone, miss[1].name))
     end
   end)
 end

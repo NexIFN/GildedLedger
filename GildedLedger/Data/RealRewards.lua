@@ -1,5 +1,5 @@
--- Part of Gilded Ledger (GPL-3.0-or-later). From OneForAll by Smoergi (GPL-3.0-or-later), its Data\RealRewards.lua; unchanged apart from
--- the addon namespace. Its own source notes follow. See CREDITS.txt.
+-- Part of Gilded Ledger (GPL-3.0-or-later). From OneForAll by Smoergi (GPL-3.0-or-later), its Data\RealRewards.lua; changed: the addon
+-- namespace, and a price for the supply crates (5, players' guides). Its own source notes follow. See CREDITS.txt.
 local _, GL = ...
 
 -- What Pix Xizzix <Undermine Trader> (Booty Bay) sells for Tarnished Undermine Reals: { item ID, name, kind, quality [, price] }.
@@ -43,13 +43,13 @@ GL.REAL_REWARDS = {
   {272438,"Weakness Analyzer","gear",3,125},
   {272439,"Serenity Field","gear",3,125},
   {272440,"Defender's Grip Stabilizer","gear",3,125},
-  {226405,"Damaged Undermine Supply Crate","other",2},
+  {226405,"Damaged Undermine Supply Crate","other",2,5},
   {228121,"Pattern: Leather-Reinforced Runecloth Bag","recipe",2},
   {228189,"Gift of Gob","other",3},
   {232454,"Emblem of the Wild Gods","other",7},
   {232455,"Emblem of Dishonor","other",7},
   {232456,"Emblem of the Violet Eye","other",7},
   {232457,"Emblem of the Worldcore","other",7},
-  {236414,"Damaged Undermine Supply Crate","other",2},
-  {272151,"Damaged Undermine Supply Crate","other",2},
+  {236414,"Damaged Undermine Supply Crate","other",2,5},
+  {272151,"Damaged Undermine Supply Crate","other",2,5},
 }

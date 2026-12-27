@@ -3,7 +3,8 @@
 -- Free software under the GNU General Public License, version 3 or (at your option) any later version.
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
 -- Home in the card look (2.46.0): you along the top, eight cards on the left, and the card you open on the right -
--- a path, a title, one main button, three numbers and the rows, each with the button that does it. 
+-- a path, a title, one main button, three numbers and the rows, each with the button that does it. Under it, your tools
+-- (2.91.0): one click opens each. 
 local _, GL = ...
 local UI = GL.UI
 local kit = UI.kit
@@ -11,7 +12,7 @@ local C, box, text, icon, button, tex = kit.C, kit.box, kit.text, kit.icon, kit.
 local Art, Chars = GL.Art, GL.Chars
 local HC = {}
 UI.HomeCards = HC
-local LW, RW, PH = 400, 496, 554 -- left column, open panel, page height
+local LW, RW, PH = 400, 496, 326 -- left column, open panel (the tools take the 216 under it)
 
 -- ------------------------------------------------------------------ the cards
 -- each card: key, title, colour, face(c) -> value, sub, tag, and open(c) -> what the panel shows
@@ -192,6 +193,44 @@ HC.CARDS = {
 HC.BY = {}
 for _, cd in ipairs(HC.CARDS) do HC.BY[cd.key] = cd end
 
+-- ------------------------------------------------------------------ the tools under it
+-- { name, icon, what it opens, tooltip, line under the name (or nil), who for (nil = everyone) }: the first 12 that fit you
+local function is(class) return function() return GL.Gear.PlayerClass() == class end end
+local function has(prof)
+  return function() for _, p in ipairs(Chars.Professions() or {}) do if p.name == prof then return true end end return false end
+end
+HC.TOOLS = {
+  { "Wish list", "INV_Misc_Gem_Topaz_01", function() UI:Show("wishlist") end, "The gear you want, by dungeon. A big alert when it's up for a roll.",
+    function() local n = GL.Wish.Count(); return n > 0 and (n .. (n == 1 and " item" or " items")) or "nothing on it yet" end },
+  { "BiS lists", "INV_Crown_01", function() UI:Show("bislists") end, "Pre-raid and Tier 1 best in slot, every class and spec.", function() return "pre-raid, Tier 1" end },
+  { "Lockboxes", "INV_Misc_Bag_10_Black", function() GL.Actions.Pick:Toggle() end, "Pick or open the next lockbox with one button.", function() return "pick and open" end, is("ROGUE") },
+  { "Lockpicking guide", "Spell_Nature_MoonKey", function() UI:Show("lockpicking") end, "The route to 300, with the box spots and the arrow.", function() return "route to 300" end, is("ROGUE") },
+  { "Buff icon", "Spell_Holy_WordFortitude", function() GL.Buffer.ToggleIcon(); UI:RefreshHome() end, "The buff icon on your screen, on or off. Right-click that icon for its list.",
+    function() return GL.settings.buffIcon ~= false and "on" or "off" end, function() return GL.Buffer.CanBuffOthers() end },
+  { "Disenchant bags", "INV_Enchant_Disenchant", function() GL.Actions.Disenchant:Toggle() end, "Disenchant what's in your bags, one press at a time.", function() return "one press each" end, has("Enchanting") },
+  { "Nearest ore", "INV_Ore_Copper_01", function() GL.NodeArrow.GoNearest("Mining") end, "The arrow to the nearest known ore spot you can mine.", function() return "arrow" end, has("Mining") },
+  { "Nearest herb", "INV_Misc_Herb_10", function() GL.NodeArrow.GoNearest("Herbalism") end, "The arrow to the nearest known herb spot you can pick.", function() return "arrow" end, has("Herbalism") },
+  { "Boats and zeppelins", "INV_Misc_Anchor", function() UI:Show("boats") end, "When every boat and zeppelin arrives and leaves.", function() return "arrival times" end },
+  { "Item tracker", "INV_Misc_Note_01", function() GL.Tracker.Slash("") end, "Show or hide the window that counts what you're collecting.", function() return "count what you farm" end },
+  { "Flight paths", "Ability_Mount_Wyvern_01", function() GL.Travel.GoNearest() end, "The arrow to the nearest flight master you haven't learned.", function() return "nearest you lack" end },
+  { "Assistant", "gl:ask", function() GL.Assistant.Toggle(true) end, "Ask in plain words: what now, gold, prices, professions, quests.", function() return "ask a question" end },
+  { "Class quests", "INV_Scroll_03", function() UI:Show("classquests") end, "Every class quest chain and the next step.", function() return "chains and steps" end },
+  { "Gear hunts", "Ability_Marksmanship", function() UI:ShowHunts() end, "Gear you're hunting, with the arrow to it.", function() return "with the arrow" end },
+  { "Trainers", "Trade_BlackSmithing", function() UI:FindTrainer() end, "Where to train your profession's next rank.", function() return "next rank" end },
+  { "Roll window", "INV_Misc_Coin_02", function() GL.LootRoll.Test() end, "A pretend Need / Greed roll: drag it where you want rolls to show.", function() return "move or try it" end },
+  { "Experience bar", "INV_Misc_PocketWatch_01", function() UI:ToggleXP() end, "Set up Gilded Ledger's experience bar.", function() return "set it up" end },
+  { "Glow look", "Spell_Holy_MindVision", function() GL.NodeGlowUI.Toggle() end, "Pick the look of the glow on nodes and quest things.", function() return "nodes and quests" end },
+}
+function HC.ToolsForMe()
+  local out = {}
+  for _, t in ipairs(HC.TOOLS) do
+    local ok, yes = true, true
+    if t[6] then ok, yes = pcall(t[6]) end
+    if ok and yes and #out < 12 then out[#out + 1] = t end
+  end
+  return out
+end
+
 -- ------------------------------------------------------------------ the page
 local function colour(name) return C[name] or C.text end
 function UI.BuildHomeCards(page)
@@ -264,11 +303,50 @@ function UI.BuildHomeCards(page)
     p.rows[i] = r
   end
   p.empty = text(p, 12, C.muted); p.empty:SetWidth(RW - 60); p.empty:SetWordWrap(true)
-  p.more = text(p, 11, C.muted); p.more:SetPoint("BOTTOMLEFT", 18, 14); p.more:SetWidth(RW - 36)
+  p.more = text(p, 11, C.muted); p.more:SetPoint("BOTTOMLEFT", 18, 12); p.more:SetWidth(RW - 36)
+  -- more rows than fit: the wheel goes through them
+  p:EnableMouseWheel(true)
+  p:SetScript("OnMouseWheel", function(_, way)
+    local off = math.max(0, math.min((HC.off or 0) - way, HC.most or 0))
+    if off ~= (HC.off or 0) then HC.off = off; UI:RefreshHome() end
+  end)
+  -- the tools: a picture, a name and a line each
+  local tb = box(page, RW, 216, "card"); tb:SetPoint("TOPLEFT", LW + 12, -PH - 12)
+  page.toolbox = tb
+  tb.title = text(tb, 14, C.text); tb.title:SetPoint("TOPLEFT", 16, -12); tb.title:SetWidth(200); tb.title:SetText("Tools")
+  tb.all = button(tb, "All tools", 90, 22, function() UI:Show("tools") end); tb.all:SetPoint("TOPRIGHT", -12, -8)
+  tb.buttons = {}
+  local TW = (RW - 24 - 12) / 3
+  for i = 1, 12 do
+    local b = box(tb, TW, 38, "button", "Button")
+    b:SetPoint("TOPLEFT", 12 + ((i - 1) % 3) * (TW + 6), -38 - math.floor((i - 1) / 3) * 43)
+    b.icon = icon(b, 22); b.icon:SetPoint("LEFT", 9, 0)
+    b.name = text(b, 11, C.text); b.name:SetPoint("TOPLEFT", 40, -6); b.name:SetWidth(TW - 46)
+    b.sub = text(b, 9, C.muted); b.sub:SetPoint("BOTTOMLEFT", 40, 6); b.sub:SetWidth(TW - 46)
+    b:SetScript("OnClick", function(self) Art.sound("click"); if self.t then self.t[3]() end end)
+    b:SetScript("OnEnter", function(self)
+      self.name:SetTextColor(unpack(C.gold))
+      if not self.t then return end
+      GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(self.t[1], 1, 0.82, 0); GameTooltip:AddLine(self.t[4], 1, 1, 1, true); GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function(self) self.name:SetTextColor(unpack(C.text)); GameTooltip:Hide() end)
+    tb.buttons[i] = b
+  end
+end
+function HC.PaintTools(page)
+  local list = HC.ToolsForMe()
+  for i, b in ipairs(page.toolbox.buttons) do
+    local t = list[i]
+    b.t = t; b:SetShown(t ~= nil)
+    if t then
+      b.icon:SetTexture(GL.Tools.IconPath(t[2])); b.name:SetText(t[1])
+      local ok, s = pcall(t[5]); b.sub:SetText(ok and s or "")
+    end
+  end
 end
 
 function HC.Open(key)
-  HC.open = HC.BY[key] and key or "next"
+  HC.open, HC.off = HC.BY[key] and key or "next", 0
   GL.settings.homeCard = HC.open
   UI:RefreshHome()
 end
@@ -337,9 +415,11 @@ function HC.Refresh(page)
   end
   -- the rows
   local rows = d.rows or {}
-  local room = math.floor((PH + y - 40) / 42)
+  local room = math.max(1, math.floor((PH + y - 26) / 42))
+  HC.most = math.max(0, #rows - room)
+  local off = math.min(HC.off or 0, HC.most); HC.off = off
   for i, r in ipairs(p.rows) do
-    local row = i <= room and rows[i]
+    local row = i <= room and rows[i + off]
     r:SetShown(row and true or false)
     if row then
       r:ClearAllPoints(); r:SetPoint("TOPLEFT", 18, y - (i - 1) * 42)
@@ -361,7 +441,8 @@ function HC.Refresh(page)
   end
   p.empty:SetShown(#rows == 0 and d.empty ~= nil)
   if #rows == 0 then p.empty:ClearAllPoints(); p.empty:SetPoint("TOPLEFT", 18, y - 4); p.empty:SetText(d.empty or "") end
-  p.more:SetText(#rows > room and ("+%d more"):format(#rows - room) or "")
+  p.more:SetText(#rows > room and ("%d-%d of %d, scroll for more"):format(off + 1, math.min(off + room, #rows), #rows) or "")
+  HC.PaintTools(page)
 end
 
 UI.BuildHome = UI.BuildHomeCards

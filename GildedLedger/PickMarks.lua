@@ -18,7 +18,7 @@ GL.defaults.pickRefill = 10         -- minutes until a picked mob counts as full
 GL.defaults.pickReady = false       -- a coin on mobs you can pick now, a cross on ones with no pockets
 GL.defaults.pickRaidIcon = false    -- a raid icon on the mob you just picked
 local PICK_POCKET = 921
--- a short log of what happened, to copy if marks don't show (Home > Tools > Rogue > Log)
+-- a short log of what happened, to copy if marks don't show (Tools > Rogue > Log)
 PM.log = {}
 local function log(fmt, ...)
   local ok, line = pcall(string.format, fmt, ...)
@@ -113,7 +113,7 @@ end
 local CHECK, CROSS = "Interface\\RaidFrame\\ReadyCheck-Ready", "Interface\\RaidFrame\\ReadyCheck-NotReady"
 local COIN = "Interface\\Icons\\INV_Misc_Bag_11"
 local function badge(plate)
-  local b = plate.glPickMark
+  local b = GL.Own(plate).pickMark
   if b then return b end
   b = CreateFrame("Frame", nil, plate); b:SetSize(18, 18)
   b:SetFrameLevel(((plate.GetFrameLevel and plate:GetFrameLevel()) or 1) + 31)
@@ -121,7 +121,7 @@ local function badge(plate)
   b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); b.text:SetPoint("RIGHT", b, "LEFT", -2, 0)
   local font = b.text.GetFont and b.text:GetFont(); if font then b.text:SetFont(font, 10, "OUTLINE") end
   b:Hide()
-  plate.glPickMark = b
+  GL.Own(plate).pickMark = b
   return b
 end
 local function place(b, plate)
@@ -155,7 +155,7 @@ function PM.UpdateUnit(unit)
   if not plate then return end
   local st, left
   if on() then st, left = PM.State(unit) end
-  if not st then if plate.glPickMark then plate.glPickMark:Hide() end return end
+  if not st then if GL.Own(plate).pickMark then GL.Own(plate).pickMark:Hide() end return end
   local b = badge(plate)
   place(b, plate)
   b.unit, b.state = unit, st
@@ -179,10 +179,14 @@ function PM.LogText()
   return head .. (#PM.log > 0 and table.concat(PM.log, "\n") or "Nothing yet - pick a pocket, then look again.")
 end
 function PM.UpdateAll()
+  -- nothing picked and no coins wanted: nothing to draw (2.84.0)
+  if not GL.settings.pickReady and not next(PM.picked) and not next(PM.plates) then
+    if not PM.idle then PM.idle = true else return end
+  else PM.idle = nil end
   local NP = rawget(_G, "C_NamePlate")
   for _, plate in ipairs(NP and NP.GetNamePlates and NP.GetNamePlates() or {}) do
     local unit = plate.namePlateUnitToken or (type(plate.UnitFrame) == "table" and plate.UnitFrame.unit)
-    if unit then PM.UpdateUnit(unit) elseif plate.glPickMark then plate.glPickMark:Hide() end
+    if unit then PM.UpdateUnit(unit) elseif GL.Own(plate).pickMark then GL.Own(plate).pickMark:Hide() end
   end
 end
 -- forget picks long refilled
@@ -257,7 +261,7 @@ GL:On("NAME_PLATE_UNIT_ADDED", function(unit) if on() then PM.UpdateUnit(unit) e
 GL:On("NAME_PLATE_UNIT_REMOVED", function(unit)
   local plate = plateOf(unit)
   if not plate then return end
-  if plate.glPickMark then plate.glPickMark:Hide() end
+  if GL.Own(plate).pickMark then GL.Own(plate).pickMark:Hide() end
   -- the game will reuse this nameplate for another mob: a mark that's only on the plate (instances) goes with it
   local e = PM.plates[plate]
   if e then PM.plates[plate] = nil end
@@ -267,13 +271,14 @@ local ticker
 GL:On("READY", function()
   if ticker then return end
   ticker = CreateFrame("Frame", nil, UIParent)
+  local all = GL.Timed("(pickpocket marks)", PM.UpdateAll)
   local t, prune = 0, 0
   ticker:SetScript("OnUpdate", function(_, e)
     t = t + e
     if t < 0.5 then return end
     prune = prune + t; t = 0
     if not on() then return end
-    local ok, err = pcall(PM.UpdateAll)
+    local ok, err = pcall(all)
     if not ok and GL.LogError then GL.LogError("pick marks: " .. tostring(err)) end
     if prune > 60 then prune = 0; PM.Prune() end
   end)

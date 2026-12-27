@@ -152,12 +152,12 @@ local function fxFor(plate)
   NG = NG or GL.NodeGlow
   local style, scale = GL.settings.nodeGlowStyle or "pillar", (GL.settings.nodeGlowSize or 1) * 0.75
   style = NG.RENAMED[style] or style
-  local m = plate.glQuestGlow
+  local m = GL.Own(plate).questGlow
   if not m then
     m = CreateFrame("Frame", nil, plate); m:SetSize(1, 1)
     m:SetFrameLevel((plate.GetFrameLevel and plate:GetFrameLevel() or 1) + 2)
     m.banner = NG.Banner(m)
-    plate.glQuestGlow = m
+    GL.Own(plate).questGlow = m
   end
   if not m.fx or m.fx.style ~= style or m.scale ~= scale then
     if m.fx then m.fx:Stop(); m.fx:Hide() end
@@ -169,7 +169,7 @@ local function fxFor(plate)
   return m
 end
 local function hideOn(plate)
-  local m = plate and plate.glQuestGlow
+  local m = plate and GL.Own(plate).questGlow
   if m then m:Hide(); if m.fx then m.fx:Stop() end end
 end
 QG.shown = {}
@@ -216,7 +216,7 @@ function QG.Toggle(v)
   if v == nil then v = not GL.settings.questGlow end
   GL.settings.questGlow = v and true or false
   QG.Refresh()
-  GL:Print(v and "Quest glow on: quest objects in front of you, corpses with your quest items and quest mobs glow. Turn it off in the glow window or on Home > Tools."
+  GL:Print(v and "Quest glow on: quest objects in front of you, corpses with your quest items and quest mobs glow. Turn it off in the glow window or on Tools."
     or "Quest glow off.")
   GL:Fire("NODE_GLOW")
 end

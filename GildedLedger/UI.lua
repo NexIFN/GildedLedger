@@ -198,7 +198,7 @@ end
 
 -- Put the name in Blizzard's search box; the player presses Enter. Nothing is bought automatically.
 local function findInAH(name, link)
-  if IsShiftKeyDown() and link and ChatEdit_InsertLink then ChatEdit_InsertLink(link); return end
+  if IsShiftKeyDown() and link then GL.InsertLink(link); return end
   local bar = AuctionHouseFrame and AuctionHouseFrame:IsShown() and AuctionHouseFrame.SearchBar
   if bar and bar.SearchBox then
     bar.SearchBox:SetText(name); bar.SearchBox:SetFocus()
@@ -264,7 +264,7 @@ local function buildFlips(page)
     h:SetScript("OnClick", function() sorter(field) end)
     page.heads[field] = h
   end
-  local conf = text(head, 11, C.muted, "RIGHT"); conf:SetPoint("RIGHT", -68, 0); conf:SetText("Confidence")
+  local conf = text(head, 11, C.muted, "RIGHT"); conf:SetPoint("RIGHT", -68, 0); conf:SetText("Sells in")
 
   page.list = list(page, WIDTH - 32, 34, 12, function(r)
     r.icon = icon(r, 24); r.icon:SetPoint("LEFT", 8, 0)
@@ -278,10 +278,11 @@ local function buildFlips(page)
     r.conf = text(r, 11, C.muted, "RIGHT"); r.conf:SetPoint("RIGHT", -58, 0); r.conf:SetWidth(58)
     local function open(self)
       local d = (self.d and self or r).d
-      if IsShiftKeyDown() and d.link and ChatEdit_InsertLink then ChatEdit_InsertLink(d.link) else GL.Buy:Open(d) end
+      if IsShiftKeyDown() and d.link then GL.InsertLink(d.link) else GL.Buy:Open(d) end
     end
     r.buy = button(r, "Buy", 46, 22, function() open(r) end); r.buy:SetPoint("RIGHT", -5, 0); r.buy.label:SetWidth(44)
-    r:SetScript("OnClick", open)
+    r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    r:SetScript("OnClick", function(self, b) if b == "RightButton" then UI.PriceWindow(self.d.itemID) else open(self) end end)
   end, function(r, f)
     GL.Flips.Detail(f)
     r.d = f
@@ -289,26 +290,39 @@ local function buildFlips(page)
     local q = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[f.quality]
     r.cells.name:SetText((q and q.hex or "") .. f.name .. (q and "|r" or ""))
     r.tag:SetText((f.detail ~= "" and (f.detail .. "  -  ") or "") .. "pay up to " .. GL.Money(f.maxUnit, true) .. " each"
-      .. (f.rate and ("  -  " .. f.rate) or ""))
+      .. (f.rate and ("  -  " .. f.rate) or "") .. (f.trust and ("  -  price " .. f.trust) or ""))
     r.cells.units:SetText(f.units)
     r.cells.cost:SetText(GL.Money(f.cost, true))
     r.cells.sellAt:SetText(GL.Money(f.sellAt, true))
     r.cells.profit:SetText("+" .. GL.Money(f.profit, true))
     r.cells.roi:SetText(("%d%%"):format(math.min(f.roi * 100, 9999)))
     r.cells.roi:SetTextColor(unpack(C.green))
-    r.conf:SetText(f.conf)
+    r.conf:SetText(GL.Flips.When(f))
     r.conf:SetTextColor(unpack((f.conf == "Sure" or f.conf == "High") and C.green or (f.conf == "Medium" or f.unchecked) and C.amber or C.red))
     r.tip = function(self) itemTip(self, f.itemID, f.link)
       if f.unchecked then GameTooltip:AddLine("Far below its usual price in your earlier scans. Its other listings haven't been checked yet: click to look.", 1, 0.82, 0.4, true) end
-      GameTooltip:AddLine("Click to buy. Shift-click to link.", 0.93, 0.74, 0.36); GameTooltip:Show() end
+      local l, why = GL.Watch.Trust(f.itemID, f.key)
+      if l and f.kind == "Resale" then
+        local t = {}
+        for _, x in ipairs(why) do t[#t + 1] = x[2] end
+        GameTooltip:AddLine(("How sure is its price: %s%s|r (%s)"):format(GL.Watch.TRUST_COLOR[l], GL.Watch.TRUST[l], table.concat(t, ", ")), 0.8, 0.75, 0.6, true)
+      end
+      GameTooltip:AddLine("Click to buy. Shift-click to link. Right-click for its price over time.", 0.93, 0.74, 0.36); GameTooltip:Show() end
   end)
   page.list:SetPoint("TOPLEFT", 0, -60)
 
   page.empty = text(page, 14, C.muted, "CENTER"); page.empty:SetPoint("TOP", 0, -220); page.empty:SetWidth(600); page.empty:SetWordWrap(true)
 
   local foot = text(page, 11, C.muted); foot:SetPoint("BOTTOMLEFT", 0, 4); page.foot = foot
-  local note = text(page, 11, C.muted, "RIGHT"); note:SetPoint("BOTTOMRIGHT", 0, 4)
-  note:SetText("Shift-click Scan auctions to check every item in detail")
+  page.full = button(page, "Full scan", 92, 22, function() if GL.FullScan.state == "idle" then GL.FullScan.Start() else GL.FullScan.Stop() end end)
+  page.full:SetPoint("BOTTOMRIGHT", 0, 0)
+  page.full:HookScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_TOPRIGHT"); GameTooltip:AddLine("Full scan", 1, 1, 1)
+    GameTooltip:AddLine("Every single auction, about a minute. It tells the kinds of gear apart (\"of the Bear\") and, from the second one on, counts what really sells. The game allows one in 15 minutes.", 1, 0.82, 0.4, true)
+    GameTooltip:AddLine("Shift-click Scan auctions instead to check every item in detail.", 0.7, 0.7, 0.7, true); GameTooltip:Show()
+  end)
+  page.full:HookScript("OnLeave", function() GameTooltip:Hide() end)
+  page.note = text(page, 11, C.muted, "RIGHT"); page.note:SetPoint("RIGHT", page.full, "LEFT", -8, 0); page.note:SetWidth(230)
 
   local minLabel = text(page, 11, C.muted); minLabel:SetPoint("BOTTOMLEFT", 300, 6); minLabel:SetText("Min profit (silver)")
   local min = input(page, 56, "0", function(v) GL.settings.minProfit = (tonumber(v) or 0) * 100; GL.Flips:Dirty(); UI:RefreshFlips() end, true)
@@ -320,11 +334,23 @@ local function buildFlips(page)
   cut:SetPoint("LEFT", min, "RIGHT", 10, 0); page.cut = cut
 end
 
+-- the full scan's line and button on the Flip Finder
+function UI:RefreshFullScan()
+  local page = self.pages and self.pages.flips
+  if not (page and page.full) then return end
+  local FS = GL.FullScan
+  local left = math.ceil(FS.Left() / 60)
+  page.full.label:SetText(FS.state == "idle" and "Full scan" or "Stop")
+  page.note:SetText(FS.state ~= "idle" and FS.text or left > 0 and ("next full scan in %d min"):format(left) or "")
+end
+GL:On("FULL_SCAN", function() UI:RefreshFullScan() end)
+
 function UI:RefreshFlips(keep)
   local page = self.pages and self.pages.flips
   if not page or not self.frame:IsShown() or not page:IsShown() then return end
   local rows = GL.Flips:Query(flipState)
   page.list:Set(rows, keep)
+  self:RefreshFullScan()
   if GL.Flips.running and #GL.Flips.cache == 0 then page.foot:SetText("Working...") end
   for field, h in pairs(page.heads) do
     local on = field == flipState.sort
@@ -345,6 +371,7 @@ function UI:RefreshFlips(keep)
   page.scan.label:SetText(GL.Scanner.state == "idle" and "Scan auctions" or "Stop scan")
   page.empty:SetShown(#rows == 0)
   page.empty:SetText(market.scanned == 0 and "Open an auction house and press Scan auctions.\nDeals will appear here as prices are checked."
+    or flipState.kind ~= "Vendor" and flipState.search == "" and "No real deals right now.\n\nResale deals need three earlier scans of an item and signs that people buy it, so they show up as you scan more. Two or three scans a day is plenty."
     or "No deals match these filters.")
 end
 
@@ -385,7 +412,7 @@ function UI.CraftCount(row)
 end
 
 local function recipeFor(prof, name)
-  for _, r in ipairs(GL.Profit:All()) do if r.prof == prof and r.name == name then return r end end
+  for _, r in ipairs(GL.Profit:Spells()) do if r.prof == prof and r.name == name then return r end end
 end
 
 local RW_SOURCE = 400 -- the receipt's recipe line width (set when the page is built)
@@ -899,29 +926,28 @@ function UI.Extra(key) for _, e in ipairs(UI.EXTRA) do if e.key == key then retu
 -- The index tabs are sections; each holds its pages, picked from a row of sub-tabs under the tabs.
 -- { key, tab label, icon, { page keys } }; pages added with UI.AddPage name their section in UI.PAGE_SECTION.
 UI.SECTIONS = {
-  { "home", "Home", "home", { "home" } },
-  { "auctions", "Auctions", "flips", { "flips", "sell", "dis", "trade" } },
-  { "crafting", "Crafting", "craft", { "profit", "list", "cooldowns", "favor" } },
-  { "profs", "Professions", "level", { "level", "gathering", "fishing", "camping", "lockpicking" } },
-  { "ledger", "Ledger", "ledger", { "ledger", "goldguide" } },
-  { "gearsec", "Gear", "gear", { "gear", "talents", "training", "enchants", "pets", "armory" } },
+  { "home", "Home", "home", { "home", "ledger", "goldguide", "alts" } }, -- (2.88.0: the Ledger tab moved in here; 2.90.0: Alts too)
+  { "auctions", "Auctions", "flips", { "flips", "sell", "dis", "watch", "trade" } },
+  -- (2.87.0: Crafting and Professions are one tab; the fifth entry puts a small heading above that page in the menu)
+  { "profs", "Professions", "craft", { "level", "profit", "list", "cooldowns", "favor", "camping", "gathering", "fishing", "lockpicking" },
+    { profit = "Crafting", gathering = "Gathering" } },
+  { "gearsec", "Gear", "gear", { "gear", "bislists", "wishlist", "talents", "training", "enchants", "pets", "armory" } },
   { "dungeonsec", "Dungeons", "dungeon", { "dungeons", "attune", "groups" } }, -- (2.75.0: a tab of its own; it was under World)
-  { "world", "World", "hunt", { "classquests", "mounts", "library", "reals", "boats" } },
-  { "alts", "Alts", "alts", { "alts" } },
+  { "world", "World", "hunt", { "zones", "classquests", "mounts", "library", "reals", "boats" } },
   { "toolsec", "Tools", "tools", { "tools" } }, -- (2.56.0: its own tab; it was under Home)
 }
-UI.SUBLABEL = { flips = "Flips", sell = "Sell", dis = "Disenchant", trade = "Trade board", profit = "Crafting profit", list = "Shopping list",
+UI.SUBLABEL = { flips = "Flips", sell = "Sell", dis = "Disenchant", watch = "Price watch", trade = "Trade board", profit = "Crafting profit", list = "Shopping list",
   cooldowns = "Cooldowns", favor = "Merchant's Favor", level = "Leveling", gathering = "Gathering", fishing = "Fishing", camping = "Camping", gear = "Best in slot", talents = "Talents",
-  dungeons = "Dungeons", attune = "Attunements", boats = "Boats", training = "Training", enchants = "Enchants", pets = "Hunter pets", armory = "Armory", library = "Library Books", reals = "Undermine Reals", goldguide = "Gold guide", tools = "Tools", classquests = "Class quests", lockpicking = "Lockpicking", mounts = "Mounts", groups = "Group finder" }
+  dungeons = "Dungeons", attune = "Attunements", boats = "Boats", training = "Training", enchants = "Enchants", pets = "Hunter pets", armory = "Armory", bislists = "BiS lists", wishlist = "Wish list", library = "Library books", reals = "Undermine Reals", zones = "Zones", goldguide = "Gold guide", tools = "Tools", classquests = "Class quests", lockpicking = "Lockpicking", mounts = "Mounts", groups = "Group finder" }
 -- each page's picture in the menu, and where a tab with a single page can take you next
-UI.PAGE_ICON = { home = "INV_Misc_Rune_01", flips = "INV_Misc_Coin_02", sell = "INV_Misc_Coin_16", dis = "INV_Enchant_Disenchant", trade = "INV_Misc_GroupLooking",
+UI.PAGE_ICON = { home = "INV_Misc_Rune_01", flips = "INV_Misc_Coin_02", sell = "INV_Misc_Coin_16", dis = "INV_Enchant_Disenchant", watch = "INV_Misc_Spyglass_03", trade = "INV_Misc_GroupLooking",
   profit = "INV_Misc_Gear_01", list = "INV_Misc_Note_02", cooldowns = "INV_Misc_PocketWatch_01", favor = "INV_Crate_01", level = "INV_Misc_Book_08",
   gathering = "INV_Misc_Flower_02", fishing = "Trade_Fishing", camping = "Spell_Fire_Fire", lockpicking = "INV_Misc_Key_03", ledger = "INV_Misc_Book_11",
   goldguide = "INV_Misc_Bag_10_Blue", gear = "INV_Chest_Plate06", talents = "Ability_Marksmanship", training = "INV_Misc_Book_09", enchants = "Trade_Engraving",
-  pets = "Ability_Hunter_BeastTaming", armory = "INV_Shield_06", dungeons = "INV_Misc_Head_Dragon_01", groups = "INV_Letter_15", classquests = "INV_Scroll_03",
-  mounts = "Ability_Mount_RidingHorse", attune = "INV_Misc_Key_10", library = "INV_Misc_Book_05", reals = "INV_Misc_Coin_01", boats = "INV_Misc_Map_01",
+  pets = "Ability_Hunter_BeastTaming", bislists = "INV_Crown_01", wishlist = "INV_Misc_Gem_Topaz_01", armory = "INV_Shield_06", dungeons = "INV_Misc_Head_Dragon_01", groups = "INV_Letter_15", classquests = "INV_Scroll_03",
+  mounts = "Ability_Mount_RidingHorse", attune = "INV_Misc_Key_10", library = "INV_Misc_Book_05", zones = "INV_Misc_Spyglass_02", reals = "INV_Misc_Coin_01", boats = "INV_Misc_Anchor",
   alts = "INV_Misc_Head_Human_01", tools = "INV_Misc_Wrench_01" }
-UI.NEXT = { dungeonsec = { "gear", "classquests", "list" }, home = { "gear", "level", "flips", "list", "dungeons" }, alts = { "armory", "cooldowns", "ledger" }, toolsec = { "gathering", "list", "goldguide" }, ledger = { "flips", "sell", "alts" } }
+UI.NEXT = { dungeonsec = { "gear", "classquests", "list" }, home = { "gear", "level", "flips", "list", "dungeons" }, toolsec = { "gathering", "list", "goldguide" } }
 function UI.SectionOf(key)
   for _, s in ipairs(UI.SECTIONS) do for _, k in ipairs(s[4]) do if k == key then return s end end end
 end
@@ -1011,8 +1037,8 @@ function UI.Badges()
   local relist = 0
   for _, a in ipairs(GL.Sell and GL.Sell.owned or {}) do if a.verdict == "relist" then relist = relist + 1 end end
   out.auctions = relist
-  out.crafting = GL.Cooldowns and GL.Cooldowns.Ready and GL.Cooldowns.Ready() or 0
-  local ok, pts = pcall(function() return UnitCharacterPoints and UnitCharacterPoints("player") end)
+  out.profs = GL.Cooldowns and GL.Cooldowns.Ready and GL.Cooldowns.Ready() or 0
+  local ok, pts = pcall(GL.FreeTalents)
   out.gearsec = ok and tonumber(pts) or 0
   return out
 end
@@ -1096,11 +1122,11 @@ function UI:Build()
   self.secOrder = {}
   for _, def in ipairs(NAV) do self.titles[def[1]] = def[2] end
   for _, e in ipairs(UI.EXTRA) do self.titles[e.key] = e.title end
-  local tabX = 18
+  local tabX, tabW = 18, math.floor((W - 36 - (#UI.SECTIONS - 1) * 6) / #UI.SECTIONS) -- the tabs fill the row
   for i, sec in ipairs(UI.SECTIONS) do
-    local go = function() UI:Select(UI.lastPage[sec[1]] or sec[4][1]); Art.sound("tab") end
+    local go = function() UI:Select(sec[1] ~= "home" and UI.lastPage[sec[1]] or sec[4][1]); Art.sound("tab") end
     local tab
-    tab = pillTab(f, sec[2], go, sec[3])
+    tab = pillTab(f, sec[2], go, sec[3], tabW)
     tab:SetPoint("BOTTOMLEFT", f, "TOPLEFT", tabX, -HEAD + 4); tabX = tabX + tab.baseW + 6
     self.secOrder[#self.secOrder + 1] = tab
     tab:SetFrameLevel(sheet:GetFrameLevel() + 2)
@@ -1127,6 +1153,8 @@ function UI:Build()
   end
   menu.nextLabel = text(menu, 10, C.muted); menu.nextLabel:SetText("GO TO")
   menu.nextLine = tex(menu, C.line or C.edge, "ARTWORK"); menu.nextLine:SetSize(MENU - 20, 1)
+  menu.heads = {}
+  for i = 1, 2 do menu.heads[i] = text(menu, 10, C.muted); menu.heads[i]:Hide() end
   menu.next = {}
   for i = 1, 5 do
     local b
@@ -1260,7 +1288,7 @@ function UI:RouteToList()
   local plan = self.pages.level.plan
   if not plan then return end
   local byName = {}
-  for _, r in ipairs(GL.Profit:All()) do if r.prof == plan.prof then byName[r.name] = byName[r.name] or r.spell end end
+  for _, r in ipairs(GL.Profit:Spells()) do if r.prof == plan.prof then byName[r.name] = byName[r.name] or r.spell end end
   local added, missing = 0, {}
   for _, row in ipairs(plan.rows) do
     local spell = not row.gap and (row.spell or byName[row.name])
@@ -1308,9 +1336,20 @@ function UI:RefreshMenu(sec, key)
     b.extra:SetText(k == "list" and (self.listCount or 0) > 0 and tostring(self.listCount) or "")
   end
   local subs = sec[4]
-  for i, b in ipairs(self.subTabs) do fill(b, subs[i]) end
+  local y, used = -78, 0
+  for i, b in ipairs(self.subTabs) do
+    local head = subs[i] and sec[5] and sec[5][subs[i]]
+    if head then
+      used = used + 1
+      local h = menu.heads[used]
+      h:SetText(head:upper()); h:ClearAllPoints(); h:SetPoint("TOPLEFT", 8, y - 5); y = y - 20
+    end
+    fill(b, subs[i]); b:ClearAllPoints(); b:SetPoint("TOPLEFT", 0, y)
+    if subs[i] then y = y - 39 end
+  end
+  for i, h in ipairs(menu.heads) do h:SetShown(i <= used) end
   local nxt = UI.NEXT[sec[1]] or {}
-  local y = -78 - #subs * 39 - 10
+  y = y - 10
   menu.nextLabel:SetShown(#nxt > 0); menu.nextLine:SetShown(#nxt > 0)
   menu.nextLine:ClearAllPoints(); menu.nextLine:SetPoint("TOPLEFT", 4, y)
   menu.nextLabel:ClearAllPoints(); menu.nextLabel:SetPoint("TOPLEFT", 8, y - 10)
@@ -1566,7 +1605,7 @@ local function skillMoved()
     local key = row and row.name
     if key and tipped[prof] ~= key then
       if tipped[prof] then
-        GL:Print(("Cheapest %s skill-up at %d is now %s (%s a craft). Crafting > Leveling has the plan."):format(prof, now, row.name,
+        GL:Print(("Cheapest %s skill-up at %d is now %s (%s a craft). Professions > Leveling has the plan."):format(prof, now, row.name,
           row.per and GL.Money(math.max(row.per, 0), true) or "?"))
       end
       tipped[prof] = key

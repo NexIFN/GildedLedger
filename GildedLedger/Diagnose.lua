@@ -180,7 +180,7 @@ function Diag:Report(live)
   local errs, older = {}, 0
   local now = GL.Version()
   for _, e in ipairs(GL.db.errors or {}) do if e.v == now then errs[#errs + 1] = e else older = older + 1 end end
-  line(("Errors logged in %s: %d%s"):format(now, #errs, older > 0 and ("  (%d from older versions not shown; Home > Tools > Clear errors removes them)"):format(older) or ""))
+  line(("Errors logged in %s: %d%s"):format(now, #errs, older > 0 and ("  (%d from older versions not shown; Tools > Clear errors removes them)"):format(older) or ""))
   for i = math.max(1, #errs - 4), #errs do
     local e = errs[i]
     local stamp = date and date("%m-%d %H:%M", e.t)
@@ -371,7 +371,7 @@ function CK.Down(button)
   local tip = GameTooltip and GameTooltip:IsShown() and _G.GameTooltipTextLeft1 and hidden(_G.GameTooltipTextLeft1:GetText())
   CK.list[#CK.list + 1] = { at = GetTime(), button = button == "LeftButton" and "left" or "right", world = world,
     frame = not world and (fname(f) .. CK.Size(f)) or nil, owner = not world and owner(f) or nil, over = unit("mouseover"), soft = unit("softinteract"),
-    tip = type(tip) == "string" and tip or nil, swept = GL.NodeSweep and GL.NodeSweep.busy or nil }
+    tip = type(tip) == "string" and tip or nil }
   if #CK.list >= CK.MAX then C_Timer.After(CK.WAIT, function() if CK.on then CK.Stop() end end) end
 end
 function CK.Opened(event, who)
@@ -396,7 +396,7 @@ function CK.Report()
   end
   out[#out + 1] = "settings: " .. table.concat(set, ", ")
   out[#out + 1] = ("on: node glow %s, quest glow %s, minimap check %s, box run %s, double-click fishing %s"):format(tostring(GL.settings.nodeGlow or false),
-    tostring(GL.settings.questGlow or false), tostring(GL.settings.nodeSweep or false),
+    tostring(GL.settings.questGlow or false), "gone",
     tostring(GL.LockGuide and GL.LockGuide.Running() ~= nil or false), tostring(GL.settings.fishDouble or false))
   return table.concat(out, "\n")
 end

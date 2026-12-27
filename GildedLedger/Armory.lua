@@ -43,12 +43,9 @@ function AR.Sets()
   return out
 end
 
-AR.STANDING = { [4] = "Friendly", [5] = "Honored", [6] = "Revered", [7] = "Exalted", [8] = "Exalted" }
-function AR.Standing(faction)
-  if not GetFactionInfoByID then return nil end
-  local ok, name, _, standing = pcall(GetFactionInfoByID, faction)
-  if ok and name then return standing end
-end
+AR.NEED = { [4] = "Friendly", [5] = "Honored", [6] = "Revered", [7] = "Exalted" } -- (the list's own numbers: one under the game's)
+AR.STANDING = { [3] = "Unfriendly", [4] = "Neutral",  [5] = "Friendly", [6] = "Honored", [7] = "Revered", [8] = "Exalted" }
+AR.Standing = GL.FactionStanding
 -- the reputations on your side with rewards
 function AR.Reps()
   local out = {}
@@ -56,7 +53,7 @@ function AR.Reps()
     if f.st ~= 0 and (not f.side or f.side == side()) then
       local st = AR.Standing(f.id)
       local can = 0
-      for _, it in ipairs(f.i or {}) do if st and st >= (it[6] or 4) then can = can + 1 end end
+      for _, it in ipairs(f.i or {}) do if st and st - 1 >= (it[6] or 4) then can = can + 1 end end
       out[#out + 1] = { rep = f, standing = st, can = can }
     end
   end

@@ -17,7 +17,7 @@ end
 function Planner:AHCost(id, n)
   local e = GL.Lowest(id)
   -- an old scan (or none): TSM's current lowest price, when TSM is installed
-  if GL.TSM:Prefer(e) then
+  if GL.TSM:Prefer(e, id) then
     local v, from = GL.OutsidePrice(id)
     if v then return v * math.max(n, 0), 0, true, from end
   end

@@ -44,17 +44,22 @@ function Set.Topics()
       "Deals",
       { "alerts", "Tell me about big deals", "A line in chat after a scan when a deal makes at least this much.", data = true,
         num = { get = function() return math.floor((GL.settings.alertProfit or 10000) / 10000) end, set = function(n) GL.settings.alertProfit = n * 10000; dirty() end, unit = "gold" } },
+      { "watchLive", "Price watch: keep looking", "While the auction house is open, looks up your watched items one by one.", btn = { "Watch list", away(function() UI:Show("watch") end) } },
+      { "watchPopup", "Price watch: pop-up", "A window with a buy button when something is at your price. Off: a line in chat.", sub = true },
       { false, "Hide small deals", "Deals that make less than this stay out of the list.",
         num = { get = function() return math.floor((GL.settings.minProfit or 100) / 100) end, set = function(n) GL.settings.minProfit = n * 100; dirty() end, unit = "silver" } },
       "Prices",
       { "tooltips", "Prices in item tooltips", "What an item sells for, what it's worth to a vendor and disenchanted.", data = true },
       { false, "Auction prices from", function() local v = GL.settings.prices or "auto"
-          return not GL.OutsideAvailable() and "No TSM or Auctionator found, so only your own scans are used."
-            or v == "tsm" and "TSM or Auctionator whenever they have a price." or v == "scan" and "Only your own scans." or "Your scan if it's under 30 minutes old, else TSM or Auctionator." end,
+          return v == "tsm" and "TSM, ForeverPrices, Forever Flip or Auctionator when they have one." or v == "scan" and "Only your own scans."
+            or "Your scan while it's fresh, then the newest there is: other players, TSM, Auctionator..." end,
         id = "prices", data = true, cycle = { "prices", { { "auto", "Auto" }, { "tsm", "Addons" }, { "scan", "My scans" } } }, after = function() GL.TSM:Forget(); dirty() end },
+      { "sharePrices", "Share prices with players", function() return GL.Share.Status() end, data = true, after = function() GL.Share.Switch() end },
+      { "priceChat", "Answer price questions in chat", "When someone in your guild or group, or a whisper, says ?price Linen Cloth. Only one Gilded Ledger answers." },
       { false, "Price when I sell", function() return GL.settings.sellPrice == "cheapest" and "1 copper under the cheapest auction, always." or "1 copper under the first big stack, not under a few stragglers." end,
         id = "sellPrice", cycle = { "sellPrice", { { "wall", "Under the wall" }, { "cheapest", "Under cheapest" } } } },
       "Scans",
+      { "fullAuto", "Full scan at the auction house", "Every auction, once in 15 minutes: exact kinds of gear, and real sales. Takes about a minute.", data = true },
       { false, "Items checked closely", "How many items a page-by-page scan looks at in detail (20 to 2000).",
         num = { get = function() return GL.settings.maxDeep end, set = function(n) GL.settings.maxDeep = math.max(20, math.min(n, 2000)); dirty() end, unit = "items" } },
       { false, "Background work", function() local v = GL.settings.perf; return v == "smooth" and "Least lag; scans and lists take longer." or v == "fast" and "Quickest results; can cost frames." or "A little work every frame." end,
@@ -69,6 +74,7 @@ function Set.Topics()
       { "seasonal", "Holiday themes in their season", "Switches to the holiday's theme by itself, and back when it ends.", after = function() Art.Apply() end },
       { "effects", "Theme effects", "Snow, embers, bubbles, hearts, paw prints: whatever fits the theme.", after = function() Art.Apply() end },
       "Window",
+      { "news", "What's new after an update", "A window with the changes, once per version.", btn = { "Show", away(function() GL.NewsWindow.Show() end) } },
       { false, "Window size", "60 to 140 percent.", num = { get = function() return math.floor((GL.settings.scale or 1) * 100 + 0.5) end, set = function(n) if n >= 60 and n <= 140 then UI.SetScale(n) end end, unit = "%" } },
       { "sound", "Window sounds", "Clicks and page turns in Gilded Ledger's windows." },
       { "minimapHide", "Minimap button", "Hidden, it's still /gl.", get = function() return not GL.settings.minimapHide end, set = function() UI:ToggleMinimap() end },
@@ -81,12 +87,15 @@ function Set.Topics()
       { "vendorUI", "My vendor window", "Buy 1, 5 or any amount, search the shelves, buy back. Off: the game's own window." },
       { "qRepair", "Repair at merchants", "Repairs everything when you talk to someone who can." },
       { "qGuildRepair", "Use guild funds when allowed", "Your own gold covers the rest.", sub = true },
+      { "vendorWarn", "Tell me when I sell too cheap", "A line in chat when a vendor got something the auction house pays a lot more for." },
       { "qSellJunk", "Sell junk at merchants", "Grey items, and your junk list: Alt + right-click an item in your bags." },
       { "qRestock", "Restock at merchants", "Buys whatever is missing from this list." },
       { custom = "restock", title = "restock list", h = 62 },
       "Looting",
       { "qQuickLoot", "Loot everything at once", "When the game auto-loots, takes it all in one go." },
       { "lootRolls", "My Need / Greed window", "Says what the item means for you, suggests Need or Greed, and shows everyone's rolls.", btn = { "Show one", away(function() GL.LootRoll.Test() end) } },
+      { "wishFlash", "Wish list: light up the screen", "Gold light round the edges when a wished item is up for a roll.", btn = { "Show me", away(function() GL.Wish.Test() end) } },
+      { "wishSound", "Wish list: sound", "The raid warning sound, once." },
       { "qLootFeed", "Loot feed on screen", "What you pick up floats by, from this quality.", cycle = { "qLootQuality", QUALITY } },
       { "qLootMoney", "Money too", "Coins in the loot feed.", sub = true },
       { "qLootSkills", "Skill-ups too", "Skill points in the loot feed.", sub = true },
@@ -111,11 +120,15 @@ function Set.Topics()
       { "questGlowMobs", "Quest mobs too", "Off: only objects and corpses.", sub = true },
       { "qQuestMarks", "Quest marks on nameplates", "A sword on mobs to kill, a bag on mobs that drop what you need." },
       { "qQuestMarksMine", "Only my own objectives", "Leaves out your group's.", sub = true },
+      { "rareAlert", "Rare monsters nearby", "A sound and a small window with the arrow to it. Once per creature." },
+      { "rareSound", "With a sound", "The raid warning sound.", sub = true },
+      { "bodyArrow", "Arrow back to my body", "When you've released, the arrow shows the way to your body and then goes back to what it was." },
+      { "dungeonRun", "Dungeon run window", "In a dungeon: the time, bosses down, what you looted and your best run.", after = function() GL.DungeonRun.hidden = nil; GL.DungeonRun.Show() end },
       { "qSparkles", "Quest loot sparkles", "The game's own glow on lootable quest items." },
       "Dungeons",
       { "prepWindow", "Dungeon quest window", "While you get ready for a dungeon (Dungeons > Get ready): its quests and what's next.", after = function() GL.Prep:Changed(true) end },
-      { "prepTravel", "Flights and ships on the way", "The way to a dungeon's quests uses the flight paths you know, ships, zeppelins and the tram when that's quicker than walking.", after = function() GL.Prep:Changed(true) end },
-      { "prepHearth", "Hearthstone on the way", "It also says when your hearthstone is the quickest way (only when it saves two minutes or more).", after = function() GL.Prep:Changed(true) end },
+      { "prepTravel", "Flights and ships on the way", "The arrow takes you by the flight paths you know, ships, zeppelins and the tram when that's quicker than walking: box runs, dungeon quests, trainers, everything.", after = function() GL.Way.Forget(); GL.Prep:Changed(true); arrow() end },
+      { "prepHearth", "Hearthstone on the way", "It also says when your hearthstone is the quickest way (only when it saves two minutes or more).", after = function() GL.Way.Forget(); GL.Prep:Changed(true); arrow() end },
       "Class quests",
       { "classQuestTracker", "Class quest tracker", "A small window with your next step.", after = function() GL.ClassQuests.RefreshWindow() end },
       { "classQuestAuto", "Track chains by themselves", "When you reach the level they start at.", sub = true, after = function() GL.ClassQuests:Changed(true) end },
@@ -175,8 +188,7 @@ function Set.Topics()
     { id = "buffs", name = "Buff players", icon = "Spell_Holy_WordFortitude", show = buffer, note = "The buff icon: the next player around you who needs one.",
       { "buffIcon", "Buff icon on screen", "Click it to buff the next player; right-click it for the list.", after = buffs, btn = { "List", away(function() GL.Buffer:Show() end) } },
       { "buffFresh", "Fresh buffs for everyone", "Once nobody is missing one, goes round again so everyone's time starts over.", sub = true, after = buffs },
-      { "buffStrangers", "Players outside my group too", "Found by their nameplates.", sub = true, after = buffs },
-      { "platesPlayers", "Friendly players' nameplates", "The game's own setting: how players outside your group are found.", sub = true, get = function() return GL.Buffer.PlatesOn("players") end, set = function(on) GL.Buffer.SetPlates("players", on) end },
+      { "buffStrangers", "Players outside my group too", "Only while the game's own friendly nameplates are on.", sub = true, after = buffs },
       { "buffSkipPvP", "Skip PvP-flagged players", "Buffing them would flag you.", sub = true, after = buffs },
       { "buffKingsFirst", "Kings first", "When you know it.", sub = true, after = buffs, show = function() return class() == "PALADIN" end },
     },
@@ -185,6 +197,7 @@ function Set.Topics()
       { "qMapPins", "Flight masters, dungeons, books", "Flight paths you lack are red. Click a dungeon for its page." },
       { "qMapTransitions", "Zone exits", "Where a zone meets the next; click one to open that map.", after = function() GL.MapPins.Refresh() end },
       { "qMapTransport", "Boats, zeppelins, tram", "Where they go and when the next one leaves.", after = function() GL.MapPins.Refresh() end },
+      { "boatWindow", "Boat and zeppelin window", "Near a dock or tower: when the next one arrives and leaves.", after = function() GL.BoatWindow.closed = nil; GL.BoatWindow.Check() end },
       { "qMapSkyborne", "Skyborne spots", "Ley Lines (Alliance) or Elemental Convergences (Horde).", after = function() GL.MapPins.Refresh() end },
       { "qZoneLevels", "Level ranges", "The levels a zone is for." },
       { "qMapFog", "Unexplored areas", "Draws the parts you haven't been to, a little darker." },
@@ -197,14 +210,15 @@ function Set.Topics()
     { id = "prof", name = "Professions", icon = "INV_Pick_02", note = "Gathering, crafting and fishing.",
       "Gathering",
       { "nodeGlow", "Glow on the node ahead", "Herbs, ore, skinnable corpses and chests in front of you, with their skill.", btn = { "Looks...", function() GL.NodeGlowUI.Show() end } },
-      { "qMinimapNodes", "Ore and herbs on the minimap", "Nodes seen up lately, or every known spot.", cycle = { "qNodePinMode", { { "seen", "Seen only" }, { "all", "All spots" } } }, after = function() local fn = watch("qMinimapNodes"); if fn then pcall(fn) end end },
       "Crafting",
       { "profCard", "Card under the profession window", "The recipe's cost, sale and profit, and what you're short on." },
       { "craftTimer", "Crafting countdown", "Time left while you craft several.", data = true },
       { "levelSafe", "Buy materials for bad luck", "Enough for 9 leveling runs in 10.", data = true, after = function() if UI.RefreshLevel then UI:RefreshLevel() end end },
       { "levelTips", "Leveling tips in chat", "When the cheapest skill-up changes." },
       { "trackerShown", "Item tracker window", "Counts what you're collecting. Alt-click an item to track it." },
-      { "cdAlerts", "Tell me when a cooldown is ready", "Transmutes, Mooncloth and the like, on every character." },
+      { "cdAlerts", "Tell me when a timed craft is ready", "Arcanite, Mooncloth, the Salt Shaker and the like, on every character." },
+      { "cdPopup", "With a pop-up", "The craft and the character it's ready on. Off: only a line in chat.", sub = true, btn = { "Show one", away(function() GL.Cooldowns.Test() end) } },
+      { "cdSound", "With a sound", "An alarm chime when the pop-up opens.", sub = true },
       "Fishing",
       { "fishBar", "Fishing bar when I hold a pole", "Cast and lure buttons, your skill and what the catch is worth.", after = function() GL.Fishing.Update() end },
       { "fishSound", "Louder splashes", "Effects up, music down while the bar is open; your volumes come back after.",
@@ -234,9 +248,6 @@ function Set.Topics()
       { "qClassColors", "Class colours on health bars", "On the player, target and party frames." },
       { "qMaxZoom", "Further camera zoom", "As far out as the game allows." },
       { "qCollector", "Collect minimap buttons", "Other addons' buttons go into one bar behind a small button." },
-      "Nameplates",
-      { "platesPlayers", "Friendly players", "Name and health over every friendly player. The buff icon uses it to find people outside your group.", get = function() return GL.Buffer.PlatesOn("players") end, set = function(on) GL.Buffer.SetPlates("players", on) end },
-      { "platesNpcs", "Friendly NPCs", "The same over friendly NPCs.", get = function() return GL.Buffer.PlatesOn("npcs") end, set = function(on) GL.Buffer.SetPlates("npcs", on) end },
       "If something's in the wrong place",
       { false, "Gilded Ledger's windows", "Puts every moved or resized one back.", btn = { "Put back", function() GL.Screen.ResetWindows() end } },
       { false, "Diagnostics", "A report to copy if something goes wrong.", btn = { "Run", function() GL.Diag:Run() end } },
@@ -585,11 +596,9 @@ function UI:ToggleHelpers() open(self, "loot") end
 GL:On("THEME_CHANGED", function() local p = UI.settingsPanel; if p and p.shade:IsShown() then UI:RefreshSettings() end end)
 -- shift-clicking an item or spell while the restock or buff box has focus puts its link there
 GL:On("READY", function()
-  if hooksecurefunc and rawget(_G, "ChatEdit_InsertLink") then
-    hooksecurefunc("ChatEdit_InsertLink", function(link)
-      local p = UI.settingsPanel
-      if not (p and p.shade:IsShown()) then return end
-      for _, f in pairs(p.custom) do if f:IsShown() and f.name:HasFocus() then f.name:SetText(link); f.name.hint:Hide() end end
-    end)
-  end
+  GL.OnLinkClick(function(link)
+    local p = UI.settingsPanel
+    if not (p and p.shade:IsShown()) then return end
+    for _, f in pairs(p.custom) do if f:IsShown() and f.name:HasFocus() then f.name:SetText(link); f.name.hint:Hide() end end
+  end)
 end)

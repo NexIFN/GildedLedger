@@ -57,7 +57,7 @@ function UI.BuildArmory(page)
     r.right = text(r, 11, C.text, "RIGHT"); r.right:SetPoint("RIGHT", -10, 0); r.right:SetWidth(150)
     r:SetScript("OnClick", function(self)
       local link = self.d and select(2, GL.ItemInfo(self.d.id))
-      if IsShiftKeyDown() and link and ChatEdit_InsertLink then ChatEdit_InsertLink(link)
+      if IsShiftKeyDown() and link then GL.InsertLink(link)
       elseif IsControlKeyDown() and link and DressUpItemLink then DressUpItemLink(link)
       elseif self.d and self.d.ah and kit.findInAH then kit.findInAH(GL.ItemName(self.d.id)) end
     end)
@@ -111,7 +111,7 @@ function UI:RefreshArmory(keep)
   elseif st.mode == "reps" then
     local reps = AR.Reps()
     for _, r in ipairs(reps) do
-      left[#left + 1] = { key = r.rep.id, name = r.rep.n, sub = r.standing and (AR.STANDING[r.standing] or (r.standing <= 3 and "Unfriendly" or "Neutral")) or "not met yet",
+      left[#left + 1] = { key = r.rep.id, name = r.rep.n, sub = r.standing and (AR.STANDING[r.standing] or "Hostile") or "not met yet",
         n = ("%d / %d"):format(r.can, #(r.rep.i or {})), r = r }
     end
     local pick
@@ -131,10 +131,10 @@ function UI:RefreshArmory(keep)
       for _, it in ipairs(f.i or {}) do sorted[#sorted + 1] = it end
       table.sort(sorted, function(a, b) if (a[6] or 0) ~= (b[6] or 0) then return (a[6] or 0) < (b[6] or 0) end return a[2] < b[2] end)
       for _, it in ipairs(sorted) do
-        local ok = my and my >= (it[6] or 4)
+        local ok = my and my - 1 >= (it[6] or 4)
         items[#items + 1] = { id = it[1], name = qcol(it[4]) .. it[2] .. "|r", icon = iconOf(it),
           sub = (it[3] and (it[3] .. "  -  ") or "") .. (it[7] or ""),
-          right = (ok and "|cff73e68c%s|r" or "|cffb39e7d%s|r"):format(AR.STANDING[it[6] or 4] or "?") }
+          right = (ok and "|cff73e68c%s|r" or "|cffb39e7d%s|r"):format(AR.NEED[it[6] or 4] or "?") }
       end
     end
   else

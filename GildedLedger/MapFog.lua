@@ -83,10 +83,6 @@ function MF.Refresh()
 end
 
 GL:On("READY", function()
-  local m = rawget(_G, "WorldMapFrame")
-  if not m then return end
-  m:HookScript("OnShow", MF.Refresh)
-  m:HookScript("OnHide", MF.HideAll)
-  if m.OnMapChanged and hooksecurefunc then hooksecurefunc(m, "OnMapChanged", MF.Refresh) end
+  GL.OnWorldMap({ show = MF.Refresh, hide = MF.HideAll, map = MF.Refresh })
 end)
 Q.OnChange("qMapFog", MF.Refresh)

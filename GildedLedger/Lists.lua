@@ -89,7 +89,8 @@ function Lists:Alts(id)
   for key, inv in pairs(GL.db.inv or {}) do
     if key ~= me and inv.faction == faction() and (inv.counts[id] or 0) > 0 then
       total = total + inv.counts[id]
-      who[#who + 1] = { name = key:match("^[^-]+"), n = inv.counts[id] }
+      local c = GL.Chars and GL.Chars:All()[key]
+      who[#who + 1] = { name = c and c.name or key:match("^[^-]+"), n = inv.counts[id] }
     end
   end
   return total, who
@@ -101,7 +102,7 @@ GL:On("BAG_UPDATE_DELAYED", function()
   pending = true
   C_Timer.After(3, function() pending = false; Lists:Snapshot(); GL:Fire("LIST_CHANGED") end)
 end)
-GL:On("PLAYER_LOGOUT", function() Lists:Snapshot() end)
+-- (not at logout: the bags can already read empty then, and an alt's materials would be forgotten)
 
 -- ---------------------------------------------------------------- the plan
 function Lists:Plan()

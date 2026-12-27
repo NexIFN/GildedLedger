@@ -493,7 +493,8 @@ NG.BOX_IDS = { [179486] = "Battered Footlocker", [179488] = "Battered Footlocker
   [179487] = "Waterlogged Footlocker", [179489] = "Waterlogged Footlocker", [179491] = "Waterlogged Footlocker",
   [179492] = "Dented Footlocker", [179494] = "Dented Footlocker", [179496] = "Dented Footlocker",
   [179493] = "Mossy Footlocker", [179497] = "Mossy Footlocker", [179498] = "Scarlet Footlocker",
-  [123330] = "Buccaneer's Strongbox", [123331] = "Buccaneer's Strongbox", [123332] = "Buccaneer's Strongbox", [123333] = "Buccaneer's Strongbox" }
+  [123330] = "Buccaneer's Strongbox", [123331] = "Buccaneer's Strongbox", [123332] = "Buccaneer's Strongbox", [123333] = "Buccaneer's Strongbox",
+  [178244] = "Practice Lockbox", [178245] = "Practice Lockbox", [178246] = "Practice Lockbox" }
 local function softState()
   local st = {}
   local okE, ex = pcall(UnitExists, "softinteract")
@@ -521,7 +522,7 @@ local function boxInfo(st)
   if not (LG and runOn()) then return nil end
   local name = st.name
   if (not name or name == "") and st.id then name = NG.BOX_IDS[st.id] end
-  local need = name and LG.BoxInfo(name)
+  local need = name and LG.BoxInfo(name, st.id)
   if need then return { kind = "lock", name = name, need = need, skill = LG.Skill() } end
   -- nothing readable, but something is targeted and you stand at the arrow's box
   if not name and st.exists ~= "no" and (st.nameHidden or st.guidHidden or st.exists == "hidden") then
@@ -545,8 +546,6 @@ function NG.Update()
   NG.Note(st, info, plate)
   if not (info and plate) then NG.Hide(); NG.noPlate = info ~= nil and plate == nil; return end
   NG.noPlate = false
-  -- it's up: the minimap shows it as seen
-  if (info.kind == "Mining" or info.kind == "Herbalism") and GL.GatherPins then pcall(GL.GatherPins.SightedHere, info.name, 20, "glow") end
   local guid = st.guid
   if guid ~= lastGUID or not guid then
     if guid ~= lastGUID and GL.settings.nodeGlowSound and PlaySound and info.kind ~= "lock" then pcall(PlaySound, SOUNDKIT and SOUNDKIT.MAP_PING or 3175) end
@@ -676,7 +675,7 @@ function NG.Apply()
   NG.Update()
 end
 -- 2.62.0: with SoftTargetNameplateInteract the game puts a nameplate on the object it picks out (a quest crate, a
--- herb), and with friendly nameplates on (the buff helper's button) on every NPC. A nameplate takes the mouse click,
+-- herb), and with friendly nameplates on (the game's own setting) on every NPC. A nameplate takes the mouse click,
 -- so the crate or NPC under it couldn't be clicked. While we need either, friendly nameplates are click-through;
 -- your own setting comes back when nothing of ours needs it. (Our glows never take the mouse themselves.)
 -- 2.66.0: Forever does this with hit test insets (C_NamePlateManager); the function used before isn't in its client.
@@ -764,7 +763,7 @@ function NG.Toggle(on)
   NG.Apply()
   if on then
     local ok, missing = NG.Supported()
-    GL:Print(ok and "Node glow on. The game's Interact Key picks the node in front of you; it glows. Turning it off (Professions > Gathering, or Home > Tools) puts your settings back."
+    GL:Print(ok and "Node glow on. The game's Interact Key picks the node in front of you; it glows. Turning it off (Professions > Gathering, or Tools) puts your settings back."
       or ("Your game has no %s setting, so the node can't get a nameplate to glow on."):format(missing))
   elseif GL.settings.questGlow then GL:Print("Node glow off (the quest glow is still on).")
   else GL:Print("Node glow off; your game settings are back as they were.") end

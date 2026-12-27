@@ -3,9 +3,8 @@
 -- Free software under the GNU General Public License, version 3 or (at your option) any later version.
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
 -- Things to collect: Library Books, Tarnished Undermine Reals and Merchant's Favor.
--- Nothing here is a copied list: the books are found in Questie's database (the librarian's quests and where each book
--- lies), and the Reals and the Favor are learned as you play (which bosses give Reals, what the rewards cost, what each
--- crate is worth and which bundles it takes).
+-- The books and the bosses that give Reals are in Data\WorldTab.lua; what the rewards really cost, what each crate is worth
+-- and which bundles it takes are learned as you play.
 local _, GL = ...
 local Q = GL.QoL
 local Nav = GL.Nav
@@ -14,7 +13,6 @@ local CO = {}
 GL.Collect = CO
 GL.Register("QUEST_TURNED_IN", "CURRENCY_DISPLAY_UPDATE", "LOOT_READY")
 
-local function lib() return Src and Src.Lib and Src.Lib() end
 local function done(q) return q and C_QuestLog and C_QuestLog.IsQuestFlaggedCompleted and C_QuestLog.IsQuestFlaggedCompleted(q) or false end
 local function npcOf(guid)
   guid = Q.Plain(guid)
@@ -31,72 +29,25 @@ end
 CO.Today = today
 
 -- ================================================================== Library Books
--- The librarian is whoever takes "Friend of the Library"; every other quest of theirs that asks for one item is a book.
+-- 2.92.0: the 39 books are built in (Data\WorldTab.lua), with where each lies, so the page works without Questie.
 function CO.Books(cb)
-  if CO.books then if cb then cb(CO.books) end; return end
-  CO.waiting = CO.waiting or {}
-  if cb then CO.waiting[#CO.waiting + 1] = cb end
-  if CO.building then return end
-  local L = lib()
-  local function finish(list)
-    CO.books, CO.building = list, nil
-    local w = CO.waiting or {}; CO.waiting = nil
-    for _, f in ipairs(w) do f(list) end
-  end
-  if not (L and L.Quest and L.Quest.GetAllIds) then CO.noDB = true; finish({}); return end
-  CO.building = true
-  local get = Src.Get
-  GL.Run("books", function()
-    local ok, ids = pcall(L.Quest.GetAllIds, true)
-    ids = ok and type(ids) == "table" and ids or {}
-    local librarians, tiers = {}, {}
-    for id in pairs(ids) do
-      GL.Yield()
-      local name = get("Quest", id, "name")
-      if type(name) == "string" and name:find("Friend of the Library", 1, true) then
-        tiers[#tiers + 1] = id
-        for _, key in ipairs({ "finishedBy", "startedBy" }) do
-          local by = get("Quest", id, key)
-          for _, npc in ipairs(type(by) == "table" and type(by[1]) == "table" and by[1] or {}) do librarians[npc] = true end
-        end
-      end
-    end
-    local isTier = {}
-    for _, t in ipairs(tiers) do isTier[t] = true end
+  if not CO.books then
     local list = {}
-    if next(librarians) then
-      for id in pairs(ids) do
-        GL.Yield()
-        if not isTier[id] then
-          local by = get("Quest", id, "finishedBy")
-          local mine = false
-          for _, npc in ipairs(type(by) == "table" and type(by[1]) == "table" and by[1] or {}) do if librarians[npc] then mine = true end end
-          if mine then
-            local obj = get("Quest", id, "objectives")
-            local items = type(obj) == "table" and obj[3]
-            if type(items) == "table" and #items == 1 then
-              local item = type(items[1]) == "table" and items[1][1] or items[1]
-              local book = { quest = id, item = item, name = get("Item", item, "name") or get("Quest", id, "name") or ("Book " .. id) }
-              -- where it lies: the objects it drops from, or the creatures
-              local points = {}
-              for _, o in ipairs(get("Item", item, "objectDrops") or {}) do
-                for _, p in ipairs(Nav.Points("object", o, book.name)) do points[#points + 1] = p end
-              end
-              for _, n in ipairs(get("Item", item, "npcDrops") or {}) do
-                for _, p in ipairs(Nav.Points("npc", n, book.name)) do points[#points + 1] = p end
-              end
-              book.points = points
-              book.zone = points[1] and Nav.MapName(points[1]) or nil
-              list[#list + 1] = book
-            end
-          end
-        end
-      end
+    for _, b in ipairs(GL.LIBRARY or {}) do
+      local book = { quest = b[1], item = b[2], name = b[3], level = b[4], where = b[5], points = {} }
+      for _, p in ipairs(b[6]) do book.points[#book.points + 1] = { map = p[1], x = p[2] / 100, y = p[3] / 100, label = b[3] } end
+      book.zone = book.points[1] and Nav.MapName(book.points[1]) or nil
+      list[#list + 1] = book
     end
-    table.sort(list, function(a, b) if (a.zone or "~") ~= (b.zone or "~") then return (a.zone or "~") < (b.zone or "~") end return a.name < b.name end)
-    list.tiers = tiers
-    finish(list)
-  end)
+    CO.books = list
+  end
+  if cb then cb(CO.books) end
+end
+-- who takes a book on your side: the last eight go to the librarian's neighbour
+function CO.Librarian(b)
+  local l = GL.LIBRARIANS and GL.LIBRARIANS[UnitFactionGroup and UnitFactionGroup("player") == "Horde" and "H" or "A"]
+  l = l and l[b and b.level == 60 and 2 or 1]
+  if l then return l[2], { map = l[3], x = l[4] / 100, y = l[5] / 100, label = l[2] } end
 end
 -- "done" (turned in), "bags" (have it), "missing"
 function CO.BookState(b)
@@ -119,7 +70,7 @@ function CO.GoTo(name, points, text)
   GL:Fire("TRIP_CHANGED")
   local p = Nav.Nearest(points)
   local where = p and Nav.MapName(p)
-  GL:Print(("Heading to %s%s."):format(name, where and (" in " .. where) or ""))
+  GL:Print(("Heading to %s%s."):format(name, where and where ~= name and (" in " .. where) or ""))
 end
 
 -- a book nearby: one line in chat, once per book per session
@@ -164,7 +115,21 @@ local function myReals()
   return d
 end
 CO.RealsData, CO.MyReals = reals, myReals
-function CO.RealCount() return GL.Owned(CO.REAL) end
+CO.REAL_CURRENCY = 3469
+-- 2.92.0: Reals are in the currency tab (guides disagree on whether they were ever an item, so both count). -> how many, the most you can hold
+local function isReal(name) return type(name) == "string" and name:find("Undermine Real", 1, true) ~= nil end
+function CO.RealCount()
+  local n, cap = GL.Owned(CO.REAL), nil
+  local C = rawget(_G, "C_CurrencyInfo")
+  if C and C.GetCurrencyInfo then
+    local ok, info = pcall(C.GetCurrencyInfo, CO.REAL_CURRENCY)
+    if ok and type(info) == "table" and isReal(info.name) then
+      n = math.max(n, info.quantity or 0)
+      if type(info.maxQuantity) == "number" and info.maxQuantity > 0 then cap = info.maxQuantity end
+    end
+  end
+  return n, cap
+end
 
 local lastSeen
 local function countReals()
@@ -186,13 +151,14 @@ local function countReals()
   lastSeen = n
 end
 GL:On("BAG_UPDATE_DELAYED", countReals)
+GL:On("CURRENCY_DISPLAY_UPDATE", countReals)
 GL:On("READY", function() C_Timer.After(3, function() lastSeen = CO.RealCount() end) end)
 -- the loot window names the corpse a Real came from
 GL:On("LOOT_READY", function()
   if not (GetNumLootItems and GetLootSlotLink) then return end
   for slot = 1, GetNumLootItems() or 0 do
     local link = Q.Plain(GetLootSlotLink(slot))
-    if type(link) == "string" and link:find("item:" .. CO.REAL .. ":", 1, true) then
+    if type(link) == "string" and (link:find("item:" .. CO.REAL .. ":", 1, true) or link:find("currency:" .. CO.REAL_CURRENCY, 1, true) or isReal(link)) then
       local guid = GetLootSourceInfo and (GetLootSourceInfo(slot))
       local npc = npcOf(guid)
       if npc then
@@ -222,7 +188,7 @@ function CO.ReadMerchant()
       local _, value, link, name = GetMerchantItemCostItem(i, k)
       link, name = Q.Plain(link), Q.Plain(name)
       if type(value) == "number" and value > 0 then
-        if type(link) == "string" and link:find("item:" .. CO.REAL .. ":", 1, true) then
+        if type(link) == "string" and link:find("item:" .. CO.REAL .. ":", 1, true) or isReal(name) then
           r.costs[id] = value; r.vendor = { id = vendor, name = vendorName }; changed = true
         elseif name == CO.FAVOR then
           f.rewards[id] = { cost = value, vendor = vendorName }; changed = true

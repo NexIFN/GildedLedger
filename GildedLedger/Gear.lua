@@ -92,14 +92,7 @@ function Gear.MySpec(class)
   local c = GL.GEAR_WEIGHTS and GL.GEAR_WEIGHTS[class]
   if not c then return nil end
   local best, bestN = nil, 0
-  if GetTalentTabInfo then
-    for i = 1, 3 do
-      local r = { pcall(GetTalentTabInfo, i) }
-      -- classic: name, icon, points; later clients: id, name, description, icon, points
-      local n = r[1] and tonumber(type(r[2]) == "number" and r[6] or r[4]) or 0
-      if n > bestN then best, bestN = i, n end
-    end
-  end
+  if class == Gear.PlayerClass() then best = GL.MainTree() end
   if not best and GL.Talents and GL.Talents.Plan then
     local T = GL.Talents
     local ok, lay = pcall(T.Load, T.MyClass and T.MyClass())
@@ -437,7 +430,7 @@ GL:On("RECIPES_CHANGED", function() Gear.dirty = true end)
 GL:On("PLAYER_EQUIPMENT_CHANGED", function() Gear.dirty = true end)
 
 -- Play-style filters (Best in Slot > Filters)
-local function dungeonDrop(s) return s.kind == "Drop" and s.zoneId and GL.Nav and GL.Nav.IsDungeon(s.zoneId) end
+local function dungeonDrop(s) return s.kind == "Drop" and (s.dungeon or s.zoneId and GL.Nav and GL.Nav.IsDungeon(s.zoneId)) and true end
 Gear.DungeonDrop = dungeonDrop
 function Gear.Allowed(s)
   local set = GL.settings
@@ -559,7 +552,7 @@ function Gear:Rank(class, level, role, kind)
       local loc = instant(c.id) or (rec and rec.inv)
       local name, link, quality, ilvl, minLevel = getInfo(c.link or c.id)
       local qdb = Src and Src.items and Src.items[c.id]
-      if not name and rec then
+      if not name and rec and not rec.live then
         -- the game hasn't sent it yet, but the database knows its stats: ranked for real straight away
         if (rec.req or 0) <= level + ahead then
           local score, how = Gear.ItemScore(c.id, nil, weights, level, class)

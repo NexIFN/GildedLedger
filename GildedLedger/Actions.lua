@@ -40,6 +40,9 @@ local function slots()
 end
 
 -- the text lines of a bag item's tooltip
+-- (2.84.0) an item whose tooltip was read and says nothing about a lock never will: only lockboxes are read again. Reading
+-- every item's tooltip after every ability you used was a hitch each time.
+local noLock = {}
 local scanTip
 local function tipLines(bag, slot)
   local lines = {}
@@ -182,11 +185,7 @@ local function slotKey(d) return d.bag .. ":" .. d.slot .. ":" .. d.id end
 
 local function lockpickSkill()
   if GL.LockGuide then local n = GL.LockGuide.Skill(); if n and n > 0 then return n end end
-  if not (GetNumSkillLines and GetSkillLineInfo) then return end
-  for i = 1, GetNumSkillLines() do
-    local name, _, _, rank = GetSkillLineInfo(i)
-    if name == "Lockpicking" then return rank end
-  end
+  return (GL.SkillLine(633))
 end
 
 function Pick:Scan()
@@ -194,6 +193,7 @@ function Pick:Scan()
   GL.db.lockboxes = learned
   for _, s in ipairs(slots()) do
     local id, info = s.info.itemID, s.info
+    if not noLock[id] then
     local lines = tipLines(s.bag, s.slot)
     local word = LOCKED or "Locked"
     local isLocked, need, readable = false, nil, #lines > 0
@@ -216,6 +216,7 @@ function Pick:Scan()
       -- the button cast Pick Lock on it again and get stuck)
       if picked or (not isLocked and clearlyOpen) then unlocked[#unlocked + 1] = d
       else d.locked = true; locked[#locked + 1] = d end
+    elseif #lines > 1 then noLock[id] = true end
     end
   end
   table.sort(locked, function(a, b)
@@ -358,7 +359,7 @@ function Bag:Show()
       r:SetScript("OnClick", function(self)
         if self.d and not combat() then
           GL.db.deKeep[self.d.id] = true
-          GL:Print(self.d.name .. " will be kept. Home > Tools clears the keep list.")
+          GL:Print(self.d.name .. " will be kept. Tools clears the keep list.")
           Bag:Update()
         end
       end)
@@ -422,7 +423,7 @@ local function nudge(key)
     GameTooltip:AddLine(key == "pick" and ("%d lockbox%s to open"):format(who.nudgeCount or 0, (who.nudgeCount or 0) == 1 and "" or "es")
       or ("%d item%s to disenchant"):format(who.nudgeCount or 0, (who.nudgeCount or 0) == 1 and "" or "s"), 1, 0.82, 0.3)
     GameTooltip:AddLine("Click: open the window.  Right-click: hide until more come.  Drag: move.", 1, 1, 1, true)
-    GameTooltip:AddLine("Change what happens in Settings or on Home > Tools.", 0.6, 0.6, 0.6, true)
+    GameTooltip:AddLine("Change what happens in Settings or on Tools.", 0.6, 0.6, 0.6, true)
     GameTooltip:Show()
   end)
   b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -445,11 +446,18 @@ end
 
 -- ---------------------------------------------------------------- keeping them current
 local queued = false
+local later = false
 local function refresh()
   if queued then return end
+  -- in combat nothing here can be clicked: one look when it ends (2.84.0)
+  local open = Pick.panel and Pick.panel:IsShown() or Bag.panel and Bag.panel:IsShown()
+  if combat() then later = true; if not open then return end end
+  -- nobody to do it for: no Pick Lock, no Disenchant, no window open
+  if not canPick() and not knows(DISENCHANT) and not open and not next(Actions.nudges or {}) then return end
   queued = true
   C_Timer.After(0.3, function()
     queued = false
+    if combat() then later = true; Pick:Update(); Bag:Update() return end
     Pick:Update(); Bag:Update()
     -- how much work there is, for the small buttons
     Pick.nudgeCount = canPick() and #Pick:Scan() or 0
@@ -470,6 +478,7 @@ local function refresh()
   end)
 end
 GL:On("BAG_UPDATE_DELAYED", refresh)
+GL:On("PLAYER_REGEN_ENABLED", function() if later then later = false; refresh() end end)
 GL.Register("ITEM_LOCK_CHANGED", "LOOT_CLOSED", "UNIT_SPELLCAST_FAILED", "UI_ERROR_MESSAGE")
 GL:On("ITEM_LOCK_CHANGED", refresh)
 GL:On("LOOT_CLOSED", refresh)
@@ -503,6 +512,10 @@ GL:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
     Pick.choice = nil
   end
   if Actions.lastClick then Actions.lastClick.counted = true end -- it worked
+  -- (2.84.0) only after a cast that has to do with bags: these two, or a click on one of the buttons just before
+  local name = spellID and spellName(spellID)
+  if spellID and not (spellID == PICK_LOCK or spellID == DISENCHANT or name and (name == spellName(PICK_LOCK) or name == spellName(DISENCHANT))
+    or Actions.lastClick and GetTime() - (Actions.lastClick.t or 0) < 5) then return end
   refresh()
   -- and once more a moment later: the bags and tooltips catch up after the cast, not with it
   C_Timer.After(1.2, refresh)

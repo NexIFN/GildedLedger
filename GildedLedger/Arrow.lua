@@ -35,7 +35,7 @@ local function build()
       else GL.UI:Show("dungeons"); GL.UI.ShowPrep(Arrow.hunt.name) end
     elseif button == "LeftButton" and Arrow.hunt and Arrow.hunt.classQuest then GL.UI:Show("classquests")
     elseif button == "RightButton" and Arrow.hunt and Arrow.hunt.classQuest then GL.ClassQuests:Follow(nil); GL:Print("The arrow stopped following the class quest. Click a chain on the tracker to follow it again.")
-    elseif button == "RightButton" then GL.settings.arrow = false; Arrow:Refresh(); GL:Print("Arrow hidden. Settings or Home > Tools bring it back.")
+    elseif button == "RightButton" then GL.settings.arrow = false; Arrow:Refresh(); GL:Print("Arrow hidden. Settings or Tools bring it back.")
     else GL.UI:ShowHunts() end
   end)
   local pos = GL.db.arrowPos
@@ -84,6 +84,16 @@ function Arrow:Refresh()
   elseif cq then h, text, step = cq, cqText, cqStep
   elseif h then text, step = GL.Hunts:Now(h) end
   if type(step) ~= "table" then step = nil end
+  -- far away: the flight, ship or hearthstone that gets you there first (the dungeon quests bring their own)
+  if GL.Way then
+    local t2, s2
+    if step and not pq then
+      local ok, a, b = pcall(GL.Way.For, step.points, trip and trip.title == "lockpicking" and trip.stop and "Pick the boxes at " .. (trip.name or "the spot") or text)
+      if ok then t2, s2 = a, b elseif GL.LogError then GL.LogError("way: " .. tostring(a)) end
+    else GL.Way.points, GL.Way.now = nil, nil end
+    if s2 then text, step = t2, s2 end
+    GL.Way.Shown()
+  end
   self.hunt, self.step = h, step
   self.points = step and step.points or nil
   self.target = self.points and Nav.Nearest(self.points) or nil

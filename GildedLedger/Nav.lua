@@ -258,10 +258,7 @@ function Nav.Pin(p, title)
     pcall(function()
       if not C_Map.CanSetUserWaypointOnMap or C_Map.CanSetUserWaypointOnMap(p.map) then
         C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(p.map, p.x, p.y))
-        -- 1.60.2: super-tracking is refused where the game hides positions (instances); the pin stays either way
-        if C_SuperTrack and C_SuperTrack.SetSuperTrackedUserWaypoint and not (IsInInstance and IsInInstance()) then
-          pcall(C_SuperTrack.SetSuperTrackedUserWaypoint, true)
-        end
+        -- (not super-tracked: that runs the map's own pin code as ours, and the game then blocks its pins in combat)
       end
     end)
   end
@@ -288,10 +285,5 @@ function Nav.ShowOnMap(p, title)
   p.map = p.map or Nav.MapFor(p.area)
   if not p.map then return end
   Nav.Pin(p, title)
-  if InCombatLockdown and InCombatLockdown() then return end
-  if OpenWorldMap then pcall(OpenWorldMap, p.map)
-  elseif WorldMapFrame then
-    if ShowUIPanel then pcall(ShowUIPanel, WorldMapFrame) else WorldMapFrame:Show() end
-    if WorldMapFrame.SetMapID then pcall(WorldMapFrame.SetMapID, WorldMapFrame, p.map) end
-  end
+  GL.ShowMap(p.map)
 end

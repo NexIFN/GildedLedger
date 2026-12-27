@@ -7,6 +7,14 @@ _G.GildedLedger = GL
 
 GL.defaults = { cut = 5, minProfit = 100, maxDeep = 200, useOwned = true, craftParts = true, levelMode = "cheapest", flightTimer = true, levelSellBack = true, levelTips = true, levelSafe = true, craftTimer = true, nodeTips = true, smelt = false, minimapAngle = 220, minimapHide = false, sound = true, tooltips = true, alerts = true, alertProfit = 10000, theme = "gilded", seasonal = true, effects = true, knownOnly = false, profitableOnly = false, canCraft = false, skillUps = false, useAlts = true, perf = "balanced", prices = "auto", sellTo = "ah", arrow = true, mapPin = true, tomtom = false, arrowScale = 1, gearNoDungeon = false, gearDungeonOnly = false, gearBuyable = false, gearZone = false }
 GL.listeners = {}
+-- 2.95.0: what the addon keeps about one of the game's own frames is kept here, never written on the frame: a field of ours on a
+-- protected frame can make the game refuse a click on it. Gone with the frame.
+local notes = setmetatable({}, { __mode = "k" })
+function GL.Own(frame)
+  local t = notes[frame]
+  if not t then t = {}; notes[frame] = t end
+  return t
+end
 
 function GL:On(msg, fn) self.listeners[msg] = self.listeners[msg] or {}; table.insert(self.listeners[msg], fn) end
 -- Every listener runs fenced: one that fails (the Forever client hands out "secret" values in combat that can't be
@@ -21,6 +29,16 @@ local function charge(book, name, ms)
   if ms > e.worst then e.worst = ms end
 end
 GL.CpuCharge = charge
+-- something that runs by itself every so often, timed for /gl cpu (2.84.0): GL.Timed("name", fn)
+function GL.Timed(name, fn)
+  return function(...)
+    local clock = debugprofilestop
+    if not clock then return fn(...) end
+    local t0 = clock()
+    fn(...)
+    charge(GL.cpu.events, name, clock() - t0)
+  end
+end
 function GL:Fire(msg, ...)
   local list = self.listeners[msg]
   if not list then return end
@@ -589,21 +607,42 @@ function GL.Lowest(id)
   local e = items[tostring(id)]
   if e then return e end
   local idx = GL.idIndex
+  -- (2.84.0) on screen with a big list: the one from before answers, and the new one is made in the background. Hovering an
+  -- item after a scan or a purchase stopped the game for 20 to 40 ms while 25,000 prices were sorted through
+  if idx and idx.n > 2000 and (idx.items ~= items or idx.stale) and not coroutine.running() then
+    if not GL.jobs.priceindex and (GetTime() - idx.built > 30 or GL.Scanner.state == "idle") then GL.Run("priceindex", function() GL.Lowest(0) end, true) end
+    return idx.map[id]
+  end
   -- rebuilt after new prices, but at most every 30 seconds while a scan keeps adding them
   if not idx or idx.items ~= items or (idx.stale and (GetTime() - idx.built > 30 or GL.Scanner.state == "idle")) then
-    idx = { items = items, map = {}, built = GetTime() }
+    idx = { items = items, map = {}, kinds = {}, built = GetTime() }
     -- listed first, so a background job can pause between them (15,000 items took ~15 ms at once)
     local list = GL.ListOf(items, true)
+    idx.n = #list
     for n, v in ipairs(list) do
       if n % 200 == 0 then GL.Yield() end
       local best = idx.map[v.itemID]
       if v.min and (not best or v.min < best.min) then idx.map[v.itemID] = v end
+      if v.itemSuffix then
+        local k = idx.kinds[v.itemID]
+        if k then k[#k + 1] = v else idx.kinds[v.itemID] = { v } end
+      end
     end
     GL.idIndex = idx
   end
   return idx.map[id]
 end
-GL:On("DATA_CHANGED", function() if GL.idIndex then GL.idIndex.stale = true end; GL.keyIndex = nil end)
+-- its listings by random ending ("of the Bear"): every entry that has one
+function GL.Kinds(id) GL.Lowest(id); return GL.idIndex and GL.idIndex.kinds and GL.idIndex.kinds[id] or {} end
+GL:On("READY", function() C_Timer.After(12, function() GL.Run("priceindex", function()
+  -- (the lists item tooltips look things up in, made a little at a time instead of all at once at the first tooltip)
+  if not GL.idIndex then GL.Lowest(0) end
+  if GL.MarketInfo and GL.settings.tooltips ~= false then GL.MarketInfo:UsedIn(0) end
+end, true) end) end)
+GL:On("DATA_CHANGED", function(what)
+  if GL.idIndex then GL.idIndex.stale = true end
+  if what ~= "one" then GL.keyIndex = nil end -- (one item's price: its key is the same as before)
+end)
 
 -- The market key an entry is stored under (gear variants have keys GL.Key can't rebuild).
 function GL.KeyOf(e)
@@ -709,7 +748,7 @@ function GL.CpuText()
   local m = GL.db and GL:Market()
   local n = 0
   for _ in pairs(m and m.items or {}) do n = n + 1 end
-  add(("Gilded Ledger %s - time used over the last %d min (Reset on Home > Tools starts again)"):format(version, math.floor(mins + 0.5)))
+  add(("Gilded Ledger %s - time used over the last %d min (Reset on Tools starts again)"):format(version, math.floor(mins + 0.5)))
   add(("Game %s.%s (%s) | background work: %s | frame rate now: %d | scanner: %s | market: %d items | waiting on %d item loads"):format(
     tostring(version_ or "?"), tostring(build or "?"), tostring(iface or "?"), GL.settings and GL.settings.perf or "balanced",
     math.floor((GetFramerate and GetFramerate() or 0) + 0.5), GL.Scanner and GL.Scanner.state or "?", n, GL.waitingCount or 0))
@@ -735,7 +774,7 @@ function GL.CpuReport()
   local text = GL.CpuText()
   if GL.Diag and GL.Diag.Show then
     GL.Diag:Show(text, "Gilded Ledger CPU use")
-    GL:Print("CPU report open - press Ctrl+C to copy it. Reset on Home > Tools starts counting again.")
+    GL:Print("CPU report open - press Ctrl+C to copy it. Reset on Tools starts counting again.")
   else
     for line in (text .. "\n"):gmatch("(.-)\n") do print(line) end
   end
@@ -759,6 +798,8 @@ SlashCmdList.GILDEDLEDGER = function(msg)
   elseif msg == "pl" or msg == "lockpick" or msg == "pick" or msg == "boxes" then GL.Actions.Pick:Toggle()
   elseif msg == "de" or msg == "debags" or msg == "de bags" then GL.Actions.Disenchant:Toggle()
   elseif msg == "buff" or msg == "buffs" then GL.Buffer.ToggleIcon()
+  elseif msg == "wish" or msg == "wishlist" or msg:match("^wish ") then GL.Wish.Slash(msg:match("^wish%s+(.*)$"))
+  elseif msg == "bislist" or msg == "bis list" or msg == "bis lists" or msg == "preraid" then GL.UI:Show("bislists")
   elseif msg == "rolls" or msg == "roll" or msg:match("^rolls? ") then GL.LootRoll.Slash(msg:match("^rolls?%s+(.*)$"))
   elseif msg == "buff list" or msg == "buffs list" then GL.Buffer:Toggle()
   elseif msg == "gather" or msg == "gathering" then GL.UI:Show("gathering")
@@ -767,17 +808,27 @@ SlashCmdList.GILDEDLEDGER = function(msg)
   elseif msg:match("^layout") then GL.Layout.Slash(msg:match("^layout%s*(.*)$"))
   elseif msg == "lockpicking" or msg == "lp" then GL.UI:Show("lockpicking")
   elseif msg == "boxrun" or msg == "box run" then if GL.LockGuide.Running() then GL.LockGuide.StopRun() else GL.LockGuide.GoTo() end
-  elseif msg:match("^sweep") then GL.NodeSweep.Slash(msg:match("^sweep%s*(.*)$"))
+  elseif msg:match("^sweep") then GL:Print("The minimap node check was taken out in 2.85.0.")
   elseif msg == "glow on" then GL.NodeGlow.Toggle(true)
   elseif msg == "glow off" then GL.NodeGlow.Toggle(false)
   elseif msg == "questglow" or msg == "qglow" then GL.QuestGlow.Toggle()
   elseif msg == "questglow on" or msg == "qglow on" then GL.QuestGlow.Toggle(true)
   elseif msg == "questglow off" or msg == "qglow off" then GL.QuestGlow.Toggle(false)
-  elseif msg == "ore" or msg == "mine" then GL.GatherPins.GoNearest("Mining")
-  elseif msg == "herb" or msg == "herbs" then GL.GatherPins.GoNearest("Herbalism")
-  elseif msg == "node" or msg == "nodes" or msg == "nearest" then GL.GatherPins.GoNearest()
+  elseif msg == "ore" or msg == "mine" then GL.NodeArrow.GoNearest("Mining")
+  elseif msg == "herb" or msg == "herbs" then GL.NodeArrow.GoNearest("Herbalism")
+  elseif msg == "node" or msg == "nodes" or msg == "nearest" then GL.NodeArrow.GoNearest()
   elseif msg == "dekeep" then GL.Tools.ClearKeep()
   elseif msg == "ledger" then GL.UI:Show("ledger")
+  elseif msg == "watch" then GL.UI:Show("watch")
+  elseif msg == "farm" or msg == "farming" then GL.Farm.Show()
+  elseif msg == "repair" or msg == "vendor" or msg == "inn" or msg == "bank" then GL.Near.Go(msg)
+  elseif msg == "route" or msg == "quest route" then GL.QuestRoute.Toggle()
+  elseif msg == "news" or msg == "whatsnew" then GL.NewsWindow.Show()
+  elseif msg:match("^price%s") then
+    local q = msg:match("^price%s+(.+)$") or ""
+    local id = tonumber(q:match("item:(%d+)")) or tonumber(q)
+    if id then GL.UI.PriceWindow(id)
+    else GL.Run("pricefind", function() local f = GL.Watch.Find(q, 1)[1]; if f then GL.UI.PriceWindow(f[1]) else GL:Print("Nothing called \"" .. q .. "\" has been seen on the auction house.") end end) end
   elseif msg == "tools" then GL.UI:Show("tools")
   elseif msg:match("^askbutton") then
     local arg = msg:match("^askbutton%s*(.*)$") or ""
@@ -797,11 +848,13 @@ SlashCmdList.GILDEDLEDGER = function(msg)
   elseif msg == "settings" or msg == "options" then GL.UI:Show(); GL.UI:ToggleSettings()
   elseif msg == "check" then GL.Tools.Show(GL.Tools.CheckItemsText(), "Gilded Ledger item check")
   elseif msg == "level" then GL.UI:Show("level")
+  elseif msg == "replan" then GL.Planner:Replan(); GL:Print("Your leveling plans start over from today's prices."); GL.UI:Show("level")
   elseif msg == "profit" then GL.UI:Show("profit")
   elseif msg == "list" then GL.UI:Show("list")
   elseif msg == "gear" or msg == "bis" then GL.UI:Show("gear")
   elseif msg == "hunts" or msg == "hunt" then GL.UI:ShowHunts()
   elseif msg == "talents" or msg == "talent" then GL.UI:Show("talents")
+  elseif msg == "zones" then GL.UI:Show("zones")
   elseif msg == "books" or msg == "library" then GL.UI:Show("library")
   elseif msg == "reals" then GL.UI:Show("reals")
   elseif msg == "trade" then GL.UI:Show("trade")

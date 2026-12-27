@@ -42,6 +42,21 @@ local function nodeId(slot)
   return GL.FLIGHT_NODES and GL.FLIGHT_NODES[name(slot) or ""]
 end
 F.NodeId = nodeId
+-- what each flight costs, noted at every flight master you talk to (2.97.0): shown in the ways the route planner finds
+function F.SaveCosts()
+  if not (NumTaxiNodes and TaxiNodeCost and TaxiNodeGetType) then return end
+  local from = nodeId(current())
+  if not from then return end
+  GL.db.flightCost = GL.db.flightCost or {}
+  for i = 1, NumTaxiNodes() or 0 do
+    if TaxiNodeGetType(i) == "REACHABLE" then
+      local to, c = nodeId(i), TaxiNodeCost(i)
+      if to and type(c) == "number" and c > 0 then GL.db.flightCost[from .. ">" .. to] = c end
+    end
+  end
+end
+function F.Cost(a, b) return a and b and GL.db.flightCost and GL.db.flightCost[a .. ">" .. b] or nil end
+GL:On("TAXIMAP_OPENED", function() C_Timer.After(0.3, function() pcall(F.SaveCosts) end) end)
 local function leg(a, b)
   local P = GL.FLIGHT_PATHS
   local v = P and P[a] and P[a][b]
@@ -65,7 +80,7 @@ function F.Yards(cur, i)
   return y, w
 end
 function F.Pace() return GL.db and db().yardPace or 1 / F.YARDS_PER_SECOND end -- seconds a yard
-F.YARDS_PER_SECOND = 32 -- until your own flights say otherwise
+F.YARDS_PER_SECOND = 30 -- (331 timed flights in WoW Forever: 30 yards a second, nearly every one) until your own flights say otherwise
 
 -- the time to node i from where you stand: what you've flown (sure), or an estimate from the route's length and your
 -- pace (about)

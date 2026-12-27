@@ -36,6 +36,29 @@ local function dropsFrom(id)
   return c or nil
 end
 GL.DropsFrom = dropsFrom
+-- dungeon loot: the boss with the best chance, with the kills that chance is from (2.97.0)
+local dungeonOf
+function GL.DungeonDrops(id)
+  if not dungeonOf then
+    dungeonOf = {}
+    for d, bosses in pairs(GL.DUNGEON_DROP_CHANCE or {}) do
+      for boss, items in pairs(bosses) do
+        if boss ~= "Trash" and boss ~= "Shared" then
+          for item, c in pairs(items) do
+            local o = dungeonOf[item]
+            if not o then dungeonOf[item] = { d, boss, c, 1 }
+            else o[4] = o[4] + 1; if c > o[3] or c == o[3] and boss < o[2] then o[1], o[2], o[3] = d, boss, c end end
+          end
+        end
+      end
+    end
+  end
+  local o = dungeonOf[id]
+  if not o then return nil end
+  local c, kills = GL.GetDropChance(o[1], o[2], id)
+  return ("%s (%s) %s%%%s%s"):format(o[2], o[1], c >= 1 and math.floor(c + 0.5) or c, kills and kills > 0 and ("  |cff8a7a62in %d kills|r"):format(kills) or "",
+    o[4] > 1 and ("  |cff8a7a62+%d more|r"):format(o[4] - 1) or "")
+end
 
 -- ------------------------------------------------------------------ recipes on your account
 local recipeOf
@@ -69,7 +92,7 @@ end
 
 GL.MarketInfo.extraLines[#GL.MarketInfo.extraLines + 1] = function(id, link, lines)
   if Q.Get("qTipDrops") then
-    local d = dropsFrom(id)
+    local d = GL.DungeonDrops(id) or dropsFrom(id)
     if d then lines[#lines + 1] = { "Drops from", d } end
   end
   if Q.Get("qTipKnown") then

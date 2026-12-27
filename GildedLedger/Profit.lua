@@ -72,9 +72,14 @@ function Profit:All()
       out[#out + 1] = { spell = spell, prof = l.prof, name = l.name, item = l.item, skill = 0, mats = l.mats, yield = l.yield, confirmed = true }
     end
   end
-  self.cache = out
-  return out
+  -- enchants make no item: they level Enchanting (Profit:Spells), but there is nothing to sell
+  local items, all = {}, out
+  for _, r in ipairs(out) do if r.item then items[#items + 1] = r end end
+  self.cache, self.every = items, all
+  return items
 end
+-- every recipe, enchants too
+function Profit:Spells() self:All(); return self.every end
 
 -- Read the open profession window: which recipes you know, their materials and output amounts.
 function Profit:ReadWindow()
@@ -183,7 +188,7 @@ function Profit:Material(id, n, recipe, known, depth, busy)
   local vendor, guess = GL:VendorPrice(id)
   if vendor then offer(vendor * n, guess and "vendor estimate" or "vendor", 0, nil, guess) end
   local ah, short, _, via = GL.Planner:AHCost(id, n)
-  if ah then offer(ah, via == "TSM" and "auction (TSM)" or "auction", short > 0 and 1 or 0) end
+  if ah then offer(ah, via and ("auction (" .. (GL.Prices.WORDS[via] or via) .. ")") or "auction", short > 0 and 1 or 0) end
   -- only vendor-sold materials are never worth crafting
   if not vendor and depth < 3 and not busy[id] then
     for _, r in ipairs(self:ByItem()[id] or {}) do
@@ -231,7 +236,7 @@ local function sale(prices, id)
   local p = prices[id]
   local price, from = GL.AuctionPrice(id)
   if not price then return nil end
-  if from == "TSM" then return { min = price, qty = p and p.qty or 0, key = p and p.key or tostring(id), tsm = true } end
+  if from ~= "scan" then return { min = price, qty = p and p.qty or 0, key = p and p.key or tostring(id), tsm = true, from = from } end
   return p
 end
 Profit.Sale = sale
@@ -261,14 +266,17 @@ function Profit:Query(opts)
                     lines = lines, missing = missing }
       -- where to sell: the auction house (after its cut), a vendor (what it pays, no cut), or whichever pays more
       local to = opts.sellTo or "ah"
-      local ahNet = p and math.floor(p.min * r.yield * (1 - cut)) or nil
+      -- (what it would really sell for: a lone listing far over its usual price made crafts look rich, 2.81.0)
+      local worth = p and p.min
+      if p and not p.tsm and market.items[p.key] then worth = GL.Worth(market.items[p.key]) or worth end
+      local ahNet = p and math.floor(worth * r.yield * (1 - cut)) or nil
       local vendor = (to ~= "ah") and self:VendorPays(r.item) or nil
       local vendorNet = vendor and vendor > 0 and math.floor(vendor * r.yield) or nil
       local net
       if to == "vendor" or (to == "best" and vendorNet and (not ahNet or vendorNet >= ahNet)) then
         net, row.sale, row.where = vendorNet, vendor and vendor > 0 and vendor or nil, "vendor"
       else
-        net, row.sale, row.where = ahNet, p and p.min, "auction"
+        net, row.sale, row.where = ahNet, worth, "auction"
         row.tsm = p and p.tsm
       end
       if to ~= "ah" and vendor == nil then row.loading = true end

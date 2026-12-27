@@ -18,7 +18,11 @@ local function check()
   end
   for _, d in ipairs(GL.Flips.cache or {}) do consider(d) end
   for _, d in ipairs(GL.Disenchant.cache or {}) do consider(d) end
-  for _, d in pairs(best) do deals[#deals + 1] = d end
+  for _, d in pairs(best) do
+    -- (a "usual price" nobody pays, or that another source flatly contradicts, isn't news)
+    local s = d.kind == "Resale" and GL.Watch and select(3, GL.Watch.Trust(d.itemID, d.key))
+    if not s or s >= -1 then deals[#deals + 1] = d end
+  end
   Alerts.last = deals
   if #deals == 0 then return end
   table.sort(deals, function(a, b) return a.profit > b.profit end)

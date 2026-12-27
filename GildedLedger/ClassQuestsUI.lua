@@ -25,26 +25,27 @@ end
 
 -- ---------------------------------------------------------------- the page
 function UI.BuildClassQuests(page)
-  page.title = text(page, 16, C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); page.title:SetPoint("TOPLEFT", 0, -4); page.title:SetText("Class quests")
-  page.note = text(page, 11, C.muted); page.note:SetPoint("TOPLEFT", 130, -9); page.note:SetWidth(760)
+  page.head = UI.WorldHead(page, "INV_Misc_Note_01", "Class quests")
+  page.note = page.head.line
   -- class buttons
   page.classes = {}
   for i, c in ipairs(CQ.CLASSES) do
     local b = button(page, c.name, 96, 22, function() view.class, view.key = c.id, nil; UI:RefreshClassQuests() end)
-    b:SetPoint("TOPLEFT", (i - 1) * 100, -30)
+    b:SetPoint("TOPLEFT", (i - 1) * 101.5, -62)
     b.id = c.id
     page.classes[i] = b
   end
   page.auto = check(page, "Track chains by themselves when I reach their level", "classQuestAuto", function() CQ:Changed(true) end)
-  page.auto:SetWidth(360); page.auto:SetPoint("TOPLEFT", 0, -58)
+  page.auto:SetWidth(360); page.auto:SetPoint("TOPLEFT", 0, -91)
   page.win = check(page, "Tracker window", "classQuestTracker", function() CQ.RefreshWindow() end)
-  page.win:SetWidth(150); page.win:SetPoint("TOPLEFT", 370, -58)
+  page.win:SetWidth(150); page.win:SetPoint("TOPLEFT", 370, -91)
   page.chat = check(page, "Say the next step in chat", "classQuestChat")
-  page.chat:SetWidth(220); page.chat:SetPoint("TOPLEFT", 530, -58)
+  page.chat:SetWidth(220); page.chat:SetPoint("TOPLEFT", 530, -91)
   -- the chains
-  page.list = kit.list(page, 330, 36, 12, function(r)
+  page.list = kit.list(page, 330, 43, 10, function(r)
     r.name = text(r, 12, C.text); r.name:SetPoint("TOPLEFT", 50, -4); r.name:SetWidth(272)
-    r.sub = text(r, 10, C.muted); r.sub:SetPoint("TOPLEFT", 50, -20); r.sub:SetWidth(272)
+    r.sub = text(r, 10, C.muted); r.sub:SetPoint("TOPLEFT", 50, -19); r.sub:SetWidth(272)
+    r.bar = UI.Bar(r, 262, 7); r.bar:SetPoint("BOTTOMLEFT", 50, 3)
     r.mark = text(r, 14, C.gold); r.mark:SetPoint("LEFT", 4, 0); r.mark:SetWidth(14)
     r.icon = kit.icon(r, 26); r.icon:SetPoint("LEFT", 18, 0)
     r:SetScript("OnClick", function(self) view.key = self.key; UI:RefreshClassQuests() end)
@@ -55,31 +56,33 @@ function UI.BuildClassQuests(page)
     r.name:SetText(e.chain.title)
     r.name:SetTextColor(unpack(e.chain.key == view.key and C.gold or C.text))
     r.sub:SetText(stateText(e.chain, e.status))
+    local mine = e.chain.class == CQ.MyClass() and (e.status.total or 0) > 0
+    r.bar:SetShown(mine); if mine then r.bar:Set(e.status.count / e.status.total) end
     local d = CQ:Data()
     r.mark:SetText(d.follow == e.chain.key and ">" or d.tracked[e.chain.key] and "*" or "")
   end)
-  page.list:SetPoint("TOPLEFT", 0, -86)
+  page.list:SetPoint("TOPLEFT", 0, -118)
   -- the chain you picked
   local R = 344
-  page.chain = text(page, 15, C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); page.chain:SetPoint("TOPLEFT", R, -88); page.chain:SetWidth(380)
-  page.chainSub = text(page, 11, C.muted); page.chainSub:SetPoint("TOPLEFT", R, -108); page.chainSub:SetWidth(560)
+  page.chain = text(page, 15, C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); page.chain:SetPoint("TOPLEFT", R, -118); page.chain:SetWidth(380)
+  page.chainSub = text(page, 11, C.muted); page.chainSub:SetPoint("TOPLEFT", R, -140); page.chainSub:SetWidth(560)
   page.track = button(page, "Track", 80, 24, function()
     if view.key then CQ:Track(view.key) end
   end)
-  page.track:SetPoint("TOPRIGHT", page, "TOPLEFT", 908 - 152, -86)
+  page.track:SetPoint("TOPRIGHT", page, "TOPLEFT", 908 - 152, -116)
   page.follow = button(page, "Arrow", 70, 24, function()
     if not view.key then return end
     if CQ:Data().follow == view.key then CQ:Follow(nil) else CQ:Follow(view.key) end
   end)
-  page.follow:SetPoint("TOPRIGHT", page, "TOPLEFT", 908 - 76, -86)
+  page.follow:SetPoint("TOPRIGHT", page, "TOPLEFT", 908 - 76, -116)
   page.open = button(page, "Window", 72, 24, function() GL.settings.classQuestTracker = true; CQ.RefreshWindow() end)
-  page.open:SetPoint("TOPRIGHT", page, "TOPLEFT", 908, -86)
+  page.open:SetPoint("TOPRIGHT", page, "TOPLEFT", 908, -116)
   for _, b in ipairs({ { page.track, "Keep this chain on the tracker." }, { page.follow, "The arrow shows the way to the step to do now, and moves on by itself." },
                        { page.open, "Show the small tracker window." } }) do
     b[1]:HookScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(b[2], 1, 1, 1, true); GameTooltip:Show() end)
     b[1]:HookScript("OnLeave", function() GameTooltip:Hide() end)
   end
-  page.steps = kit.list(page, 564, 31, 13, function(r)
+  page.steps = kit.list(page, 564, 31, 12, function(r)
     r.icon = text(r, 13, C.green); r.icon:SetPoint("TOPLEFT", 6, -4); r.icon:SetWidth(18)
     r.name = text(r, 12, C.text); r.name:SetPoint("TOPLEFT", 26, -3); r.name:SetWidth(440)
     r.sub = text(r, 10, C.muted); r.sub:SetPoint("TOPLEFT", 26, -17); r.sub:SetWidth(530)
@@ -114,7 +117,7 @@ function UI.BuildClassQuests(page)
     r.sub:SetText(sub)
     r.go:SetText(s.points and #s.points > 0 and not s.done and "Arrow" or "")
   end)
-  page.steps:SetPoint("TOPLEFT", R, -128)
+  page.steps:SetPoint("TOPLEFT", R, -160)
   page.empty = text(page, 13, C.muted, "CENTER"); page.empty:SetPoint("CENTER", 0, -20); page.empty:SetWidth(700)
 end
 
@@ -136,7 +139,7 @@ function UI:RefreshClassQuests()
   end
   if CQ.state[view.class] ~= "ready" then
     CQ.Build(view.class)
-    page.note:SetText("")
+    page.head:Set("", "")
     blank(("Reading %s quests from Questie... %d%%"):format(CQ.ClassName(view.class), math.floor((CQ.progress[view.class] or 0) * 100)))
     C_Timer.After(0.5, function() if UI.current == "classquests" then UI:RefreshClassQuests() end end)
     return
@@ -152,7 +155,8 @@ function UI:RefreshClassQuests()
     rows[#rows + 1] = { chain = c, status = st }
   end
   local from = CQ.source == "builtin" and "  Built-in list of the main milestones - install Questie for every class quest." or "  From Questie: every class quest."
-  page.note:SetText((isMine and ("%d chains for your class - %d done. * tracked, > the arrow follows it."):format(#chains, done)
+  page.head:Set("", isMine and ("%d of %d chains done"):format(done, #chains) or "", isMine and #chains > 0 and done / #chains or nil)
+  page.note:SetText((isMine and ("* tracked,  > the arrow follows it."):format()
     or ("%d %s chains (all races) - to look at; progress shows for your own class."):format(#chains, CQ.ClassName(view.class))) .. from)
   page.list:Set(rows, true)
   local pick

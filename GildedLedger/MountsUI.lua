@@ -13,24 +13,22 @@ local LW = 590 -- the list; the picture panel takes the rest
 MT.view = view
 
 function UI.BuildMounts(page)
-  page.title = text(page, 16, C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); page.title:SetPoint("TOPLEFT", 0, -4); page.title:SetText("Mounts")
-  page.note = text(page, 11, C.muted); page.note:SetPoint("TOPLEFT", 90, -9); page.note:SetWidth(560)
-  page.note:SetText("Every mount in WoW Forever and how to get it. They're account-wide; there's no flying.")
+  page.head = UI.WorldHead(page, "Ability_Mount_RidingHorse", "Mounts")
   page.lines = {}
-  for i = 1, 3 do
-    page.lines[i] = text(page, i == 1 and 13 or 11, i == 1 and C.text or C.muted); page.lines[i]:SetPoint("TOPLEFT", 0, -32 - (i - 1) * 18)
+  for i = 1, 2 do -- (the count is in the heading)
+    page.lines[i] = text(page, i == 1 and 13 or 11, i == 1 and C.text or C.muted); page.lines[i]:SetPoint("TOPLEFT", 2, -68 - (i - 1) * 19)
     page.lines[i]:SetWidth(620)
   end
   page.trainer = button(page, "Arrow to my riding trainer", 210, 26, function() MT.GoTrainer() end)
-  page.trainer:SetPoint("TOPRIGHT", page, "TOPLEFT", 908, -32)
-  page.side = button(page, "", 210, 24, function() view.all = not view.all; UI:RefreshMounts() end)
-  page.side:SetPoint("TOPRIGHT", page.trainer, "BOTTOMRIGHT", 0, -6)
+  page.trainer:SetPoint("TOPRIGHT", page, "TOPLEFT", 908 - 156, -62)
+  page.side = button(page, "", 150, 26, function() view.all = not view.all; UI:RefreshMounts() end)
+  page.side:SetPoint("TOPRIGHT", page, "TOPLEFT", 908, -62)
   page.tabs = {}
   local x = 0
   for _, c in ipairs(GL.MOUNT_CATS) do
-    local w = math.max(70, #c[2] * 7 + 22)
+    local w = math.max(76, #c[2] * 7 + 44)
     local b = button(page, c[2], w, 24, function() view.cat = c[1]; UI:RefreshMounts() end)
-    b:SetPoint("TOPLEFT", x, -94); x = x + w + 4
+    b:SetPoint("TOPLEFT", x, -114); x = x + w + 4
     page.tabs[c[1]] = b
   end
   page.list = kit.list(page, LW, 34, 11, function(r)
@@ -77,7 +75,7 @@ function UI.BuildMounts(page)
     r.state:SetText(s.owned and "|cff73e68cyou have it|r" or s.ready and "|cff73e68cyou can get it now|r"
       or s.why and ("|cfffab84d" .. s.why .. "|r") or (s.points and "click for the arrow" or ""))
   end)
-  page.list:SetPoint("TOPLEFT", 0, -126)
+  page.list:SetPoint("TOPLEFT", 0, -146)
   page.empty = text(page, 13, C.muted, "CENTER"); page.empty:SetPoint("TOPLEFT", 0, -240); page.empty:SetWidth(LW)
   UI.BuildMountView(page)
 end
@@ -86,13 +84,14 @@ end
 -- where to get it and the arrow
 function UI.BuildMountView(page)
   local X, W = LW + 12, 908 - LW - 12
-  local v = kit.box(page, W, 418, "panel"); v:SetPoint("TOPLEFT", X, -122)
+  local v = kit.box(page, W, 404, "panel"); v:SetPoint("TOPLEFT", X, -146)
   page.view = v
-  local stage = kit.box(v, W - 16, 236, "field"); stage:SetPoint("TOP", 0, -8)
+  local stage = kit.box(v, W - 16, 210, "field"); stage:SetPoint("TOP", 0, -8)
   local model = CreateFrame("PlayerModel", nil, stage); model:SetPoint("TOPLEFT", 4, -4); model:SetPoint("BOTTOMRIGHT", -4, 4)
   page.model = model
   page.noPic = stage:CreateTexture(nil, "ARTWORK"); page.noPic:SetSize(64, 64); page.noPic:SetPoint("CENTER", 0, 10)
-  page.noPicText = text(stage, 11, C.muted, "CENTER"); page.noPicText:SetPoint("TOP", page.noPic, "BOTTOM", 0, -8); page.noPicText:SetWidth(W - 40)
+  page.noPicText = text(stage, 11, C.muted, "CENTER"); page.noPicText:SetPoint("TOP", page.noPic, "BOTTOM", 0, -8); page.noPicText:SetWidth(W - 60)
+  if page.noPicText.SetWordWrap then page.noPicText:SetWordWrap(true) end
   -- turning: slowly by itself, or with the mouse
   local facing, drag = 0.6, nil
   model:EnableMouse(true)
@@ -107,9 +106,9 @@ function UI.BuildMountView(page)
     end
     if self.SetRotation then self:SetRotation(facing) end
   end)
-  page.vName = text(v, 15, C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); page.vName:SetPoint("TOPLEFT", 12, -252); page.vName:SetWidth(W - 24)
-  page.vState = text(v, 11, C.muted); page.vState:SetPoint("TOPLEFT", 12, -274); page.vState:SetWidth(W - 24)
-  page.vText = text(v, 11, C.text); page.vText:SetPoint("TOPLEFT", 12, -294); page.vText:SetWidth(W - 24)
+  page.vName = text(v, 15, C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); page.vName:SetPoint("TOPLEFT", 12, -226); page.vName:SetWidth(W - 24)
+  page.vState = text(v, 11, C.muted); page.vState:SetPoint("TOPLEFT", 12, -248); page.vState:SetWidth(W - 24)
+  page.vText = text(v, 11, C.text); page.vText:SetPoint("TOPLEFT", 12, -268); page.vText:SetWidth(W - 24)
   if page.vText.SetWordWrap then page.vText:SetWordWrap(true) end
   page.vGo = button(v, "Show me the way", 150, 24, function() if view.sel then MT.GoTo(view.sel) end end)
   page.vGo:SetPoint("BOTTOMLEFT", 12, 10)
@@ -162,7 +161,16 @@ function UI:RefreshMounts()
   local lines = MT.Summary()
   for i, fs in ipairs(page.lines) do fs:SetText(lines[i] or "") end
   page.side.label:SetText(view.all and "Showing both factions" or "Showing my faction")
-  for k, b in pairs(page.tabs) do b:SetActive(k == view.cat) end
+  local got, all, now = 0, 0, 0
+  for _, c in ipairs(GL.MOUNT_CATS) do
+    local have, n = 0, 0
+    for _, s in ipairs(MT.List(c[1], view.all)) do n = n + 1; if s.owned then have = have + 1 elseif s.ready then now = now + 1 end end
+    local b = page.tabs[c[1]]
+    b:SetActive(c[1] == view.cat); b.label:SetText(("%s %d/%d"):format(c[2], have, n))
+    if c[1] ~= "later" then got, all = got + have, all + n end
+  end
+  page.head:Set(now > 0 and ("You can get %d more right now. Mounts are account-wide; there's no flying."):format(now) or "Mounts are account-wide; there's no flying.",
+    ("%d of %d mounts"):format(got, all), all > 0 and got / all or 0)
   local list = MT.List(view.cat, view.all)
   -- keep the picked mount while it's on this list, otherwise show the first
   local found = false

@@ -40,7 +40,23 @@ function UI.BuildTraining(page)
   page.none = text(page, 12, C.muted); page.none:SetPoint("TOPLEFT", 12, -60); page.none:SetWidth(LW - 24); page.none:SetWordWrap(true)
 
   local RX, RW = LW + 16, W - LW - 16
-  local wt = text(page, 13, C.gold); wt:SetPoint("TOPLEFT", RX, -38); wt:SetText("Weapon skills to learn")
+  local wt = text(page, 13, C.gold); wt:SetPoint("TOPLEFT", RX, -38); wt:SetText("Weapon skills to learn"); page.wtitle = wt
+  -- (2.97.0) the ones you have, with how far each is
+  page.wswap = button(page, "My skills", 90, 20, function() page.showSkills = not page.showSkills; UI:RefreshTraining() end); page.wswap:SetPoint("TOPLEFT", RX + RW - 90, -34)
+  page.skills = list(page, RW, 20, 9, function(r)
+    r.fill = r:CreateTexture(nil, "ARTWORK"); r.fill:SetPoint("LEFT", 2, 0); r.fill:SetHeight(16)
+    r.name = text(r, 11); r.name:SetPoint("LEFT", 8, 0); r.name:SetWidth(RW - 110)
+    r.rank = text(r, 11, C.text, "RIGHT"); r.rank:SetPoint("RIGHT", -10, 0); r.rank:SetWidth(80)
+  end, function(r, d)
+    local full = d.rank >= d.max
+    r.name:SetText(d.name); r.rank:SetText(("%d / %d"):format(d.rank, d.max)); r.rank:SetTextColor(unpack(full and C.green or C.text))
+    r.fill:SetWidth(math.max(1, (RW - 14) * math.min(1, d.rank / math.max(1, d.max)))); r.fill:SetColorTexture(full and 0.25 or 0.55, full and 0.5 or 0.42, 0.18, 0.35)
+    r.tip = function(self)
+      GameTooltip:SetOwner(self, "ANCHOR_LEFT"); GameTooltip:AddLine(d.name, 1, 0.82, 0)
+      GameTooltip:AddLine(full and "As high as your level allows." or ("%d below the most your level allows. Too low, you miss more and hit for less."):format(d.max - d.rank), 1, 1, 1, true); GameTooltip:Show()
+    end
+  end)
+  page.skills:SetPoint("TOPLEFT", RX, -58)
   page.weapons = list(page, RW, 30, 6, function(r)
     r.icon = icon(r, 20); r.icon:SetPoint("LEFT", 6, 0)
     r.name = text(r, 12); r.name:SetPoint("LEFT", 32, 4); r.name:SetWidth(RW - 100)
@@ -117,7 +133,12 @@ function UI:RefreshTraining()
   page.none:SetText(GL.TRAINER_SPELLS and "Nothing new at your trainer for the next few levels." or "No trainer data.")
   page.sum:SetText(#now > 0 and ("|cff73e68c%d to learn now|r at your class trainer"):format(#now) or "Nothing to learn right now")
   local wp = TN.Weapons()
-  page.weapons:Set(wp, true); page.noWeapons:SetShown(#wp == 0)
+  local have = TN.Skills()
+  if page.showSkills == nil and #wp == 0 and #have > 0 then page.showSkills = true end
+  local skills = page.showSkills == true
+  page.wtitle:SetText(skills and "Your weapon skills" or "Weapon skills to learn"); page.wswap.label:SetText(skills and "To learn" or "My skills")
+  page.skills:SetShown(skills); page.skills:Set(have, true); page.weapons:SetShown(not skills)
+  page.weapons:Set(wp, true); page.noWeapons:SetShown(#wp == 0 and not skills)
   local gr = TN.Grimoires()
   local warlock = select(2, UnitClass("player")) == "WARLOCK"
   local grims = warlock and page.showGrims

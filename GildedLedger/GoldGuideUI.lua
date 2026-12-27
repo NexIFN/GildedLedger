@@ -2,7 +2,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Free software under the GNU General Public License, version 3 or (at your option) any later version.
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
--- Ledger > Gold guide: the chapters of GoldGuide.lua on the left, the open one on the right, every item with your
+-- Home > Gold guide: the chapters of GoldGuide.lua on the left, the open one on the right, every item with your
 -- realm's price. "For you" picks the farms for your level, professions and class; the box above searches it all.
 local _, GL = ...
 local UI, G = GL.UI, GL.GoldGuide
@@ -87,7 +87,7 @@ function G.ForYou(level, profs, class)
   else blocks[#blocks + 1] = { "b", "Quests of level 48+ pay extra gold; there's no XP-to-gold at 60." } end
   if class == "ROGUE" then blocks[#blocks + 1] = { "b", "You're a rogue: see Rogue pickpocketing - Blackrock Depths from 56." } end
   if not (profs.Herbalism or profs.Mining or profs.Skinning) then blocks[#blocks + 1] = { "b", "No gathering profession: Fungal Vale (EPL) and the elemental camps need none." } end
-  if profs.Tailoring then blocks[#blocks + 1] = { "b", "Tailoring: Mooncloth is one of the best cooldowns (Crafting > Cooldowns)." } end
+  if profs.Tailoring then blocks[#blocks + 1] = { "b", "Tailoring: Mooncloth is one of the best cooldowns (Professions > Cooldowns)." } end
   if profs.Alchemy then blocks[#blocks + 1] = { "b", "Alchemy: Arcanite and Legionite transmutes, flasks and Mongoose for raid week." } end
   return blocks
 end

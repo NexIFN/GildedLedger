@@ -50,6 +50,14 @@ function DB.Get(id)
   rec.unique = rec.flags:find("u", 1, true) ~= nil
   rec.random = rec.flags:find("r", 1, true) ~= nil and #rec.suffixes > 0
   rec.unscored = rec.flags:find("x", 1, true) ~= nil
+  if rec.flags:find("n", 1, true) then
+    -- gear new in WoW Forever that nobody has read yet: what it is comes from the game (no asking the server), its stats
+    -- once the game has sent the item
+    rec.live = true
+    local loc, class, sub = Gear.Instant(id)
+    if not loc or loc == "" or loc == "INVTYPE_NON_EQUIP_IGNORE" then return rec end
+    rec.inv, rec.class, rec.sub = loc, class, sub
+  end
   cache[id] = rec
   return rec
 end
@@ -126,6 +134,13 @@ function DB.Sources(rec, faction)
     if name then
       out[#out + 1] = { kind = "Drop", who = name, npcName = name, zoneId = tonumber(zone), zone = areaName(zone),
         chance = (tonumber(chance) or 0) * 100, boss = true, db = true }
+    end
+  elseif rec.src == "d" then
+    local name, dungeon, chance = rec.sinfo:match("^(.-)=(.-)=([%d%.]+)$")
+    if dungeon then
+      chance = (tonumber(chance) or 0) * 100
+      out[#out + 1] = { kind = "Drop", who = name ~= "" and name or ("creatures in " .. dungeon), npcName = name ~= "" and name or nil,
+        zone = dungeon, dungeon = dungeon, chance = chance > 0 and chance or nil, boss = name ~= "" or nil, db = true }
     end
   elseif rec.src == "w" then
     local _, chance = rec.sinfo:match("^(%d+)=([%d%.]+)$")

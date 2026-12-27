@@ -6,6 +6,14 @@ local _, GL = ...
 local Flips = {}
 GL.Flips = Flips
 local MAX_UNITS = 200 -- never suggest buying more than this of one item
+-- Resale deals (rewritten in 2.81.0). It used to take every listing under a price gap and count on selling the whole pile
+-- just under the next one: "buy 73 gauntlets". Now a deal has to be one you can really finish:
+--   it sells for its usual price in your earlier scans (or TSM's), never for a price only the next seller hopes for
+--   people buy it: your scans have seen it sell
+--   no more than about two days of sales, when you get half of them
+--   what's left on the auction house afterwards isn't cheaper than you: buying 9 out of a wall of 73 is no deal
+--   and it still makes 15% after the cut
+local SHARE, DAYS, MARGIN = 0.5, 2, 0.15
 
 -- Units listed under what a vendor pays: no auction cut and no waiting for a buyer.
 local function vendorFlip(tiers, sell)
@@ -20,33 +28,41 @@ local function vendorFlip(tiers, sell)
   end
 end
 
--- Buy every listing below a price gap, then relist just under the next price.
-local function resaleFlip(tiers, ref, samples, cut)
+-- Buy the few that are too cheap, sell them for the usual price.
+-- perDay: how many sell a day; nil when only TSM knows the item (then just a few)
+local function resaleFlip(tiers, ref, samples, cut, perDay)
+  if not ref or samples < 3 or perDay and perDay <= 0 then return nil end
+  local most = perDay and math.min(MAX_UNITS, math.max(1, math.floor(perDay * SHARE * DAYS + 0.5))) or 3
   local best, units, cost = nil, 0, 0
-  local usual = ref and samples >= 3 and ref or nil
-  -- (the last listing too, when the usual price is known: a lone cheap one was never listed before 2.78.0)
-  for k = 1, (usual and #tiers < 30) and #tiers or #tiers - 1 do
-    units, cost = units + tiers[k][2], cost + tiers[k][1] * tiers[k][2]
-    if units > MAX_UNITS then break end
-    local last = not tiers[k + 1]
-    local target = last and usual or tiers[k + 1][1] - 1
-    if usual then target = math.min(target, usual) end
+  for k, t in ipairs(tiers) do
+    units, cost = units + t[2], cost + t[1] * t[2]
+    if units > most or t[1] >= ref then break end
+    local nxt = tiers[k + 1]
+    local target = nxt and math.min(ref, nxt[1] - 1) or ref
     local profit = math.floor(target * units * (1 - cut)) - cost
-    if profit > 0 and (not best or profit > best.profit) then
-      local conf
-      if usual then conf = last and "Medium" or "High"
-      elseif #tiers >= 3 and target <= (cost / units) * 2.5 then conf = "Medium"
-      else conf = "Low" end
-      best = { kind = "Resale", units = units, cost = cost, maxUnit = tiers[k][1], sellAt = target, profit = profit, conf = conf }
+    if profit >= cost * MARGIN and (not best or profit > best.profit) then
+      best = { kind = "Resale", units = units, cost = cost, maxUnit = t[1], sellAt = target, profit = profit }
     end
+  end
+  if best then
+    best.days = perDay and best.units / (perDay * SHARE) or nil
+    best.conf = (not best.days or best.days > 3) and "Low" or (best.days <= 1 and samples >= 5) and "High" or "Medium"
   end
   return best
 end
+-- "Sells in", in words
+function Flips.When(deal)
+  if deal.kind == "Vendor" then return "Now" end
+  local d = deal.days
+  if not d then return "?" end
+  if d <= 0.5 then return "Hours" elseif d <= 1.25 then return "1 day" elseif d <= 7.5 then return ("%d days"):format(math.floor(d + 0.5)) end
+  return "Weeks"
+end
 
-function Flips:Evaluate(kind, tiers, sell, ref, samples)
+function Flips:Evaluate(kind, tiers, sell, ref, samples, perDay)
   if kind == "Disenchant" then return ref and GL.Disenchant.Flip(tiers, ref) or nil end
   if kind == "Vendor" then return sell and sell > 0 and vendorFlip(tiers, sell) or nil end
-  return resaleFlip(tiers, ref, samples or 0, GL.Cut() / 100)
+  return resaleFlip(tiers, ref, samples or 0, GL.Cut() / 100, perDay)
 end
 
 local function keyInfo(itemKey)
@@ -77,6 +93,7 @@ local function describe(deal, e)
   deal.quality = e.quality or quality or 1
   deal.icon = e.iconID or GL.ItemIcon(e.itemID)
   deal.detail = table.concat(parts, ", ")
+  if deal.kind == "Resale" and GL.Watch then deal.trust = GL.Watch.TrustText(e.itemID, deal.key) end
 end
 
 Flips.Describe = describe
@@ -93,39 +110,50 @@ function Flips:Deals(key, e)
   end
   local history = GL:Market().history
   local h = history[key]
-  if h and type(h[1]) == "table" then h = GL.FlatHistory(h); history[key] = h end
   local far = not e.depth and h and GL.FarBelowUsual(h, e.min)
   if not (e.depth or far or (sell and sell > e.min)) then return nil end
+  if h then h = GL.FlatHistory(h) end
   local cut = GL.Cut() / 100
   local tiers = e.depth or { { e.min, 1 } }
   -- compare against earlier scans only, not the one we are looking at
   local ref, samples, refFrom
-  if h and (e.depth or far) then ref, samples = GL.Median(h, true) end
+  if h and (e.depth or far) then
+    ref, samples = GL.Median(h, true)
+    -- fallen for good? the last three scans' middle price counts when it's lower
+    local n = #h
+    if samples and samples >= 3 then
+      local a, b, c = h[n - 4], h[n - 7], h[n - 10]
+      ref = math.min(ref, math.max(math.min(a, b), math.min(math.max(a, b), c)))
+    end
+  end
   if e.depth and (samples or 0) < 3 then
     local tsm = GL.MarketValue(e.itemID)
     if tsm then ref, samples, refFrom = tsm, 5, "TSM" end
   end
   local v = sell and sell > 0 and vendorFlip(tiers, sell)
-  local r = e.depth and resaleFlip(tiers, ref, samples or 0, cut)
+  local stats, r
+  if ref and samples >= 3 and e.min * (1 + MARGIN) < ref * (1 - cut) then
+    stats = GL.MarketInfo:Stats(key)
+    local perDay = stats and stats.perDay
+    if refFrom ~= "TSM" then perDay = perDay or 0 elseif perDay == 0 then perDay = nil end -- (too few scans to tell)
+    if e.depth then r = resaleFlip(tiers, ref, samples, cut, perDay)
+    elseif (perDay or 0) <= 0 then far = nil end
+  end
   -- far under its usual price, but its listings haven't been looked at yet: shown as a maybe, for the cheapest one
-  if far and ref then
+  if far and stats then
     local profit = math.floor(ref * (1 - cut)) - e.min
-    if profit > 0 then r = { kind = "Resale", units = 1, cost = e.min, maxUnit = e.min, sellAt = ref, profit = profit, conf = "Unchecked", unchecked = true } end
+    if profit > 0 then r = { kind = "Resale", units = 1, cost = e.min, maxUnit = e.min, sellAt = ref, profit = profit, conf = "Unchecked", unchecked = true,
+      days = 1 / (stats.perDay * SHARE) } end
   end
   -- a sure vendor deal stays listed even when a riskier resale would earn more
   if r and v and r.profit <= v.profit then r = nil end
   if not (r or v) then return nil end
-  -- slow sellers: a resale you can't sell within days is risky
-  local stats = GL.MarketInfo and GL.MarketInfo:Stats(key)
-  if r and stats and stats.perDay and not r.unchecked then
-    local days = r.units / math.max(stats.perDay, 0.01)
-    if days > 7 then r.conf = "Low" elseif days > 2 and r.conf == "High" then r.conf = "Medium" end
-    r.days = days
-  end
+  stats = stats or GL.MarketInfo:Stats(key)
   local out
   for _, deal in ipairs({ v or false, r or false }) do
     if deal and deal.profit >= GL.settings.minProfit then
-      deal.rate = GL.MarketInfo and GL.MarketInfo.RateText(stats)
+      deal.rate, deal.perDay = GL.MarketInfo.RateText(stats), stats and stats.perDay
+      if refFrom == "TSM" and deal.perDay == 0 then deal.perDay = nil end
       deal.key, deal.itemID, deal.sell, deal.ref, deal.samples, deal.refFrom = key, e.itemID, sell, ref, samples or 0, refFrom
       deal.roi = deal.cost > 0 and deal.profit / deal.cost or 0
       -- the rest (exact name, item level, quality) when the row is shown: Flips.Detail. Asking the game for every deal's

@@ -163,12 +163,10 @@ local function remember(prof, name, level)
     for _, n in ipairs(list) do
       if n.n == name and math.abs(n.x - x) < 0.006 and math.abs(n.y - y) < 0.006 then
         n.c = (n.c or 1) + 1; n.t = time()
-        if GL.GatherPins then pcall(GL.GatherPins.Gathered, name) end
         return
       end
     end
     list[#list + 1] = { n = name, p = prof, x = x, y = y, c = 1, t = time() }
-    if GL.GatherPins then pcall(GL.GatherPins.Gathered, name) end
     -- you could gather it, so it needs no more than your skill (a node we knew nothing about gets a ceiling)
     local skill = G.Skill(prof)
     if skill and not G.Need(name) then db().need[name] = { p = prof, r = skill, ceiling = true } end
@@ -202,12 +200,7 @@ function G.Skill(prof)
     end
   end
   -- a skill that isn't a profession (Lockpicking): the skill list
-  if GetNumSkillLines and GetSkillLineInfo then
-    for i = 1, GetNumSkillLines() or 0 do
-      local name, _, _, rank, _, _, max = GetSkillLineInfo(i)
-      if name == prof then return rank, max end
-    end
-  end
+  return GL.SkillByName(prof)
 end
 
 -- the leveling guide as a ladder (Fishing, Lockpicking): each step with its range and where, coloured for you
@@ -468,7 +461,7 @@ function G.NodeLine(name)
   return prof, need, mine, mine and G.Colour(need, mine) or nil
 end
 local function nodeTip(tt)
-  if GL.settings.nodeTips == false or tt.glNode then return end
+  if GL.settings.nodeTips == false or GL.Own(tt).node then return end
   if (tt.GetUnit and tt:GetUnit()) or (tt.GetItem and tt:GetItem()) then return end
   local fs = _G[(tt:GetName() or "GameTooltip") .. "TextLeft1"]
   local raw = fs and fs.GetText and fs:GetText()
@@ -476,7 +469,7 @@ local function nodeTip(tt)
   local name = raw:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("^%s+", ""):gsub("%s+$", "")
   local prof, need, mine, colour = G.NodeLine(name)
   if not prof then return end
-  tt.glNode = true
+  GL.Own(tt).node = true
   local c = G.COLOURS[colour or "grey"]
   if mine then tt:AddDoubleLine(prof .. " " .. need, "your skill: " .. mine, c[1], c[2], c[3], 1, 1, 1)
   else tt:AddLine(prof .. " " .. need, 0.62, 0.62, 0.62) end
@@ -486,8 +479,8 @@ G.NodeTip = nodeTip
 GL:On("READY", function()
   if not (GameTooltip and GameTooltip.HookScript) then return end
   GameTooltip:HookScript("OnShow", function(tt) pcall(nodeTip, tt) end)
-  GameTooltip:HookScript("OnTooltipCleared", function(tt) tt.glNode = nil end)
-  GameTooltip:HookScript("OnHide", function(tt) tt.glNode = nil end)
+  GameTooltip:HookScript("OnTooltipCleared", function(tt) GL.Own(tt).node = nil end)
+  GameTooltip:HookScript("OnHide", function(tt) GL.Own(tt).node = nil end)
 end)
 
 -- ------------------------------------------------------------------ the leveling guide (Data\GatheringGuide.lua)

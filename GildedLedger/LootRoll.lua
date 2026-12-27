@@ -161,6 +161,11 @@ function LR.Advise(d)
         or ("Recipe for your %s - you don't know it"):format(r.prof)
     elseif r.prof then a.why = ("Recipe for %s (not one of yours)"):format(r.prof) end
   end
+  -- on your wish list: that decides it (2.89.0)
+  if d.wish then
+    a.pick = LR.NEED
+    a.why = d.wishToken and ("Makes %s, on your wish list"):format(GL.Wish.Name(d.wish)) or "It's on your wish list"
+  end
   -- what the game allows
   if a.pick == LR.NEED and d.canNeed == false then a.pick = LR.GREED; a.why = (a.why or "") .. "  (Need isn't allowed for this)" end
   if a.pick == LR.GREED and d.canGreed == false then a.pick = LR.PASS end
@@ -193,7 +198,7 @@ local function layout()
   local a = getAnchor()
   local shown, total = {}, 0
   for _, c in ipairs(LR.cards) do
-    if c:IsShown() then shown[#shown + 1] = c; total = total + (c.h or CARD_H) end
+    if c:IsShown() then shown[#shown + 1] = c; total = total + (c.h or CARD_H) + (c.lead and c.lead + 10 or 0) end
   end
   if #shown == 0 then return end
   total = total + (#shown - 1) * 6
@@ -207,7 +212,8 @@ local function layout()
   if total > sh - 20 then shift = (sh - 10) - top end   -- taller than the screen: keep the top (newest) in view
   local y = total / 2 + shift
   for _, c in ipairs(shown) do
-    c:ClearAllPoints(); c:SetPoint("TOP", a, "CENTER", 0, y); y = y - (c.h or CARD_H) - 6
+    y = y - (c.lead or 0) -- (a wished item's banner sits above its card)
+    c:ClearAllPoints(); c:SetPoint("TOP", a, "CENTER", 0, y); y = y - (c.h or CARD_H) - 6 - (c.lead and 10 or 0)
   end
   LR.lastShift = shift
 end
@@ -297,6 +303,7 @@ function LR.Show(d)
   if not c then c = newCard(); LR.cards[#LR.cards + 1] = c end
   c.d = d
   d.rolls = d.rolls or {}
+  if d.wish == nil and GL.Wish then d.wish, d.wishToken = GL.Wish.Match(d.id) end
   d.advice = LR.Advise(d)
   local a = d.advice
   c.icon:SetTexture(d.texture or (GL.ItemIcon and GL.ItemIcon(d.id)) or "Interface\\Icons\\INV_Misc_QuestionMark")
@@ -326,8 +333,10 @@ function LR.Show(d)
   c.buttons[LR.PASS]:SetPoint("TOPLEFT", d.canDE ~= nil and 312 or 216, -66)
   local sb = c.buttons[a.pick]
   c.star:ClearAllPoints(); c.star:SetPoint("TOP", sb, "BOTTOM", 0, -1); c.star:SetShown(sb ~= nil)
+  if GL.Wish then GL.Wish.Dress(c, d.wish, d.wishToken and "TOKEN FOR YOUR WISH LIST!") end
   c:Show()
   LR.PaintRolls(c)
+  if d.wish then GL.Wish.Alert(d.link or d.name) end
   return c
 end
 
@@ -428,6 +437,10 @@ function LR.PaintRolls(c)
   c.more:ClearAllPoints(); c.more:SetPoint("TOPLEFT", 64, y0 - shown * ROW)
   c.more:SetText(#list > shown and ("and %d more"):format(#list - shown) or ""); c.more:SetShown(#list > shown)
   c.close:SetShown(chosen)
+  if d.wish and c.wishFrame then
+    c.wishFrame.calm = chosen -- (you've chosen: the pulsing stops, the banner stays)
+    if d.winnerRoll and d.winnerRoll.me then c.wishFrame.words:SetText("YOU WON IT!") end
+  end
   local lines = shown + (#list > shown and 1 or 0)
   local need = -y0 + lines * ROW + 20
   c.h = math.max(chosen and 96 or CARD_H, (shown > 0 or head) and need or 0)
@@ -594,9 +607,14 @@ function LR.FromGame(rollID, rollTime)
 end
 
 GL:On("START_LOOT_ROLL", function(rollID, rollTime)
-  if GL.settings.lootRolls == false then return end
   local ok, d = pcall(LR.FromGame, rollID, rollTime)
   if not ok or not d or not d.id then return end -- (the game's own window stays)
+  if GL.settings.lootRolls == false then
+    -- the game's own roll window: a wished item still gets its alert, on a banner of its own
+    local wish = GL.Wish and GL.Wish.Match(d.id)
+    if wish then GL.Wish.Banner(d.id, d.link, (rollTime or 20000) / 1000); GL.Wish.Alert(d.link or d.name) end
+    return
+  end
   local shown = pcall(LR.Show, d)
   if shown then LR.mine[rollID] = true; LR.HideGame() end
 end)
@@ -620,17 +638,17 @@ local function eachChild(f, fn, depth)
   for _, c in ipairs({ f:GetChildren() }) do eachChild(c, fn, (depth or 0) + 1) end
 end
 function LR.Ghost(f)
-  if f.glGhost then return end
-  f.glGhost = { alpha = f:GetAlpha() or 1, mouse = {} }
+  if GL.Own(f).ghost then return end
+  GL.Own(f).ghost = { alpha = f:GetAlpha() or 1, mouse = {} }
   f:SetAlpha(0)
   eachChild(f, function(c)
-    if c.IsMouseEnabled and c:IsMouseEnabled() then f.glGhost.mouse[#f.glGhost.mouse + 1] = c; c:EnableMouse(false) end
+    if c.IsMouseEnabled and c:IsMouseEnabled() then GL.Own(f).ghost.mouse[#GL.Own(f).ghost.mouse + 1] = c; c:EnableMouse(false) end
   end)
 end
 function LR.Unghost(f)
-  local g = f.glGhost
+  local g = GL.Own(f).ghost
   if not g then return end
-  f.glGhost = nil
+  GL.Own(f).ghost = nil
   f:SetAlpha(g.alpha)
   for _, c in ipairs(g.mouse) do c:EnableMouse(true) end
 end
@@ -642,8 +660,8 @@ function LR.HideGame()
   LR.FreeHolder()
   for i = 1, NUM_GROUP_LOOT_FRAMES or 4 do
     local f = _G["GroupLootFrame" .. i]
-    if f and not f.glHooked and f.HookScript then
-      f.glHooked = true
+    if f and not GL.Own(f).hooked and f.HookScript then
+      GL.Own(f).hooked = true
       f:HookScript("OnShow", function(self) if self.rollID and LR.mine[self.rollID] then LR.Ghost(self) else LR.Unghost(self) end end)
       f:HookScript("OnHide", function(self) LR.Unghost(self) end)
     end
@@ -681,13 +699,13 @@ GL.Register("LOOT_HISTORY_UPDATE_DROP")
 GL:On("LOOT_HISTORY_UPDATE_DROP", function(e, k) LR.OnHistory(e, k) end)
 
 -- ------------------------------------------------------------------ /gl rolls test: a pretend roll to place the window
-function LR.Test(id)
+function LR.Test(id, wish)
   id = id or 6094 -- (any item; a test roll does nothing when you click)
   local name, link, quality, _, _, _, _, _, equipLoc, tex = GL.ItemFull(id)
   local classID = GL.ItemClass(id)
   LR.testN = (LR.testN or 0) + 1
   local d = { rollID = -LR.testN, total = 30000, ends = GetTime() * 1000 + 30000, texture = tex, name = name or ("Item " .. id), count = 1,
-    quality = quality or 2, bop = true, canNeed = true, canGreed = true, link = link or ("item:" .. id), id = id, classID = classID, equipLoc = equipLoc }
+    quality = quality or 2, bop = true, canNeed = true, canGreed = true, link = link or ("item:" .. id), id = id, classID = classID, equipLoc = equipLoc, wish = wish and id or nil }
   LR.Show(d)
   GL:Print("A test roll: drag it where you want rolls to appear. Click a button to see a pretend result (nothing is really rolled).")
 end

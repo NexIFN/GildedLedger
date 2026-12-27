@@ -248,6 +248,7 @@ function UI.BuildGear(page)
   UI.BuildGearPlan(page)
 end
 
+GL:On("SPEC_CHANGED", function() state.roleRead = nil end) -- (your talents were read, or changed)
 -- what the ranking is for (class, level, role, filters); the same key means the cached lists still hold
 local function params()
   local class, level = Gear.PlayerClass(), state.level or (UnitLevel and UnitLevel("player")) or 60
@@ -543,6 +544,7 @@ function UI:RefreshGearDetail()
   if state.way > #item.sources then state.way = 1 end
   local s = item.sources[state.way]
   d.icon:SetTexture(GL.ItemIcon(item.id))
+  if d.wish then d.wish:Paint() end
   local q = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[item.quality]
   d.name:SetText((q and q.hex or "") .. item.name .. "|r")
   local h = item.hunt

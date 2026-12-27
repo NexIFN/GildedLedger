@@ -16,7 +16,6 @@
 local _, GL = ...
 local UI = GL.UI
 local kit = UI.kit
-local button = kit.button
 local Actions = GL.Actions
 local BF = {}
 GL.Buffer = BF
@@ -73,23 +72,7 @@ function BF.Rank(name)
 end
 function BF.ClearRanks() rankCache = {} end
 function BF.ReadRank(name)
-  local best = 0
-  local tabs = GetNumSpellTabs and GetNumSpellTabs() or 0
-  local book = BOOKTYPE_SPELL or "spell"
-  for t = 1, tabs do
-    local _, _, off, num = GetSpellTabInfo(t)
-    for i = (off or 0) + 1, (off or 0) + (num or 0) do
-      local n, sub = GetSpellBookItemName(i, book)
-      if n == name then
-        local r = tonumber(tostring(sub or ""):match("(%d+)"))
-        if not r then return true end
-        if r > best then best = r end
-      end
-    end
-  end
-  if best > 0 then return best end
-  local known = (C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(name)) or (GetSpellInfo and GetSpellInfo(name))
-  return known and true or 0
+  return GL.SpellRank(name)
 end
 -- the spell to cast on a player of this level: "Name(Rank N)", or the plain name; nil when they're too low for it
 function BF.CastName(name, level)
@@ -105,6 +88,25 @@ end
 
 -- ------------------------------------------------------------------ a player's buffs
 -- { [name] = { left = seconds or math.huge, mine = bool } }
+-- (2.84.0) kept per player until the game says their buffs changed (UNIT_AURA): reading everyone's again every second came to
+-- 5,000 questions to the game in one go in a busy town. New faces are read a dozen at a time.
+local auraOf, unitGuid, reads = {}, {}, 0
+BF.READS = 12
+function BF.AurasOf(unit, guid)
+  local now = GetTime()
+  local c = guid and auraOf[guid]
+  if not c or now - c.t > 30 or now < c.t then
+    if guid and unit ~= "player" and reads >= BF.READS then return c and c.a or nil end
+    reads = reads + 1
+    c = { t = now, a = BF.Auras(unit) }
+    if guid then auraOf[guid] = c end
+  end
+  for _, a in pairs(c.a) do a.left = a.expires and a.expires - now or math.huge end
+  return c.a
+end
+function BF.ForgetAuras() wipe(auraOf); wipe(unitGuid) end
+GL.Register("UNIT_AURA")
+GL:On("UNIT_AURA", function(unit) local g = unitGuid[unit]; if g then auraOf[g] = nil end end)
 function BF.Auras(unit)
   local out = {}
   for i = 1, 40 do
@@ -122,7 +124,7 @@ function BF.Auras(unit)
       local left = (expires and expires > 0) and (expires - GetTime()) or math.huge
       local mine = source == "player"
       local had = out[name]
-      if not had or left > had.left then out[name] = { left = left, full = full and full > 0 and full or nil, mine = mine or (had and had.mine) } end
+      if not had or left > had.left then out[name] = { left = left, expires = left < math.huge and expires or nil, full = full and full > 0 and full or nil, mine = mine or (had and had.mine) } end
     end
   end
   return out
@@ -239,8 +241,19 @@ BF.pending = {} -- guid..spell -> time a cast on them went through (their aura m
 -- the plan: every player with what they get and why not
 function BF.Plan()
   local list = {}
-  for _, p in ipairs(BF.Players()) do
-    local auras = BF.Auras(p.unit)
+  reads = 0
+  wipe(unitGuid)
+  local players = BF.Players()
+  if #players > 80 or not BF.swept or GetTime() - BF.swept > 120 then -- (people who left)
+    BF.swept = GetTime()
+    local here = {}
+    for _, p in ipairs(players) do here[p.guid] = true end
+    for g in pairs(auraOf) do if not here[g] then auraOf[g] = nil end end
+  end
+  for _, p in ipairs(players) do
+    unitGuid[p.unit] = p.guid
+    local auras = BF.AurasOf(p.unit, p.guid)
+    if auras then -- (else: their turn comes in a second)
     local want = BF.Wanted(p.unit, auras)
     if #want == 0 then want = BF.TopUp(p.unit, auras, p.guid); p.top = #want > 0 end
     local left = {}
@@ -262,6 +275,7 @@ function BF.Plan()
       else p.state = "ready" end
     end
     list[#list + 1] = p
+    end
   end
   local ORDER = { ready = 1, range = 2, pvp = 3, low = 4, done = 5 }
   table.sort(list, function(a, b)
@@ -322,7 +336,7 @@ function BF:Refresh()
     return
   end
   self:Compute()
-  if show then self:Icon():Show(); self.icon:SetAttribute("macrotext", BF.Macro(self.target)); self.icon.Paint()
+  if show then self:Icon():Show(); local macro = BF.Macro(self.target); if self.icon.glMacro ~= macro then self.icon.glMacro = macro; self.icon:SetAttribute("macrotext", macro) end; self.icon.Paint()
   elseif self.icon then self.icon:Hide() end
   self:Paint()
 end
@@ -362,9 +376,7 @@ function BF:Paint()
   local key = BF.PlatesCVar()
   local plates = key and GetCVar(key)
   local platesOff = GL.settings.buffStrangers ~= false and plates ~= nil and tostring(plates) ~= "1"
-  p.plates:SetShown(key ~= nil)
-  p.plates.label:SetText(BF.PlatesOn("players") and "Hide friendly nameplates" or "Show friendly nameplates")
-  p.foot:SetText(platesOff and "Players outside your group show when friendly nameplates are on." or "Click a player to buff them next.")
+  p.foot:SetText(platesOff and "Others only show with the game's friendly nameplates on." or "Click a player to buff them next.")
 end
 
 -- ------------------------------------------------------------------ the icon: on screen all the time
@@ -373,17 +385,16 @@ GL.defaults.buffIcon = true
 function BF.PlatesCVar()
   for _, k in ipairs({ "nameplateShowFriendlyPlayers", "nameplateShowFriends" }) do if GetCVar and GetCVar(k) ~= nil then return k end end
 end
--- friendly nameplates on or off: which = "players" or "npcs" (the game's own settings; not in combat)
-function BF.PlatesOn(which)
-  local key = which == "npcs" and "nameplateShowFriendlyNpcs" or BF.PlatesCVar()
-  return key and GetCVar and tostring(GetCVar(key)) == "1" or false
-end
-function BF.SetPlates(which, on)
-  if combat() then GL:Print("The game only lets that change out of combat.") return end
-  local key = which == "npcs" and "nameplateShowFriendlyNpcs" or BF.PlatesCVar()
-  if key then if C_CVar and C_CVar.SetCVar then C_CVar.SetCVar(key, on and "1" or "0") elseif SetCVar then SetCVar(key, on and "1" or "0") end end
-  BF:Update()
-end
+-- 2.86.0: the addon no longer switches nameplates. If they were left on, say once where the game's switch is.
+GL:On("READY", function()
+  if GL.db.platesNote then return end
+  GL.db.platesNote = true
+  local key = BF.PlatesCVar()
+  local function isOn(k) return k and GetCVar and tostring(GetCVar(k)) == "1" end
+  if isOn(key) or isOn("nameplateShowFriendlyNpcs") then
+    GL:Print("Friendly nameplates are on. Gilded Ledger no longer has a switch for them; to change it, open the game's Options and search for nameplates.")
+  end
+end)
 function BF:Icon()
   if self.icon then return self.icon end
   local b = CreateFrame("Button", "GildedLedgerBuffButton", UIParent, "SecureActionButtonTemplate")
@@ -452,11 +463,12 @@ function BF.ToggleIcon()
 end
 -- keeping it current: once a second out of combat (players come and go, buffs run out)
 local ticker = CreateFrame("Frame")
+local refresh = GL.Timed("(buff icon)", function() BF:Refresh() end)
 ticker:SetScript("OnUpdate", function(self, dt)
   self.t = (self.t or 0) + dt
   if self.t < 1 then return end
   self.t = 0
-  if GL.settings and (GL.settings.buffIcon ~= false or (BF.panel and BF.panel:IsShown())) then BF:Refresh() end
+  if GL.settings and (GL.settings.buffIcon ~= false or (BF.panel and BF.panel:IsShown())) then refresh() end
 end)
 BF.ticker = ticker
 
@@ -489,8 +501,6 @@ function BF:Show()
       p.kings = kit.check(p, "Kings first when I know it", "buffKingsFirst", function() BF:Update() end)
       p.kings:SetWidth(300); p.kings:SetPoint("TOPLEFT", 16, -348)
     end
-    p.plates = button(p, "", 190, 20, function() BF.SetPlates("players", not BF.PlatesOn("players")) end)
-    p.plates:SetPoint("TOPLEFT", 16, -368); p.plates:Hide()
     p.action:HookScript("PostClick", function() BF.Tried(); C_Timer.After(0.3, function() BF:Update() end) end)
     self.panel = p
   end
@@ -537,6 +547,7 @@ GL:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
   if name and t.want and t.want[1] == name then
     BF.pending[t.guid .. name] = GetTime()
     BF.given[t.guid .. name] = GetTime()
+    auraOf[t.guid] = nil -- (read theirs again)
     BF.tries = nil
     if BF.choice == t.guid and #t.want <= 1 then BF.choice = nil end
   end

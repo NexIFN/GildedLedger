@@ -1,4 +1,4 @@
-GILDED LEDGER 2.80.0 - for World of Warcraft: Forever (interface 16001)
+GILDED LEDGER 2.96.0 - for World of Warcraft: Forever (interface 16001, 16002)
 Copyright (C) 2026 Flint. Free software under the GPL-3.0-or-later (LICENSE.txt). Sources and thanks: CREDITS.txt.
 
 INSTALL
@@ -20,7 +20,7 @@ USE
   /gl tools     every command as a button                /gl gold   the gold guide
   /gl lockpicking   the Lockpicking guide (rogues)        /gl boxrun   start or stop the box run
   /gl scan      scan (auction house must be open)      /gl stop   stop scanning
-  /gl level     open the leveling planner
+  /gl level     open the leveling planner              /gl replan  start your leveling plans over
   /gl profit    open crafting profit
   /gl list      open the shopping list
   /gl minimap   hide or show the minimap button
@@ -1619,3 +1619,174 @@ ONEFORALL'S DATA, PART THREE (2.21)  -  more of the Data\ folder, see CREDITS.tx
   - the Fire mage painting had a green tint it was never meant to have; fixed
   - the theme picker loads one small sheet instead of every painting at full size
   - updating: delete the old GildedLedger folder first, or the old pictures stay on your disk
+
+2.81.0  -  flips you can finish, and truer prices
+  - resale deals only show when the item sells for that price in your earlier scans (or in TSM), people buy it, the amount
+    is at most about two days of sales, and nothing cheaper is left on the auction house afterwards. No more "buy 73"
+  - "Sells in" replaces Confidence: now (vendor), hours, days or weeks
+  - sales per day no longer count auctions that probably just ran out
+  - the usual price weighs each price by how long it lasted, and price history now reaches further back
+  - values in tooltips, crafting, your bags and disenchanting skip stray cheap listings and hold wild asking prices to a
+    tenth over the usual price
+  - disenchanting: lesser and greater essences price each other, gear that can't be disenchanted is left out, and a deal
+    has to make at least 10% on average
+
+2.82.0  -  the arrow takes the flight
+  - lockpicking: the way to a stop is told step by step (flight master, flight, ship, zeppelin, hearthstone, then on foot),
+    on the arrow, in the tracker and on the page. It says "on the way to" in the air and goes box to box when you arrive
+  - the stop for you is the one you reach soonest, not the nearest as the crow flies, and the run moves on by itself when
+    your skill outgrows a stop
+  - the same for every other arrow: trainers, recipes, gathering, fishing, mounts, gear and class quests, when it saves a
+    minute or more. Settings > "Flights and ships on the way" and "Hearthstone on the way" switch it off
+  - at the flight master the step now changes to "Talk to ..." right away (dungeon quests too)
+
+2.83.0  -  lockpicking, checked box by box
+  - every box spot comes from spawn records now, with the skill its own lock needs: 340 spots instead of 188. Several were
+    under the wrong skill, and the Zoram Strand has 15 boxes for 110, not one
+  - each box says what it still gives at your skill: a point every time, most times, now and then, or none. The run skips the
+    ones that give nothing
+  - the stop for you is the one with the most points for your time: chance, number of boxes, how soon they're back, enemies
+    over your level and the way there
+  - boxes come back by their kind: seconds on the ship and at Alther's Mill, 3 to 10 minutes elsewhere (you can still set it)
+  - boxes you pick where the guide knew none are remembered, and a kind that stops giving points early is dropped
+  - lockboxes, doors and tips corrected (Blackrock Depths' doors: from 250, to about 265-270)
+
+2.84.0  -  less lag
+  - miners and herbalists: the nodes on your minimap were worked out from scratch ten times a second, slower with every node
+    you had seen. Now once a second or when something changes
+  - priests, mages, druids and paladins: the buff icon read every buff of everyone around each second. Now each player's are
+    kept until the game says they changed, and new faces are read a dozen at a time
+  - rogues and enchanters: every ability you used made the addon read all your bags twice. Now only after Pick Lock and
+    Disenchant, never in combat, and items without a lock are read once
+  - the hitch on an item's tooltip after a scan or a purchase is gone: the price list is made in the background
+  - /gl cpu also names the minimap pins, the buff icon and the pickpocket marks
+
+2.85.0  -  ore and herb tracking on the minimap removed
+  - gone: the ore and herb nodes on the minimap, the list of nodes seen up, and the minimap check that slid the minimap
+    under your mouse. Their switches are gone from Settings, Tools and Professions > Gathering
+  - still here: the glow on the node ahead, skill on node tooltips, this session's points and gold, and the arrow to the
+    nearest known ore or herb spot. The arrow only works anything out when you ask for it
+
+2.86.0  -  nameplate switches removed
+  - gone: the "Show / Hide friendly nameplates" button in the buff window and the nameplate switches in Settings. The addon
+    no longer turns nameplates on or off; that's in the game's own Options. If they're on, chat says so once
+  - players outside your group are only found while the game's friendly nameplates are on
+  - still here: quest marks and the quest glow on mobs, and the pickpocket marks. Each has its own switch in Settings
+
+2.87.0  -  Crafting and Professions are one tab
+  - everything from the Crafting tab is now under Professions: Crafting profit, Shopping list, Cooldowns, Merchant's Favor.
+    The menu on the left has Leveling first, then the crafting pages, then the gathering ones
+  - the red number for cooldowns that are ready sits on Professions now
+  - where these notes say "Crafting > ..." it's "Professions > ..." from here on
+
+2.88.0  -  Ledger moved into Home
+  - the Ledger and the Gold guide are in Home's menu on the left, under Home. The Ledger tab at the top is gone
+  - the Home tab always opens Home itself; the other tabs still open the page you had last
+  - messages that said "Home > Tools" say "Tools", which has been its own tab for a while
+
+2.89.0  -  pre-raid and Tier 1 BiS lists for every class, and a wish list that lights up on rolls
+  - Gear > BiS lists: the best item for every slot, Pre-raid or Tier 1, for all 9 classes and every spec (30 lists of each),
+    with where it comes from and the next best ones. A few items say "Source not known yet": nobody has written it down
+  - Gear > Wish list (/gl wish): what you want, sorted by dungeon, per character. Click the star next to an item in a
+    dungeon's loot, on the BiS lists or in an item's page in Best in slot; "Wish for everything I'm missing" takes a whole list
+  - when a wished item comes up for Need / Greed: a big gold banner and pulsing frame on the roll, gold light round the
+    screen, a sound, and Need is suggested. With the game's own roll window you get a banner near the top instead
+  - a wished Tier 1 piece also lights up when the token for it drops (Harbinger, Sentinel or Warden, the right one for you)
+  - an item you already have doesn't alert. "Show me the alert" on the page tries it; glow and sound can be switched off
+  - tooltips say when an item is on your wish list
+
+2.90.0  -  timed crafts pop up when they're ready, a window at boat docks and zeppelin towers, Alts under Home
+  - when a craft with a cooldown is ready again (Arcanite, Legionite, Mooncloth, Salt Shaker...) a pop-up says which one and
+    on which of your characters, whoever you're playing. It waits until a fight is over, stays 45 seconds, drag it anywhere.
+    Settings > Professions switches it off or shows one
+  - cooldowns are noted the moment you make the craft, not only from an open profession window. The Salt Shaker counts too
+  - transmutes that share one timer are one line, named after the one you made
+  - each character has to log in with this version, and make the craft or open its profession window, before its timer is known
+  - near a boat dock, zeppelin tower or airship landing a small window shows for each destination when the next one arrives
+    and when it leaves. It goes when you walk off; its x hides it until your next dock. Settings > Map & travel switches it off
+  - Alts is in Home's menu on the left; its tab at the top is gone
+
+2.90.1  -  the craft pop-up: louder, brighter, shorter
+  - a gold "CRAFT READY!" banner and pulsing frame, a bit bigger, in front of other windows
+  - an alarm chime, heard even with the game's sound effects turned down (Settings > Professions > "With a sound")
+  - it fades out by itself after 8 seconds. In a fight, or while you're away from the keyboard, it waits until you're back
+
+2.91.0  -  tools on Home
+  - the panel on the right of Home (Do next and the other cards) is smaller; more rows than fit: scroll in it
+  - under it, twelve tools, one click each: wish list, BiS lists, boats, item tracker, assistant and so on. Which ones depends
+    on your class and professions: lockboxes for rogues, disenchanting for enchanters, the buff icon for classes with buffs
+
+2.92.0  -  the World tab, rebuilt
+  - Zones (new): every zone with its level range on a bar, a line for your level, and how many of its quests you've done.
+    "For my level" puts the ones with the most left first. Click one for its map, flight master, dungeons and boats
+  - Library books: all 39 are built in now, Questie isn't needed. Where each one lies, who takes it, and the four reward
+    steps (the 35 book one was missing). "Closest one I need" points you to the nearest
+  - Undermine Reals: which bosses still give you one today, dungeon by dungeon, the four weekly quests, and what your class
+    can buy. Counts them whether the game keeps them as an item or a currency
+  - Boats: countdown bars, only your side's by default, and a map of the dock
+  - Mounts: PvP mounts are level 40, not 60; missing vendors and places added; two names corrected; counts on every kind
+  - Class quests: a progress bar for each chain
+  - level ranges added for Shen'dralas and corrected for Mount Hyjal. /gl zones opens the new page
+
+2.93.0  -  everything that was quietly broken
+  - your Lockpicking skill, talent spec, reputation (Armory and alts), buff ranks and unspent talent points are read the way
+    WoW Forever wants it. Before, the addon asked with calls this game doesn't have and got nothing back
+  - gear scores and upgrade arrows go by the spec you really play
+  - recipes: 216 had old amounts (the game lowered many in November and December). All corrected, 177 missing ones added
+    (mostly enchants), trainer prices and the skill each recipe needs too
+  - leveling uses the game's own numbers for when a recipe turns yellow, green and grey. The plan stays put when prices
+    move a little: it only changes when the new one is at least 10% cheaper (/gl replan starts over). Parts you craft on the
+    way (bolts, powder) count toward your points
+  - the world map: our pins and buttons no longer cause "action blocked" errors in fights
+  - moving Blizzard's windows works for talents and spellbook, professions, inspect, guild, collections and more
+  - tooltips show TSM's or Auctionator's price when you haven't scanned the item
+  - an alt no longer shows 0 gold after quitting (log in once on the ones that do), and keeps its list of materials
+  - shift-clicking an item puts it in our search boxes again
+  - flight times: closer (30 yards a second, from 331 timed flights)
+  - disenchanting: big purples count as one crystal, green weapons of item level 21-30 give Greater Magic Essence
+  - weapon trainers corrected; ready for patch 1.60.2
+
+2.94.0  -  prices without scanning all the time
+  - prices shared between players: everyone with Gilded Ledger on your ruleset swaps prices in the background through a hidden
+    chat channel. Only prices are sent, never in a fight or a dungeon. A price far off from what you know needs a second
+    player to say it too, and buying always asks the auction house first. Settings > Auction house switches it off
+  - one price everywhere: tooltips, crafting, leveling and flips use the same one. Your scan while it's fresh, then the newest
+    there is (other players, TSM, ForeverPrices, Forever Flip, Auctionator)
+  - tooltips always say where the price is from and how old it is
+  - "of the Bear" gear shows its own price, not the cheapest of any kind
+  - Full scan (new button on Flips): every single auction, about a minute, once in 15 minutes. From the second one on it counts
+    which auctions really went, so "sells about 12 a day" is much closer. It can run by itself (Settings, off by default)
+  - your price history takes a fraction of the space in the saved file
+
+2.95.0 - Dungeons, gear and vendors brought up to date
+- Dungeons: about 840 drops and 28 bosses and events that were missing, and 237 more dungeon quests, many of them WoW Forever's own.
+- Dungeon maps: boss spots for The Drowned City, Krol'dok Stronghold, Alcaz Prison, Blackmaw Hold and Shaper's Terrace, from where
+  players really fought them (a few bosses without a known spot are left off).
+- Drop chances of bosses with 20 kills or more on WoW Forever replace the Classic ones, with the number of kills beside them.
+- Gear: 494 items had Classic numbers and now have WoW Forever's; 1,194 new items are in Best in slot and the gear planner.
+- Vendors: 238 sellers of crafting materials added, 41 that don't sell them taken out. Levels of 23 pets widened to what was seen.
+- Nothing is written on the game's own frames any more: a field of an addon there can get a click refused.
+- Data comes in with one command now (tools/updatedata.py on the author's side), so a new patch is quicker to follow.
+
+2.96.0 - Price watch, farming session, quest route and more
+Auctions
+- Price watch (Auctions > Price watch): items you want at your price. While the auction house is open they are looked up one by
+  one, a few seconds apart and only when nothing else is searching; a window with "Look and buy" when one is listed at your price.
+- Price over time: a graph for any item (right-click a flip, "Price history" when buying, or /gl price and an item link).
+  Materials and watched items keep a price a day for two months.
+- How sure is this price: Shaky, Fair or Solid, with the reasons. Deals whose usual price doesn't hold up aren't announced.
+- Warnings: buying 40% or more over the usual price, selling far under it, and when a vendor got something the auction house pays
+  a lot more for.
+- Answers "?price Linen Cloth" in guild, group and whispers (Settings; off until you switch it on).
+Out in the world
+- Farming session (/gl farm): what you loot, what it's worth and what that makes an hour. Your last runs are kept.
+- Quest route (/gl route): the arrow takes you round every quest in your log the quickest way, with flights and ships.
+- Nearest repair, vendor, inn or bank by travel time (Tools, or /gl repair, vendor, inn, bank). Needs Questie.
+- Rare monsters nearby: a sound and a window with the arrow to it.
+- The arrow shows the way back to your body.
+- Flight prices in the route planner, noted at the flight masters you talk to.
+Dungeons and gear
+- Dungeon run window: time, bosses down, loot and your best run. Your own place on the dungeon map, where the game tells it.
+- Item tooltips name the boss with the best chance, and how many kills that chance is from.
+- Weapon skills: how far each of yours is (Gear > Training).
+- A window like this one after an update.

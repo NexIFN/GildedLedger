@@ -40,6 +40,8 @@ GL.BOOK_REWARD_TIERS = {
    items={{281634,"Field Researcher's Loop",3,"Ring - +7 Agility, +7 Stamina"},{281635,"Philanthropist's Ring",3,"Ring - +5 Intellect, up to +9 spell power"}}},
   {books="25 books", quest="Greater Friend of the Library", questID=82208, req=35, -- 25 books (Discord Kharo 11.11., Wowhead), level 35 (QuestieDB)
    items={{277254,"Truthseeker's Bow",3,"Bow - +7 Agility, +3 Stamina"},{277258,"Crest of Elucidation",3,"Shield - +12 Spirit, healing"},{277260,"Researcher's Night Light",3,"Off-hand - +12 Stamina, fire damage"}}},
+  {books="35 books", quest="Greater Friend of the Library", questID=84394, req=50, -- (QuestieDB; the last eight books)
+   items={{281637,"Antique Bulwark",3},{277202,"Artifact Seeker's Pendant",3},{281636,"Museum Keeper's Chain",3}}},
 }
 
 GL.CRATE_STEPS = {

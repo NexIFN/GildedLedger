@@ -23,7 +23,7 @@ function BG.Kind(bag, slot, id)
 end
 
 local function glow(button, kind)
-  local g = button.glBagGlow
+  local g = GL.Own(button).bagGlow
   if not kind then if g then g:Hide(); if g.anim then g.anim:Stop() end end return end
   if not g then
     g = button:CreateTexture(nil, "OVERLAY", nil, 7)
@@ -35,7 +35,7 @@ local function glow(button, kind)
       local a = anim:CreateAnimation("Alpha"); a:SetFromAlpha(1); a:SetToAlpha(0.3); a:SetDuration(0.9)
       g.anim = anim
     end
-    button.glBagGlow = g
+    GL.Own(button).bagGlow = g
   end
   local c = kind == "quest" and QUEST or TOOL
   g:SetVertexColor(c[1], c[2], c[3])

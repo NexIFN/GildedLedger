@@ -2,7 +2,7 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Free software under the GNU General Public License, version 3 or (at your option) any later version.
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
--- The gold-making guide (Ledger > Gold guide): what WoW Forever players and guide sites reported up to 20 December 2026,
+-- The gold-making guide (Home > Gold guide): what WoW Forever players and guide sites reported up to 20 December 2026,
 -- summed up in Gilded Ledger's own words. Facts and figures are credited to where they came from (the last chapter);
 -- no text is copied. Gold-per-hour figures are reports and estimates, mostly from sites that also sell gold: rough.
 -- Item names in the spots are looked up on your realm's auction house when the page opens (GoldGuideUI.lua).
@@ -240,7 +240,7 @@ chapter("skinning", "Skinning", "Leather, scales and hides", {
 
 -- ---------------------------------------------------------------- 9. herbs and ore
 chapter("gathering", "Herbs and ore", "Gathering loops", {
-  P("Gathering needs no money to start and pays from the first hour. Two gathering professions while leveling, sold raw, is the safest gold. Gilded Ledger's minimap nodes, node glow and arrow (Professions > Gathering) help on these loops."),
+  P("Gathering needs no money to start and pays from the first hour. Two gathering professions while leveling, sold raw, is the safest gold. Gilded Ledger's node glow and arrow (Professions > Gathering) help on these loops."),
   H("Herbs"),
   W("The gold an hour below was worked out before 17 December, when nodes started giving twice the herbs. More herbs a node, but prices are falling, so trust your own prices."),
   S{ n = "Black Lotus loop", z = "Burning Steppes or Eastern Plaguelands", l = { 55, 60 }, g = "~46g/h", prof = "Herbalism", it = { "Black Lotus", "Dreamfoil", "Plaguebloom", "Golden Sansam" }, note = "Herbalism 300. Lotus is over half the value; one player reports two every 20-30 minutes. Remember the 50g ceiling. Since 17 December the other herbs here can carry a bonus Lotus too." },
@@ -399,7 +399,7 @@ chapter("crates", "Waylaid Crates and Favor", "Merchant's Favor as a gold decisi
   B("Empty crates are not bound: sell them on the auction house (they can't be vendored). Filled ones bind."),
   B("Crates create demand for low-level materials - good for gatherers."),
   B("The cheapest bundle changes week to week; crafted crates pay double, so they're usually the ones worth buying."),
-  B("Crafting > Merchant's Favor works out the cheapest way to the Favor you want with your realm's prices."),
+  B("Professions > Merchant's Favor works out the cheapest way to the Favor you want with your realm's prices."),
   H("What Favor buys"),
   R("Recipes (about 300)", "30-360 Favor"),
   R("Profession Certification (title, skill 300)", "1,000"),

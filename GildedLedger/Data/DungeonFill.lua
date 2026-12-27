@@ -297,6 +297,8 @@ GL.DUNGEON_EXTRA_LOOT["Ruins of Lordaeron"] = { ["Lordaeron Captain"] = { 6641, 
 if M["Alcaz Prison"].noBosses then M["Alcaz Prison"].entrance = { 14218.6, 25863.7 } end
 if M["The Drowned City"].noBosses then M["The Drowned City"].entrance = { 14886.1, 30352 } end
 if M["Krol'dok Stronghold"].noBosses then M["Krol'dok Stronghold"].entrance = { 20696, 24736.5 } end
+GL.BOSS_TYPES[4829], GL.BOSS_TYPES[7273] = nil, nil -- Aku'mai, Gahz'rilla: the game gives them no kind
+GL.BOSS_TYPES[246003], GL.BOSS_TYPES[11519] = "Giant", "Demon" -- Fel Ancient, Bazzalan
 GL.BOSS_TYPES[11120] = "Humanoid" -- Crimson Hammersmith
 GL.BOSS_TYPES[11032] = "Humanoid" -- Malor the Zealous
 GL.BOSS_TYPES[7797] = "Humanoid" -- Ruuzlu

@@ -209,7 +209,7 @@ function GF.ChannelPrefix()
   return "/1 "
 end
 local function openChat(text)
-  if ChatFrame_OpenChat then ChatFrame_OpenChat(text) elseif ChatEdit_ActivateChat and DEFAULT_CHAT_FRAME then
+  if GL.OpenChat(text) then elseif ChatEdit_ActivateChat and DEFAULT_CHAT_FRAME then
     local eb = DEFAULT_CHAT_FRAME.editBox; ChatEdit_ActivateChat(eb); eb:SetText(text)
   end
   GF.lastChat = text

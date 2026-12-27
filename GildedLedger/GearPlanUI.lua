@@ -63,7 +63,7 @@ function UI.BuildGearPlan(page)
     r:SetScript("OnClick", function(self)
       local e = self.e
       if not e then return end
-      if IsShiftKeyDown() and e.item.link and ChatEdit_InsertLink then ChatEdit_InsertLink(e.item.link); return end
+      if IsShiftKeyDown() and e.item.link then GL.InsertLink(e.item.link); return end
       if IsControlKeyDown() then UI.TryOn(e.item.link or ("item:" .. e.item.id)); return end
       -- open it in the slot's detail, with its steps and Hunt it
       state.view, state.slot = "up", e.slot
@@ -200,7 +200,8 @@ function UI.BuildGearPlan(page)
   d.compare:SetPoint("TOPRIGHT", -80, -12)
   d.tryon = button(d, "Try on", 70, 28, function() local it = state.open; if it then UI.TryOn(it.link or ("item:" .. it.id)) end end)
   d.tryon:SetPoint("TOPRIGHT", -176, -12)
-  d.name:SetWidth(320); d.sub:SetWidth(560)
+  d.wish = UI.WishStar(d, 24, function() return state.open and state.open.id end); d.wish:SetPoint("TOPRIGHT", -254, -14)
+  d.name:SetWidth(296); d.sub:SetWidth(560)
   d.extra = text(d, 11, C.text); d.extra:SetPoint("TOPLEFT", 14, -136); d.extra:SetWidth(606)
 end
 

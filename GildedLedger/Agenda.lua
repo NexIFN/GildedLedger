@@ -96,7 +96,7 @@ end)
 -- Undermine Reals to spend
 add(function()
   local CO = GL.Collect
-  local n = CO and CO.REAL and GL.Owned and GL.Owned(CO.REAL) or 0
+  local n = CO and CO.RealCount and CO.RealCount() or 0
   if n <= 0 then return nil end
   return { icon = GL.ItemIcon and GL.ItemIcon(CO.REAL) or "Interface\\Icons\\INV_Misc_Coin_17",
     text = ("%d Undermine Real%s"):format(n, n == 1 and "" or "s"), sub = "See what they buy.", go = function() GL.UI:Select("reals") end, prio = 30 }

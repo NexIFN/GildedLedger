@@ -37,6 +37,20 @@ function TR.Time(key, now)
   return state, secs, q
 end
 
+-- the next stop of a vessel at a dock: { docked, arrive (seconds, nil while docked), leave, again (the arrival after that), q }
+function TR.Next(key, now)
+  local T = GL.TRANSPORT_TIMES
+  local state, secs, q = TR.Time(key, now)
+  if not state then return nil end
+  local stay, period = 60, nil
+  for _, h in ipairs(T.at[key]) do
+    local r = T.routes[h[1]]; local d = r and r[h[2]]
+    if d then stay, period = (d[2] - d[1]) % r.period, r.period; break end
+  end
+  if state == "dock" then return { docked = true, leave = secs, again = secs + period - stay, q = q or 0, stay = stay, period = period } end
+  return { docked = false, arrive = secs, leave = secs + stay, again = secs + period, q = q or 0, stay = stay, period = period }
+end
+
 function TR.MapName(map)
   local info = map and C_Map and C_Map.GetMapInfo and C_Map.GetMapInfo(map)
   return info and info.name or ("Map " .. tostring(map))

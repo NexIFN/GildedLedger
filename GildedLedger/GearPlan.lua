@@ -40,6 +40,7 @@ function Gear:Path(class, role, from, to)
         local srcs = sourcesFor(rec, faction)
         if #srcs > 0 then
           local _, link = getInfo(id)
+          if rec.live and not link then GL.Load(id) end
           place({ id = id, rec = rec, link = link, req = req, inv = rec.inv, name = rec.name, quality = rec.quality, sources = srcs })
         end
       end

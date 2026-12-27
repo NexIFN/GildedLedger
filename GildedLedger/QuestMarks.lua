@@ -100,14 +100,14 @@ function QM.Objective(unit)
 end
 
 local function markFor(plate)
-  local m = plate.glQuestMark
+  local m = GL.Own(plate).questMark
   if m then return m end
   m = CreateFrame("Frame", nil, plate); m:SetSize(20, 20); m:SetFrameLevel((plate:GetFrameLevel() or 1) + 30)
   m.icon = m:CreateTexture(nil, "OVERLAY"); m.icon:SetAllPoints()
   m.text = m:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall"); m.text:SetPoint("LEFT", m, "RIGHT", 2, 0)
   local font = m.text:GetFont(); if font then m.text:SetFont(font, 10, "OUTLINE") end
   m:Hide()
-  plate.glQuestMark = m
+  GL.Own(plate).questMark = m
   return m
 end
 local function setIcon(tex, kill)
@@ -120,7 +120,7 @@ function QM.Update(unit)
   if not plate then return end
   local kill, progress
   if on() and not (IsInInstance and IsInInstance()) then kill, progress = QM.Objective(unit) end
-  if kill == nil then if plate.glQuestMark then plate.glQuestMark:Hide() end return end
+  if kill == nil then if GL.Own(plate).questMark then GL.Own(plate).questMark:Hide() end return end
   local m = markFor(plate)
   m:ClearAllPoints()
   local bar = plate.UnitFrame and (plate.UnitFrame.healthBar or plate.UnitFrame.HealthBar)
@@ -133,13 +133,13 @@ function QM.UpdateAll()
   if on() then QM.ReadLog() end
   for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
     local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
-    if unit then QM.Update(unit) elseif plate.glQuestMark then plate.glQuestMark:Hide() end
+    if unit then QM.Update(unit) elseif GL.Own(plate).questMark then GL.Own(plate).questMark:Hide() end
   end
 end
 GL:On("NAME_PLATE_UNIT_ADDED", function(unit) if on() then QM.Update(unit) end end)
 GL:On("NAME_PLATE_UNIT_REMOVED", function(unit)
   local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)
-  if plate and plate.glQuestMark then plate.glQuestMark:Hide() end
+  if plate and GL.Own(plate).questMark then GL.Own(plate).questMark:Hide() end
 end)
 local pending
 GL:On("QUEST_LOG_UPDATE", function()

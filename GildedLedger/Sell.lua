@@ -63,7 +63,7 @@ function Sell:Advise(g, needs)
   local e = m.items[g.key] or GL.Lowest(g.id)
   g.entry = e
   g.vendor = (sell or 0) * g.count
-  local price = GL.TSM:Prefer(e) and GL.OutsidePrice(g.id) or (e and e.min)
+  local price = GL.TSM:Prefer(e, g.id) and GL.OutsidePrice(g.id) or (e and (GL.Worth(e)))
   g.ah = price and math.floor(price * cut) * g.count or nil
   g.stats = e and GL.MarketInfo:Stats(GL.KeyOf(e))
   g.de = nil
@@ -160,6 +160,10 @@ function Sell:Priced(lowestOther, mineIsLowest, levels, others)
   elseif self.war then
     self.notice = ("|cfffab84dUndercut war: the cheapest dropped %d times in 2 hours. Waiting is usually cheaper than chasing it.|r"):format(drops)
   elseif why then self.notice = "Priced " .. why .. "." end
+  local usual = g.stats and (g.stats.samples or 0) >= 4 and g.stats.usual
+  if usual and self.price and self.price < usual * 0.6 and not self.war and not mineIsLowest then
+    self.notice = ("|cfffab84dIt usually goes for %s. Someone dumped theirs: waiting a day or two may pay more.|r"):format(GL.Money(math.floor(usual), true))
+  end
   if self.price and vendor > 0 and self.price * (1 - GL.Cut() / 100) < vendor then
     self.notice = ("|cfffab84dAfter the cut this pays less than a vendor (%s each). Selling to a vendor is better.|r"):format(GL.Money(vendor, true))
   end

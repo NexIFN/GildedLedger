@@ -239,14 +239,16 @@ function UI.BuildDungeons(page)
     r.icon = icon(r, 22); r.icon:SetPoint("LEFT", 6, 0)
     r.name = text(r, 12); r.name:SetPoint("LEFT", 34, 4); r.name:SetWidth(DW - 150)
     r.slot = text(r, 10, C.muted); r.slot:SetPoint("LEFT", 34, -8); r.slot:SetWidth(DW - 150)
-    r.price = text(r, 11, C.text, "RIGHT"); r.price:SetPoint("RIGHT", -10, 0); r.price:SetWidth(100)
+    r.price = text(r, 11, C.text, "RIGHT"); r.price:SetPoint("RIGHT", -34, 0); r.price:SetWidth(90)
+    r.star = UI.WishStar(r, 18, function() return r.d end); r.star:SetPoint("RIGHT", -10, 0)
     r:SetScript("OnClick", function(self)
       local link = select(2, GL.ItemInfo(self.d))
-      if IsShiftKeyDown() and link and ChatEdit_InsertLink then ChatEdit_InsertLink(link)
+      if IsShiftKeyDown() and link then GL.InsertLink(link)
       elseif IsControlKeyDown() and link and DressUpItemLink then DressUpItemLink(link) end
     end)
   end, function(r, id)
     r.d = id
+    r.star:Paint()
     GL.Load(id)
     r.icon:SetTexture(GL.ItemIcon(id))
     r.name:SetText(qColor(id) .. itemName(id) .. "|r")
@@ -580,6 +582,7 @@ function UI:RefreshDungeons(keep)
       end })
       page.mapEmpty:SetShown(not ok); page.mapEmpty:SetText("No map for this part.")
       local mp = GL.DUNGEON_MAPS and GL.DUNGEON_MAPS[key]
+      if ok and mp then GL.DungeonRun.PaintMe(page.canvas, mp.map) end
       local lacks = mp and (mp.noPicture and "\n|cffb39e7dNo room pictures for this one yet: the way and the bosses only.|r"
         or mp.noBosses and "\n|cffb39e7dNew dungeon: the bosses' places aren't known yet.|r") or ""
       page.mapLegend:SetText("|cffc01f1a■|r boss (click for its loot)   |cff33b340■|r entrance   |cfff2bf1a■|r quest giver   |cff8c59d9■|r rare   "
@@ -735,51 +738,6 @@ function UI:RefreshAttune()
   end)
 end
 
--- ------------------------------------------------------------------ Boats, zeppelins and the tram
-function UI.BuildBoats(page)
-  page.title = text(page, 16, C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); page.title:SetPoint("TOPLEFT", 0, -4); page.title:SetText("Boats, zeppelins and the tram")
-  page.note = text(page, 11, C.muted); page.note:SetPoint("TOPLEFT", 290, -8); page.note:SetWidth(620)
-  page.note:SetText("Worked out from the server's clock: no need to have seen one. Those leaving from where you are come first.")
-  page.list = list(page, W, 32, 15, function(r)
-    r.head = text(r, 13, C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); r.head:SetPoint("LEFT", 8, -2); r.head:SetWidth(600)
-    r.name = text(r, 12); r.name:SetPoint("LEFT", 12, 0); r.name:SetWidth(470)
-    r.state = text(r, 12, C.text, "RIGHT"); r.state:SetPoint("RIGHT", -12, 0); r.state:SetWidth(380)
-  end, function(r, d)
-    r.head:SetShown(d.header ~= nil); r.name:SetShown(not d.header); r.state:SetShown(not d.header)
-    if d.header then r.head:SetText(d.header); r.bg:SetAlpha(0.25); r.hi:Hide(); r.tip = nil; return end
-    r.bg:SetAlpha(1)
-    r.name:SetText(("%s%s%s"):format(d.kind and "|cffb39e7d[Tram]|r " or "", d.here and (d.from .. "  |cffb39e7dto|r  ") or "|cffb39e7dto|r  ", d.to))
-    local GLT = GL.Transport
-    r.state:SetText(d.state == "dock" and ("|cff73e68cat the dock|r, leaves in |cffffd36a%s|r"):format(GLT.Clock(d.secs))
-      or ("arrives in |cffffd36a%s|r"):format(GLT.Clock(d.secs)))
-    r.tip = function(self)
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(d.from .. " to " .. d.to, 1, 0.82, 0)
-      GameTooltip:AddLine(("Times can be off by up to %d seconds."):format(d.q or 0), 0.8, 0.8, 0.8)
-      GameTooltip:Show()
-    end
-  end)
-  page.list:SetPoint("TOPLEFT", 0, -34)
-  page.empty = text(page, 13, C.muted, "CENTER"); page.empty:SetPoint("TOP", 0, -200); page.empty:SetWidth(600)
-  page:SetScript("OnShow", function(self)
-    if self.ticker then self.ticker:Cancel() end
-    if C_Timer.NewTicker then self.ticker = C_Timer.NewTicker(1, function() if self:IsShown() then UI:RefreshBoats(true) end end) end
-  end)
-  page:SetScript("OnHide", function(self) if self.ticker then self.ticker:Cancel(); self.ticker = nil end end)
-end
-function UI:RefreshBoats(keep)
-  local page = self.pages and self.pages.boats
-  if not page or not page:IsShown() then return end
-  local rows, out, lastHere = GL.Transport.Rows(), {}, nil
-  for _, r in ipairs(rows) do
-    local group = r.here and "From where you are" or r.from
-    if group ~= lastHere then out[#out + 1] = { header = group }; lastHere = group end
-    out[#out + 1] = r
-  end
-  page.list:Set(out, keep)
-  page.empty:SetShown(#rows == 0); page.empty:SetText("The game didn't give the server time.")
-end
-
 UI.AddPage("dungeons", "Dungeons", "gear", UI.BuildDungeons, function(keep) UI:RefreshDungeons(keep) end)
 UI.AddPage("attune", "Attunements", "list", UI.BuildAttune, function() UI:RefreshAttune() end)
-UI.AddPage("boats", "Boats", "hunt", UI.BuildBoats, function(keep) UI:RefreshBoats(keep) end)
 GL:On("GUILD_ATTUNE_CHANGED", function() if UI.current == "attune" then UI:RefreshAttune() end end)

@@ -134,7 +134,7 @@ end
 
 local function slotTip(button)
   if not Q.Get("qGearArrows") or not button then return end
-  local e = P:SlotFor(button.glInv or button:GetID())
+  local e = P:SlotFor(GL.Own(button).inv or button:GetID())
   if not e then return end
   GameTooltip:AddLine(" ")
   GameTooltip:AddLine(("Best upgrade: %s  %s"):format(e.item.name or "?", P.GainText(e)), 0.93, 0.74, 0.36)
@@ -149,15 +149,15 @@ function P:UpdateArrows()
   for inv, name in pairs(BUTTONS) do
     local b = _G["Character" .. name .. "Slot"]
     if b then
-      if not b.glArrow then
+      if not GL.Own(b).arrow then
         local t = b:CreateTexture(nil, "OVERLAY", nil, 7)
         t:SetTexture("Interface\\Buttons\\Arrow-Up-Up"); t:SetSize(16, 16); t:SetPoint("TOPLEFT", -2, 2)
         if t.SetVertexColor then t:SetVertexColor(0.35, 1, 0.35) end
-        b.glArrow, b.glInv = t, inv
-        if b.HookScript and not b.glTipHooked then b.glTipHooked = true; b:HookScript("OnEnter", function(self) pcall(slotTip, self) end) end
+        GL.Own(b).arrow, GL.Own(b).inv = t, inv
+        if b.HookScript and not GL.Own(b).tipHooked then GL.Own(b).tipHooked = true; b:HookScript("OnEnter", function(self) pcall(slotTip, self) end) end
       end
       local e = on and P:SlotFor(inv)
-      b.glArrow:SetShown(e and true or false)
+      GL.Own(b).arrow:SetShown(e and true or false)
     end
   end
 end

@@ -2,161 +2,13 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Free software under the GNU General Public License, version 3 or (at your option) any later version.
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
--- The Library, Undermine Reals and Merchant's Favor pages (under More).
+-- The Merchant's Favor page. (The Library and Undermine Reals are in WorldTabUI.lua since 2.92.0.)
 local _, GL = ...
 local UI = GL.UI
 local CO = GL.Collect
 local kit = UI.kit
-local C, box, text, icon, button, input, list, check = kit.C, kit.box, kit.text, kit.icon, kit.button, kit.input, kit.list, kit.check
+local C, text, icon, button, input, list = kit.C, kit.text, kit.icon, kit.button, kit.input, kit.list
 local W = 908
-
-local function head(page, y, cols)
-  local h = box(page, cols.w or W, 22); h:SetPoint("TOPLEFT", cols.x or 0, y)
-  for _, c in ipairs(cols) do
-    local fs = text(h, 10, C.muted, c[4] or "LEFT"); fs:SetPoint("LEFT", c[2], 0); fs:SetWidth(c[3]); fs:SetText(c[1])
-  end
-  return h
-end
-
--- ------------------------------------------------------------------ Library Books
-local lib = { missingOnly = false }
-function UI.BuildLibrary(page)
-  page.title = text(page, 16, C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); page.title:SetPoint("TOPLEFT", 0, -4); page.title:SetText("Library Books")
-  page.count = text(page, 12, C.text); page.count:SetPoint("TOPLEFT", 150, -8); page.count:SetWidth(360)
-  page.alerts = check(page, "Tell me when one is nearby", "bookAlerts", function() CO.ApplyAlerts() end)
-  page.alerts:SetWidth(200); page.alerts:SetPoint("TOPRIGHT", -170, -6)
-  page.filter = button(page, "", 150, 24, function() lib.missingOnly = not lib.missingOnly; UI:RefreshLibrary() end)
-  page.filter:SetPoint("TOPRIGHT", 0, -2)
-  head(page, -34, { { "Book", 34, 300 }, { "Where", 350, 260 }, { "", 620, 120 } })
-  page.list = list(page, W, 32, 12, function(r)
-    r.icon = icon(r, 22); r.icon:SetPoint("LEFT", 6, 0)
-    r.name = text(r, 12); r.name:SetPoint("LEFT", 34, 0); r.name:SetWidth(310)
-    r.where = text(r, 11, C.muted); r.where:SetPoint("LEFT", 350, 0); r.where:SetWidth(260)
-    r.state = text(r, 11, C.text); r.state:SetPoint("LEFT", 620, 0); r.state:SetWidth(150)
-    r.go = button(r, "Go", 50, 22, function() CO.GoTo(r.d.name, r.d.points, "Pick up " .. r.d.name) end); r.go:SetPoint("RIGHT", -6, 0); r.go.label:SetWidth(46)
-  end, function(r, b)
-    r.d = b
-    r.icon:SetTexture(GL.ItemIcon(b.item))
-    r.name:SetText(b.name)
-    local p = GL.Nav.Nearest(b.points or {})
-    r.where:SetText(p and (("%s  %s"):format(GL.Nav.MapName(p) or "?", GL.Nav.Coords(p))) or "|cffb39e7dunknown|r")
-    local s = CO.BookState(b)
-    r.state:SetText(s == "done" and "|cff73e68cTurned in|r" or s == "bags" and "|cffffd36aIn your bags|r" or "|cffb39e7dNot found yet|r")
-    r.go:SetShown(s == "missing" and #(b.points or {}) > 0)
-  end)
-  page.list:SetPoint("TOPLEFT", 0, -58)
-  page.empty = text(page, 13, C.muted, "CENTER"); page.empty:SetPoint("TOP", 0, -200); page.empty:SetWidth(600); page.empty:SetWordWrap(true)
-  local rt = text(page, 13, C.gold); rt:SetPoint("TOPLEFT", 0, -452); rt:SetText("The librarian's rewards")
-  page.tiers = {}
-  for i = 1, 3 do
-    local row = CreateFrame("Frame", nil, page); row:SetSize(W - 20, 18); row:SetPoint("TOPLEFT", 10, -456 - i * 20)
-    local l = text(row, 11, C.text); l:SetPoint("LEFT"); l:SetWidth(W - 20)
-    row:EnableMouse(true)
-    row:SetScript("OnEnter", function(self)
-      local t = (GL.BOOK_REWARD_TIERS or {})[i]
-      if not t then return end
-      GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(t.quest, 1, 0.82, 0)
-      for _, it in ipairs(t.items or {}) do GameTooltip:AddDoubleLine(it[2], it[4] or "", 1, 1, 1, 0.7, 0.7, 0.7) end
-      GameTooltip:Show()
-    end)
-    row:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    page.tiers[i] = l
-  end
-end
--- one line per reward tier: books, quest, the items to choose from, done or not
-function UI.BookTierLine(t, got)
-  local items = {}
-  for i, it in ipairs(t.items or {}) do
-    items[i] = ("%s%s|r"):format(ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[it[3]] and ITEM_QUALITY_COLORS[it[3]].hex or "|cffffffff", it[2])
-  end
-  local done = GL.World and GL.World.Done and GL.World.Done(t.questID)
-  local n = tonumber(t.books:match("%d+")) or 0
-  local state = done and "|cff73e68cdone|r" or (got or 0) >= n and "|cffffd36aready to turn in|r" or ("|cffb39e7d%d / %d|r"):format(got or 0, n)
-  return ("%s  -  %s (level %d):  %s   %s"):format(t.books, t.quest, t.req or 1, table.concat(items, " or "), state)
-end
-function UI:RefreshLibrary()
-  local page = self.pages and self.pages.library
-  if not page or not page:IsShown() then return end
-  page.alerts:Refresh()
-  page.filter.label:SetText(lib.missingOnly and "Show all" or "Only missing ones")
-  CO.Books(function(books)
-    if not page:IsShown() then return end
-    local got, have, n = CO.BookCounts(books)
-    page.count:SetText(n > 0 and ("%d of %d turned in,  %d in your bags"):format(got, n, have) or "")
-    local rows = {}
-    for _, b in ipairs(books) do if not lib.missingOnly or CO.BookState(b) == "missing" then rows[#rows + 1] = b end end
-    page.list:Set(rows, true)
-    for i, l in ipairs(page.tiers) do
-      local t = (GL.BOOK_REWARD_TIERS or {})[i]
-      l:SetText(t and UI.BookTierLine(t, got) or "")
-    end
-    page.empty:SetShown(n == 0)
-    page.empty:SetText(CO.noDB and "Install Questie: the books, the librarian and where each book lies come from its database."
-      or "No Library Books found in Questie's database.")
-  end)
-end
-
--- ------------------------------------------------------------------ Undermine Reals
-function UI.BuildReals(page)
-  page.title = text(page, 16, C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); page.title:SetPoint("TOPLEFT", 0, -4); page.title:SetText("Tarnished Undermine Reals")
-  page.count = text(page, 12, C.text); page.count:SetPoint("TOPLEFT", 260, -8); page.count:SetWidth(400)
-  page.go = button(page, "Go to the vendor", 140, 24, function()
-    local v = CO.RealsData().vendor
-    local pts = v and v.id and GL.Nav.Points("npc", v.id, v.name) or {}
-    if #pts == 0 then GL:Print("Pix Xizzix in Booty Bay sells the rewards. Open his window once and I'll remember where he is."); return end
-    CO.GoTo(v.name or "the vendor", pts, "Spend your Reals")
-  end)
-  page.go:SetPoint("TOPRIGHT", 0, -2)
-  local t1 = text(page, 13, C.gold); t1:SetPoint("TOPLEFT", 0, -38); t1:SetText("Bosses that give them")
-  page.bosses = list(page, 300, 30, 14, function(r)
-    r.name = text(r, 12); r.name:SetPoint("LEFT", 8, 0); r.name:SetWidth(200)
-    r.today = text(r, 11, C.muted, "RIGHT"); r.today:SetPoint("RIGHT", -10, 0); r.today:SetWidth(90)
-  end, function(r, d)
-    r.name:SetText(d.name)
-    r.today:SetText(d.got and "|cff73e68cgot today|r" or ("%d a day"):format(d.n))
-  end)
-  page.bosses:SetPoint("TOPLEFT", 0, -60)
-  local t2 = text(page, 13, C.gold); t2:SetPoint("TOPLEFT", 316, -38); t2:SetText("What they buy")
-  page.rewards = list(page, W - 316, 30, 14, function(r)
-    r.icon = icon(r, 20); r.icon:SetPoint("LEFT", 6, 0)
-    r.name = text(r, 12); r.name:SetPoint("LEFT", 32, 0); r.name:SetWidth(330)
-    r.cost = text(r, 12, C.gold, "RIGHT"); r.cost:SetPoint("LEFT", 370, 0); r.cost:SetWidth(70)
-    r.can = text(r, 11, C.muted); r.can:SetPoint("LEFT", 452, 0); r.can:SetWidth(130)
-  end, function(r, d)
-    r.icon:SetTexture(GL.ItemIcon(d.id)); r.name:SetText(d.name or GL.ItemName(d.id))
-    r.cost:SetText(d.cost and ((d.seen and "%d" or "|cffb39e7d~%d|r"):format(d.cost)) or "|cffb39e7d?|r")
-    r.can:SetText(not d.cost and "" or d.cost <= CO.RealCount() and "|cff73e68cyou can buy it|r" or ("%d more"):format(d.cost - CO.RealCount()))
-    r.tip = function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetItemByID(d.id); GameTooltip:Show() end
-  end)
-  page.rewards:SetPoint("TOPLEFT", 316, -60)
-  page.empty = text(page, 12, C.muted); page.empty:SetPoint("TOPLEFT", 330, -110); page.empty:SetWidth(540); page.empty:SetWordWrap(true)
-  page.empty:SetText("Open Pix Xizzix's window in Booty Bay once: his rewards and what they cost are remembered here.")
-  page.noBoss = text(page, 12, C.muted); page.noBoss:SetPoint("TOPLEFT", 10, -110); page.noBoss:SetWidth(280); page.noBoss:SetWordWrap(true)
-  page.noBoss:SetText("Each boss you loot a Real from is noted here, and whether it gave yours today.")
-end
-function UI:RefreshReals()
-  local page = self.pages and self.pages.reals
-  if not page or not page:IsShown() then return end
-  local r, d = CO.RealsData(), CO.MyReals()
-  page.count:SetText(("You have |cffffd36a%d|r.   Today: +%d"):format(CO.RealCount(), d.total))
-  local bosses = {}
-  for id, b in pairs(r.bosses) do bosses[#bosses + 1] = { id = id, name = b.name or ("Creature " .. id), n = b.n or 1, got = d.got[id] } end
-  table.sort(bosses, function(a, b) return a.name < b.name end)
-  page.bosses:Set(bosses, true)
-  page.noBoss:SetShown(#bosses == 0)
-  -- every reward Pix sells (Data\RealRewards.lua; ~ = a players' guide price until you've seen his window)
-  local rewards, seen = {}, {}
-  for id, cost in pairs(r.costs) do rewards[#rewards + 1] = { id = id, cost = cost, seen = true }; seen[id] = true end
-  for _, x in ipairs(GL.REAL_REWARDS or {}) do
-    if not seen[x[1]] then rewards[#rewards + 1] = { id = x[1], name = x[2], cost = x[5], seen = false } end
-  end
-  table.sort(rewards, function(a, b)
-    if (a.cost or 1e9) ~= (b.cost or 1e9) then return (a.cost or 1e9) < (b.cost or 1e9) end
-    return a.id < b.id
-  end)
-  page.rewards:Set(rewards, true)
-  page.empty:SetShown(#rewards == 0)
-end
 
 -- ------------------------------------------------------------------ Merchant's Favor
 local fav = { want = 500 }
@@ -304,10 +156,7 @@ function UI:RefreshFavor()
   page.crateNote:SetText("Waylaid Crates in your bags are read here, with the bundles each one takes.\n" .. table.concat(steps, "\n"))
 end
 
-UI.AddPage("library", "Library Books", "list", UI.BuildLibrary, function() UI:RefreshLibrary() end)
-UI.AddPage("reals", "Undermine Reals", "sell", UI.BuildReals, function() UI:RefreshReals() end)
 UI.AddPage("favor", "Merchant's Favor", "craft", UI.BuildFavor, function() UI:RefreshFavor() end)
-GL:On("REALS_CHANGED", function() if UI.current == "reals" then UI:RefreshReals() end end)
 GL:On("FAVOR_CHANGED", function() if UI.current == "favor" then UI:RefreshFavor() end end)
 
 function UI.ShowFavor(prof) fav.prof = prof; UI:Show("favor"); UI:RefreshFavor() end
