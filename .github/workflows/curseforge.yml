@@ -1,0 +1,19 @@
+name: CurseForge upload
+# runs when a new zip is pushed
+on:
+  push:
+    branches: [main]
+    paths: [download/GildedLedger.zip]
+permissions:
+  contents: read
+concurrency: curseforge
+jobs:
+  upload:
+    if: ${{ !contains(github.event.head_commit.message, '[no curseforge]') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 .github/scripts/curseforge.py upload
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
