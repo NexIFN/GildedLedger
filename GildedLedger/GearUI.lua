@@ -352,7 +352,8 @@ function UI:RefreshGear(keep)
     if not Gear.dirty then return end
     -- items keep arriving from the server: re-rank at most every 2 seconds, so clicking around stays instant
     local since = (GetTime and GetTime() or 0) - (state.rankedAt or -99)
-    local wait = Gear.dirty == "items" and 2 or Gear.dirty == "prices" and 30 or 0
+    -- (2.96.1) every 2 seconds only while the list itself waits for items; thousands arriving for a scan don't matter to it
+    local wait = Gear.dirty == "items" and (GL.Scanner.state ~= "idle" and 15 or (state.loading or 0) > 0 and 2 or 6) or Gear.dirty == "prices" and 30 or 0
     if since < wait then
       if not state.later then
         state.later = true

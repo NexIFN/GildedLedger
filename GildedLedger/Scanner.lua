@@ -54,7 +54,7 @@ function Scanner:Start(deepAll)
   -- the last scan's items, to keep listings that haven't changed (shift-click: check everything again)
   self.oldItems = not deepAll and GL:Market().items or nil
   self.restarts, self.foreign, self.rowsAsked = 0, false, -1
-  self.rows, self.rowSeen, self.gotAdded = 0, {}, false
+  self.rows, self.rowSeen, self.gotAdded, self.pages, self.reading = 0, {}, false, nil, nil
   self.zeroWait, GL.AHQ.zero.scanner = false, nil
   self.at, self.hot, self.queued, self.filling, self.extra = 0, nil, nil, false, 0
   self:Status("Reading the auction house...", 0)
@@ -135,9 +135,34 @@ local function pack(h)
 end
 GL.PackHistory = pack
 local KEEP = 14
+local GAPS, FROM, REST = {}, {}, {} -- (kept between calls: this runs for every item listed, 30,000 a scan)
+-- the same as below, straight on the text: no list made of it and no text put together again
+local function addText(h, now, price, qty)
+  local n, sum, before = 0, 0, 0
+  for a, dt, b in h:gmatch("()(%d+)(),%d+,%d+") do
+    n = n + 1
+    GAPS[n], FROM[n], REST[n] = tonumber(dt), a, b
+    before = sum; sum = sum + GAPS[n]
+  end
+  if n == 0 then return nil end
+  if now - sum * 60 < 3600 then return h:sub(1, FROM[n] - 1) .. ("%d,%d,%d"):format(math.max(0, sum - before), price, qty) end
+  h = ("%s,%d,%d,%d"):format(h, math.max(0, math.floor(now / 60) - sum), price, qty)
+  if n < KEEP then return h end
+  local drop, least = 1, nil
+  for k = 2, n - 5 do
+    local gap = GAPS[k] + GAPS[k + 1]
+    if not least or gap < least then drop, least = k, gap end
+  end
+  if now - GAPS[1] * 60 > 30 * 86400 then drop = 1 end
+  return h:sub(1, FROM[drop] - 1) .. ("%d"):format(GAPS[drop] + GAPS[drop + 1]) .. h:sub(REST[drop + 1])
+end
 local function addHistory(history, key, price, qty, at)
   local h, now = history[key], at or time()
   if not h then history[key] = pack({ now, price, qty }); return end
+  if type(h) == "string" then
+    local new = addText(h, now, price, qty)
+    if new then history[key] = new return end
+  end
   h = flat(h)
   local n = #h
   if n >= 3 and now - h[n - 2] < 3600 then h[n - 1], h[n] = price, qty; history[key] = pack(h) return end
@@ -171,10 +196,46 @@ function Scanner:Absorb(results, from)
       return
     end
   end
+  -- (2.96.1) a page is 500 items: read over a few frames instead of holding one up for 12 to 18 ms
+  self.pages = self.pages or {}
+  self.pages[#self.pages + 1] = { results, from or 1 }
+  if not self.reading then self:Read() end
+end
+Scanner.SLICE = 3 -- ms of a frame
+function Scanner:Read()
+  self.reading = nil
+  if self.state ~= "browse" or self.foreign then self.pages = nil return end
+  local clock = debugprofilestop
+  local t0 = clock and clock()
+  local page = self.pages and self.pages[1]
+  while page do
+    local at = self:ReadRows(page[1], page[2], t0)
+    if t0 and at then GL.Spent(clock() - t0); if not GL.firing then GL.CpuCharge(GL.cpu.events, "auction pages", clock() - t0) end end
+    if at then
+      page[2] = at
+      local token = {}
+      self.reading = token
+      C_Timer.After(0, function() if self.reading == token then self:Read() end end)
+      return
+    end
+    table.remove(self.pages, 1)
+    page = self.pages[1]
+  end
+  if t0 and not GL.firing then GL.Spent(clock() - t0); GL.CpuCharge(GL.cpu.events, "auction pages", clock() - t0) end
+  self:Status(("Reading the auction house... %d items"):format(self.count), nil)
+  -- the client may report one page more than once; decide what to do once per frame
+  if not self.advancing then
+    self.advancing = true
+    C_Timer.After(0, function() self.advancing = false; self:Advance() end)
+  end
+end
+-- the rows of one page; returns where to go on when this frame's time is up
+function Scanner:ReadRows(results, from, t0)
   local rowSeen = self.rowSeen or {}
   self.rowSeen = rowSeen
   local now = time()
-  for i = from or 1, #results do
+  for i = from, #results do
+    if t0 and i > from and i % 10 == 0 and debugprofilestop() - t0 > Scanner.SLICE then return i end
     local r = results[i]
     local key = GL.Key(r.itemKey)
     if not rowSeen[key] then rowSeen[key] = true; self.rows = (self.rows or 0) + 1 end
@@ -219,16 +280,10 @@ function Scanner:Absorb(results, from)
       GL.Flips:Seen(key, e) -- deals show up while the pages are still coming in
     end
   end
-  self:Status(("Reading the auction house... %d items"):format(self.count), nil)
-  -- the client may report one page more than once; decide what to do once per frame
-  if not self.advancing then
-    self.advancing = true
-    C_Timer.After(0, function() self.advancing = false; self:Advance() end)
-  end
 end
 
 function Scanner:Advance()
-  if self.state ~= "browse" or self.foreign then return end
+  if self.state ~= "browse" or self.foreign or self.pages and self.pages[1] then return end -- (still reading: it asks again after)
   local market = GL:Market()
   -- counted as the pages came in: asking for the whole list again every page made each page slower than the last
   local rows = self.rows or 0
@@ -242,7 +297,7 @@ function Scanner:Advance()
     self.state = "ranking" -- (no waiting for item details: a deal they turn up goes to the front of the line, see Want)
     self:Status("Sorting out the best deals...", nil)
     GL.Run("scanqueue", function() self:BuildQueue() end)
-    GL.Flips:Dirty(); GL.Flips:Refresh() -- (what isn't listed any more goes)
+    GL.Flips:Sweep() -- (what isn't listed any more goes)
   else
     self.rowsAsked = rows
     self:Send(function() AH().RequestMoreBrowseResults() end)
@@ -512,7 +567,7 @@ local function foreignBrowse()
   if Scanner.restarts > 3 then
     return Scanner:Stop("Scan stopped: another auction house search kept replacing it. Nothing was saved.")
   end
-  Scanner.foreign = true
+  Scanner.foreign, Scanner.pages, Scanner.reading = true, nil, nil
   Scanner:Status("Another search interrupted the scan. Starting the list again...", nil)
   local first = Scanner.first
   GL.AHQ:Cancel("scanner")

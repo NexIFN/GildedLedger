@@ -292,3 +292,8 @@ ErorNya (GPL-3.0) and GlassHouse (MIT); the code is our own.
 - Dungeon quests and some boss spots: dLootTable (GPL-3.0).
 - Item stats, boss fight positions, vendors and creature levels: Data from Efficient Games (https://efficient.games), licensed under
   CC BY 4.0 (converted to this addon's own form and merged with the older data).
+
+2.97.0
+- Disenchant odds checked against Boot Bay Broker, Wowhead's WoW Forever samples (by way of wowforever.kickegg.net) and Forever Flip.
+- Mixing your own disenchants with the table, and telling an Arcane Salvager's extra material apart: idea from Forever Flip (GPL-3.0).
+- A wheel notch or key press per purchase: idea seen in ForeverForge Auction and TradeSkillMaster (no code used).

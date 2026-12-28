@@ -39,12 +39,26 @@ function GL.Timed(name, fn)
     charge(GL.cpu.events, name, clock() - t0)
   end
 end
+-- what this frame already cost outside the background jobs: they get that much less of it (2.96.1)
+local spentAt, spent = nil, 0
+function GL.Spent(ms)
+  local now = GetTime and GetTime() or 0
+  if spentAt ~= now then spentAt, spent = now, 0 end
+  if ms then spent = spent + ms end
+  return spent
+end
 function GL:Fire(msg, ...)
   local list = self.listeners[msg]
   if not list then return end
   local clock = debugprofilestop
   local t0 = clock and clock()
+  local outer = not GL.firing
+  GL.firing = true
   self:FireAll(list, msg, ...)
+  if outer then
+    GL.firing = nil
+    if t0 and not coroutine.running() then GL.Spent(clock() - t0) end
+  end
   if t0 then charge(GL.cpu.events, msg, clock() - t0) end
 end
 function GL:FireAll(list, msg, ...)
@@ -316,10 +330,10 @@ function GL.Sort(t, less)
 end
 
 -- A job the player is waiting on (the page they are looking at) gets a bigger share: Smooth 8 ms a frame,
--- Balanced 12, Fast 20, and its turn comes first. Never in combat. GL.Focus(name, fn): fn() says whether
+-- Balanced 8, Fast 16, and its turn comes first. Never in combat. GL.Focus(name, fn): fn() says whether
 -- someone is waiting right now.
 GL.focus = {}
-local FOCUS = { smooth = 8, balanced = 12, fast = 20 }
+local FOCUS = { smooth = 6, balanced = 8, fast = 16 }
 function GL.Focus(name, fn) GL.focus[name] = fn end
 local function focused(name)
   local fn = GL.focus[name]
@@ -328,12 +342,12 @@ local function focused(name)
   return ok and yes == true
 end
 GL.Focused = focused
--- The bigger share for a page you are watching, but never more than about half a frame: at 85 fps a frame is
+-- The bigger share for a page you are watching, but never more than about a third of a frame: at 85 fps a frame is
 -- 12 ms, and taking all 12 of them made the game stutter while the list filled.
 function GL.FocusBudget()
-  local ms = FOCUS[GL.settings and GL.settings.perf or "balanced"] or 12
+  local ms = FOCUS[GL.settings and GL.settings.perf or "balanced"] or 8
   local fps = GetFramerate and GetFramerate()
-  if type(fps) == "number" and fps > 0 then ms = math.min(ms, math.max(GL.Budget(), 500 / fps)) end
+  if type(fps) == "number" and fps > 0 then ms = math.min(ms, math.max(GL.Budget(), 333 / fps)) end
   return ms
 end
 
@@ -380,12 +394,13 @@ local function drive()
   local any
   for _, job in ipairs(active) do
     if not job.done and GL.jobs[job.name] == job.token and focused(job.name) then
-      if not any then any = true; budget = math.max(budget, GL.FocusBudget()) end
+      if not any then any = true; budget = math.max(budget, GL.FocusBudget() - GL.Spent(), 1.6) end
       local used = debugprofilestop and (debugprofilestop() - start) or 0
       local left = budget - used - 1
       if left > 0.5 then resume(job, left) end
     end
   end
+  budget = math.max(0.5, budget - GL.Spent())
   local n = #active
   for k = 1, n do
     turn = turn % n + 1 -- take turns, so no job starves another

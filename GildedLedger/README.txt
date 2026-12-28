@@ -1,4 +1,4 @@
-GILDED LEDGER 2.96.0 - for World of Warcraft: Forever (interface 16001, 16002)
+GILDED LEDGER 2.97.0 - for World of Warcraft: Forever (interface 16001, 16002)
 Copyright (C) 2026 Flint. Free software under the GPL-3.0-or-later (LICENSE.txt). Sources and thanks: CREDITS.txt.
 
 INSTALL
@@ -1790,3 +1790,25 @@ Dungeons and gear
 - Item tooltips name the boss with the best chance, and how many kills that chance is from.
 - Weapon skills: how far each of yours is (Gear > Training).
 - A window like this one after an update.
+
+2.96.1 - Less work while you scan
+- Auction pages are read over a few frames. Each one held a frame up for 12 to 18 ms.
+- The deal list isn't worked out from scratch a second time when the pages are in: only what's no longer listed goes.
+- Disenchant values are priced once for each kind and level of gear, not again for every item.
+- The gear list waits longer while a scan brings thousands of items.
+- Price history is written about 2.5 times as fast.
+- Background work takes less of a frame that's already busy, and a page you're watching takes at most a third of one (was half).
+
+2.97.0 - Disenchant buying, one click each
+- The page fetches the listings of the next dozen deals ahead of time, so a click buys at once: no window, no waiting for a search and
+  no second click. A piece of gear's buyout never changes while it's listed, so what the button says is what you pay. If somebody was
+  faster nothing is spent.
+- The buy box always shows the deal that makes the most per click; short of gold, the one that makes the most for each gold spent.
+  Click it, roll the mouse wheel over it, or set a key under Key Bindings > AddOns.
+- Quick scan: asks only for green, blue and purple weapons and armor, cheapest first, and ends where nothing can pay off. "Keep
+  looking" does it again every 30 seconds once nothing is left to buy.
+- Materials' prices older than half an hour are looked up again before you buy on them.
+- The chance that one gives back its price; a least return of 10, 25 or 50%; a limit on what you spend; what to expect in materials and
+  how many days of sales that is. Gear that brings more sold as gear isn't offered.
+- Your own disenchants count: mixed with the known odds from the first one.
+- Buying one item no longer works out every deal again.

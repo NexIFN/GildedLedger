@@ -11,7 +11,7 @@ local _, GL = ...
 local Q = { list = {}, holdUntil = 0, foreignUntil = 0, stats = { sent = 0, retried = 0, dropped = 0, failed = 0 } }
 GL.AHQ = Q
 local AH = function() return C_AuctionHouse end
-Q.PRIORITY = { buy = 3, sell = 3, owned = 2, diag = 2, scanner = 1, fullscan = 1, watch = 0 }
+Q.PRIORITY = { buy = 3, sell = 3, owned = 2, diag = 2, scanner = 1, fullscan = 1, watch = 0, quick = 2, gear = 2 }
 local BACKOFF = { 1, 3, 6 }
 
 local function ready()

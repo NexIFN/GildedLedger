@@ -207,6 +207,7 @@ local function source(key)
 end
 function Flips:Touch(key, e)
   if not key then return end
+  if GL.Disenchant and GL.Scanner.state ~= "browse" then GL.Disenchant:Touch(key) end
   local d = self:Deals(key, e or source(key))
   if self.running then self.touched = self.touched or {}; self.touched[key] = true end
   if not d and not self.by[key] then return nil end
@@ -287,6 +288,14 @@ function Flips:Refresh()
   end, true)
 end
 
+-- every item was just looked at as its page came in: only the deals on things no longer listed have to go. (Working all
+-- 30,000 out again here, and once more at the end of the scan, was half of what the deal list cost.)
+function Flips:Sweep()
+  if self.running or self.dirty or not next(self.by) then self.dirty = true; return self:Refresh() end
+  local items = GL:Market().items
+  for key in pairs(self.by) do if not items[key] then self.by[key] = nil end end
+  self:Soon()
+end
 function Flips:Dirty() self.dirty = true end
 -- the first deal list gets the bigger share of each frame while you wait for it (Auctions, Home)
 GL.Focus("flips", function()
