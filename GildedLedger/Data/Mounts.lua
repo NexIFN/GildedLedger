@@ -11,7 +11,7 @@ local _, GL = ...
 
 GL.RIDING = {
   { lvl = 40, cost = 100, name = "Apprentice Riding", speed = 60, note = "Includes your race's first mount (pick its colour from your trainer's quest). Other colours 20g." },
-  { lvl = 60, cost = 1000, name = "Journeyman Riding", speed = 100, note = "Swift mounts are 200g each." },
+  { lvl = 60, cost = 1000, name = "Journeyman Riding", speed = 100, note = "Your first swift mount is free: Swift as the Wind, then An Epic Ride, from your riding trainer. Others 200g." },
   discount = "10% off riding and mounts at Honored with your home city.",
   noFlying = "There are no flying mounts in WoW Forever.",
 }
@@ -100,14 +100,14 @@ end
 
 -- reputation
 add({ n = "Frostwolf Howler", cat = "rep", side = "H", lvl = 60, rep = 729, who = "Jekyll Flandring", zone = "Alterac Mountains", x = 62.8, y = 59.3, where = "outside Alterac Valley (Grunnda Wolfheart sells it inside)",
-  need = "Exalted with Frostwolf Clan", note = "Sources disagree on the price: 200g or 800g." })
+  need = "Exalted with Frostwolf Clan", note = "200g in the game's own data." })
 add({ n = "Venomhide Ravasaur", cat = "rep", side = "H", lvl = 60, cost = 200, need = "Exalted with the Ravasaur Trainers",
   note = "New in Forever: the Horde's answer to the Winterspring Frostsaber, earned through Un'Goro's ravasaur quests." })
 add({ n = "Stormpike Battle Charger", cat = "rep", side = "A", lvl = 60, rep = 730, who = "Thanthaldis Snowgleam", zone = "Alterac Mountains", x = 39.5, y = 81.7, where = "outside Alterac Valley (Gaelden Hammersmith sells it inside)",
-  need = "Exalted with Stormpike Guard", note = "Sources disagree on the price: 200g or 800g." })
+  need = "Exalted with Stormpike Guard", note = "200g in the game's own data." })
 add({ n = "Winterspring Frostsaber", cat = "rep", side = "A", lvl = 60, rep = 589, who = "Rivern Frostwind", zone = "Winterspring", x = 49.8, y = 9.8,
   where = "Frostsaber Rock", need = "Exalted with Wintersaber Trainers (42,000 reputation from three repeatable quests)",
-  note = "Sources disagree on the price: 200g or 1,125g." })
+  note = "200g in the game's own data." })
 
 -- drops and other
 add({ n = "Deathcharger", cat = "drop", side = "B", lvl = 60, cur = "rare drop", who = "Baron Rivendare", zone = "Eastern Plaguelands",

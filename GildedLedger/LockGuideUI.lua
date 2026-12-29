@@ -5,6 +5,7 @@
 -- Professions > Lockpicking: your skill and how it's going, the route with the stop for you, each stop's box spots
 -- (click one for the arrow), the training quests, junkboxes, keyed doors and tips. And a small tracker window.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI, LG, R = GL.UI, GL.LockGuide, GL.LOCK_ROUTE
 local kit = UI.kit
 local C, text, button, tex = kit.C, kit.text, kit.button, kit.tex

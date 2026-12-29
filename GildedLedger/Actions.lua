@@ -6,6 +6,7 @@
 -- Blizzard lets an addon cast only from a real click or key press, so the big button always aims at the
 -- NEXT item: click it (or press its key, set under Key Bindings > AddOns) once per item. It retargets itself.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI, Art = GL.UI, GL.Art
 local kit = UI.kit
 local C, box, text, icon, button = kit.C, kit.box, kit.text, kit.icon, kit.button

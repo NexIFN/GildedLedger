@@ -4,6 +4,7 @@
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
 -- Buying a flip: fresh live listings, then Buy, then Confirm. Nothing is ever bought without both clicks.
 local ADDON, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local Buy = { state = "closed", gen = 0 }
 GL.Buy = Buy
 local UI = GL.UI
@@ -448,7 +449,11 @@ function Buy:Click()
     self:Render()
     GL.AHQ:Hold(10)
     if self.commodity then AH().ConfirmCommoditiesPurchase(s.itemID, self.count)
-    else AH().PlaceBid(self.auction.id, self.auction.price) end
+    elseif not GL.AHQ:Lists(s.itemID) or not GL.AHQ:Bid(self.auction.id, self.auction.price) then
+      -- another item was searched since, and the game sells only from the last one: no gold went, look again
+      self.state = "ready"
+      self:Finished("The list had moved on, so nothing was bought. Checking the price again.")
+    end
   end
 end
 
@@ -554,8 +559,8 @@ end)
 GL:On("AUCTION_HOUSE_PURCHASE_COMPLETED", function(auctionID)
   if Buy.state == "buying" and not Buy.commodity and Buy.auction.id == auctionID then Buy:Success() end
 end)
-GL:On("AUCTION_HOUSE_SHOW_ERROR", function()
-  if Buy.state == "buying" and not Buy.commodity then
+GL:On("AUCTION_HOUSE_SHOW_ERROR", function(code)
+  if Buy.state == "buying" and not Buy.commodity and (GL.AHQ.Final(code) or Buy:Paid()) then
     if Buy:Paid() then return Buy:Success() end
     Buy:Finished("|cfff26b6bSomeone else bought it first, or it expired. Here is the next cheapest.|r")
   end

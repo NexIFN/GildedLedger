@@ -17,7 +17,7 @@ local function check()
     if d.profit >= floor and not d.unchecked and (not best[d.key] or d.profit > best[d.key].profit) then best[d.key] = d end
   end
   for _, d in ipairs(GL.Flips.cache or {}) do consider(d) end
-  for _, d in ipairs(GL.Disenchant.cache or {}) do consider(d) end
+  for _, d in ipairs(GL.Disenchant.cache or {}) do if not d.close then consider(d) end end
   for _, d in pairs(best) do
     -- (a "usual price" nobody pays, or that another source flatly contradicts, isn't news)
     local s = d.kind == "Resale" and GL.Watch and select(3, GL.Watch.Trust(d.itemID, d.key))

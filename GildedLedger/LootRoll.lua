@@ -11,6 +11,7 @@
 -- item still asks the game's usual "are you sure" first. If anything goes wrong building a roll, the game's own roll
 -- window stays for that roll.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI = GL.UI
 local kit = UI.kit
 local C, box, text, button = kit.C, kit.box, kit.text, kit.button
@@ -345,18 +346,19 @@ LR.KEEP, LR.KEEP_NO_RESULT = 5, 15   -- seconds the card stays once the result i
 LR.MAX_ROWS = 10
 local RANK = { [LR.NEED] = 4, [LR.DE] = 2, [LR.GREED] = 3, [LR.PASS] = 1 }
 local CHOICE_COL = { [LR.NEED] = "|cff73e68c", [LR.GREED] = "|cffffd36a", [LR.DE] = "|cffb48cff", [LR.PASS] = "|cff9a8f80" }
-local function base(name) return (tostring(name or ""):match("^[^-]+")) or name end
+local function base(name) return (tostring(name or ""):match("^[^%s%-]+")) or name end
 -- the name as shown: all of it, realm too for someone from another realm (your own realm is left off)
 function LR.FullName(name)
   local first, realm = tostring(name or "?"):match("^([^-]+)%-(.+)$")
   if not first then return name end
+  local clean = GL.FullName(name)
+  if clean:find(" ", 1, true) then return clean end -- ("First-Surname")
   local mine = (GetNormalizedRealmName and GetNormalizedRealmName()) or (GetRealmName and GetRealmName())
   return mine and mine ~= "" and realm == mine:gsub("[%s%-]", "") and first or name
 end
 function LR.AddRoll(d, who, choice, roll)
   d.rolls = d.rolls or {}
   who = LR.FullName(who)
-  local me = UnitName and UnitName("player")
   for _, r in ipairs(d.rolls) do
     if r.who == who or (base(r.who) == base(who) and (r.who == base(who) or who == base(who))) then
       if #who > #r.who then if d.winner == r.who then d.winner = who end r.who = who end
@@ -364,7 +366,7 @@ function LR.AddRoll(d, who, choice, roll)
       return r
     end
   end
-  local r = { who = who, choice = choice, roll = roll, me = base(who) == me }
+  local r = { who = who, choice = choice, roll = roll, me = GL.IsMe(who) }
   d.rolls[#d.rolls + 1] = r
   return r
 end
@@ -518,7 +520,7 @@ function LR.ParseLoot(msg)
     if caps[1] then
       local v = {}
       for k, c in ipairs(caps) do v[m.args[m.order[k]] or k] = c end
-      if m.self then v.who = UnitName and UnitName("player") or "You" end
+      if m.self then v.who = GL.CharName() end
       return m.kind, m.choice, v
     end
   end
@@ -575,14 +577,14 @@ function LR.Roll(c, t)
   -- 2.61.0: the card stays, showing everyone's choices and then the rolls and the winner
   -- (a Bind on Pickup Need or Greed still asks the game's own "are you sure" first)
   d.chosen = t
-  LR.AddRoll(d, UnitName and UnitName("player") or "You", t, nil)
+  LR.AddRoll(d, GL.CharName(), t, nil)
   LR.PaintRolls(c)
   if d.rollID < 0 then LR.PlayTest(c, d) end
 end
 -- a test card plays a pretend result, so the names, the numbers and the closing can be seen without a group
 function LR.PlayTest(c, d)
   local function step(after, fn) C_Timer.After(after, function() if c.d == d then fn(); LR.PaintRolls(c) end end) end
-  local me = UnitName and UnitName("player") or "You"
+  local me = GL.CharName()
   step(1, function() LR.AddRoll(d, "Thunderhoofs", LR.GREED); LR.AddRoll(d, "Wintermourne-BloodsailBuccaneers", LR.NEED); LR.AddRoll(d, "Grok", LR.PASS) end)
   step(2.5, function()
     LR.AddRoll(d, me, nil, d.chosen ~= LR.PASS and 42 or nil); LR.AddRoll(d, "Thunderhoofs", nil, 63)
@@ -683,7 +685,7 @@ function LR.OnHistory(encounterID, key)
   for _, x in ipairs(LR.cards) do if x.d and x:IsShown() and x.d.history == tag then c = x end end
   c = c or link and LR.CardFor(link)
   if not c then return end
-  local d, me = c.d, UnitName and UnitName("player") or "You"
+  local d, me = c.d, GL.CharName()
   d.history = tag -- (two of the same item: each update goes to its own card)
   local function who(r) return r.isSelf and me or plain(r.playerName) or "?" end
   for _, r in ipairs(info.rollInfos or {}) do

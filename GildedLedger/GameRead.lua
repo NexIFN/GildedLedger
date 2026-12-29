@@ -129,6 +129,7 @@ end
 -- the highest rank of a spell in your spellbook: a number, true when you have it but no rank shows, 0 when you don't
 function GL.SpellRank(name)
   local best, there = 0, false
+  local FUTURE = Enum and Enum.SpellBookItemType and Enum.SpellBookItemType.FutureSpell or 2
   local function look(n, sub)
     if plain(n) ~= name then return end
     there = true
@@ -142,7 +143,13 @@ function GL.SpellRank(name)
       if ok and type(line) == "table" then
         for i = (line.itemIndexOffset or 0) + 1, (line.itemIndexOffset or 0) + (line.numSpellBookItems or 0) do
           local okI, n, sub = pcall(B.GetSpellBookItemName, i, bank)
-          if okI and n then look(n, sub) end
+          -- (2.98.2) the book also lists ranks you haven't learned yet: those can't be cast
+          local future = false
+          if okI and n and plain(n) == name and B.GetSpellBookItemType then
+            local okT, kind = pcall(B.GetSpellBookItemType, i, bank)
+            future = okT and kind == FUTURE
+          end
+          if okI and n and not future then look(n, sub) end
         end
       end
     end
@@ -206,7 +213,18 @@ end
 function GL.InsertLink(link)
   local U = rawget(_G, "ChatFrameUtil")
   local fn = U and U.InsertLink or ChatEdit_InsertLink
-  return fn and link and fn(link)
+  if not link then return end
+  local chat = GL.ChatOpen()
+  local ok = fn and fn(link)
+  -- (nobody is typing: at the auction house it searches the item, ItemClick.lua)
+  if not chat and GL.UI and GL.UI.ShiftItem then return GL.UI.ShiftItem(link, true) or ok end
+  return ok
+end
+-- is someone typing in the chat?
+function GL.ChatOpen()
+  local U = rawget(_G, "ChatFrameUtil")
+  local fn = U and U.GetActiveWindow or ChatEdit_GetActiveWindow
+  return fn and fn() and true or false
 end
 function GL.Whisper(name)
   local U = rawget(_G, "ChatFrameUtil")

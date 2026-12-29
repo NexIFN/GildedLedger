@@ -186,6 +186,7 @@ function P:Toast(f)
     t = kit.box(UIParent, 400, 74, "window")
     t:SetPoint("TOP", 0, -150); t:SetFrameStrata("DIALOG")
     t.icon = kit.icon(t, 40); t.icon:SetPoint("LEFT", 14, 0)
+    GL.UI.ItemHover(t, t.icon, function() return t.id, t.link end)
     t.title = kit.text(t, 16, kit.C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); t.title:SetPoint("TOPLEFT", 64, -10); t.title:SetText("Upgrade in your bags!")
     t.name = kit.text(t, 13); t.name:SetPoint("TOPLEFT", 64, -32); t.name:SetWidth(240)
     t.sub = kit.text(t, 11, kit.C.muted); t.sub:SetPoint("TOPLEFT", 64, -50); t.sub:SetWidth(240)
@@ -201,7 +202,7 @@ function P:Toast(f)
     self.toast = t
   end
   local e = f.e
-  t.link, t.inv = f.link, P.TargetInv(e.slot, e)
+  t.id, t.link, t.inv = f.id, f.link, P.TargetInv(e.slot, e)
   t.icon:SetTexture(GL.ItemIcon(f.id))
   t.name:SetText(f.link or e.item.name)
   t.sub:SetText(("#%d for %s  %s"):format(e.rank, Gear.Slots[e.slot][1], P.GainText(e)))

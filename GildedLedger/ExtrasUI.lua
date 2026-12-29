@@ -4,6 +4,7 @@
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
 -- The Trade board, Cooldowns and Camping pages (Fishing is in FishingUI.lua).
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI = GL.UI
 local kit = UI.kit
 local C, text, icon, button, list, check = kit.C, kit.text, kit.icon, kit.button, kit.list, kit.check
@@ -53,7 +54,9 @@ function UI.BuildTrade(page)
     end
     r.price:SetText(table.concat(bits, "  "))
     r.tip = function(self)
-      GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(p.who, 1, 0.82, 0); GameTooltip:AddLine(p.text, 1, 1, 1, true)
+      GameTooltip:SetOwner(self, "ANCHOR_TOP")
+      if p.items[1] then GameTooltip:SetItemByID(p.items[1]); GameTooltip:AddLine(" ") end
+      GameTooltip:AddLine(p.who, 1, 0.82, 0); GameTooltip:AddLine(p.text, 1, 1, 1, true)
       GameTooltip:AddLine("Click: whisper.  Shift-click: link the item.  Right-click: hide this player for an hour.", 0.7, 0.7, 0.7, true)
       GameTooltip:Show()
     end

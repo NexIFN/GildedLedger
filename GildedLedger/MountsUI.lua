@@ -5,6 +5,7 @@
 -- World > Mounts: your riding and what the next step costs, then every mount by kind - owned ones ticked, the ones you
 -- can get now in green - with where to get it. Click a row to see the mount (2.50.0) and where to get it.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI, MT = GL.UI, GL.Mounts
 local kit = UI.kit
 local C, text, button = kit.C, kit.text, kit.button

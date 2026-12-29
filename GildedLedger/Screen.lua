@@ -5,6 +5,7 @@
 -- On-screen helpers: the loot feed, chat history and copy chat, free bag slots, help when the bags are full,
 -- class colours on unit frames, movable Blizzard windows, thanks for buffs, and the buff reminder.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local Q = GL.QoL
 local S = {}
 GL.Screen = S

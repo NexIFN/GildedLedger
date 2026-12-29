@@ -4,6 +4,7 @@
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
 -- Crafting Profit (list plus detail panel) and the Shopping List.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI = GL.UI
 local kit = UI.kit
 local C, box, text, icon, button, input, list, check = kit.C, kit.box, kit.text, kit.icon, kit.button, kit.input, kit.list, kit.check
@@ -37,6 +38,7 @@ local function buildDetail(page)
   page.detail = d
   d.icon = icon(d, 34); d.icon:SetPoint("TOPLEFT", 10, -10)
   d.name = text(d, 17, C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); d.name:SetPoint("TOPLEFT", 52, -11); d.name:SetWidth(270)
+  UI.ItemHover(d, d.icon, function() return craft.row and craft.row.recipe.item end)
   d.sub = text(d, 11, C.muted); d.sub:SetPoint("TOPLEFT", 52, -30); d.sub:SetWidth(270)
   local function cell(x, w, y, align, size, color)
     local fs = text(d, size or 11, color or C.text, align or "LEFT"); fs:SetPoint("TOPLEFT", x, y); fs:SetWidth(w); return fs
@@ -49,6 +51,10 @@ local function buildDetail(page)
   for i = 1, 8 do
     local y = -52 - i * 18
     d.mats[i] = { name = cell(10, 142, y), need = cell(154, 36, y, "RIGHT"), have = cell(192, 36, y, "RIGHT"), cost = cell(232, 88, y, "RIGHT") }
+    local m = d.mats[i]
+    local h = UI.ItemHover(d, m.name, function() return m.id end)
+    h:ClearAllPoints(); h:SetPoint("TOPLEFT", 6, y + 3); h:SetSize(318, 18)
+    m.hover = h
   end
   d.lines = {}
   d.labels = {}
@@ -90,6 +96,7 @@ function UI:RefreshDetail(typing)
     if l then
       local have, alts = GL.Owned(l.id), GL.settings.useAlts and (Lists:Alts(l.id)) or 0
       local missing = math.max(l.n * qty - have, 0)
+      m.id = l.id; m.hover:Show()
       m.name:SetText(name(l.id))
       m.need:SetText(l.n * qty)
       m.have:SetText(have + alts)
@@ -101,6 +108,7 @@ function UI:RefreshDetail(typing)
       local times = math.floor(have / l.n)
       canMake = canMake and math.min(canMake, times) or times
     else
+      m.id = nil; m.hover:Hide()
       m.name:SetText(""); m.need:SetText(""); m.have:SetText(""); m.cost:SetText("")
     end
   end
@@ -182,10 +190,11 @@ function UI.BuildProfit(page)
       r.cells[field] = fs
     end
     r.tag = text(r, 10, C.muted); r.tag:SetPoint("LEFT", 40, -8); r.tag:SetWidth(196)
-    r:SetScript("OnClick", function(self) craft.row, craft.qty = self.d, 1; page.list:Render(); UI:RefreshDetail() end)
+    r:SetScript("OnClick", function(self) if UI.ItemClick(self.itemID) then return end craft.row, craft.qty = self.d, 1; page.list:Render(); UI:RefreshDetail() end)
   end, function(r, d)
     r.d = d
     local rc = d.recipe
+    r.itemID = rc.item
     r.mark:SetShown(craft.row ~= nil and craft.row.recipe.spell == rc.spell)
     r.icon:SetTexture(GL.ItemIcon(rc.item))
     local diff = DIFFICULTY[GL.Profit:Difficulty(rc.spell)]
@@ -284,8 +293,10 @@ function UI.BuildList(page)
     r.qty = text(r, 12, C.gold, "CENTER"); r.qty:SetPoint("LEFT", 208, 0); r.qty:SetWidth(30)
     local more = button(r, "+", 22, 22, function() Lists:Add(r.d.recipe.spell, 1) end); more:SetPoint("LEFT", 240, 0)
     local gone = button(r, "x", 22, 22, function() Lists:Add(r.d.recipe.spell, -9999) end); gone:SetPoint("LEFT", 266, 0)
+    r:SetScript("OnClick", function(self) UI.ItemClick(self.itemID) end)
   end, function(r, d)
     r.d = d
+    r.itemID = d.recipe.item
     r.icon:SetTexture(GL.ItemIcon(d.recipe.item)); r.name:SetText(d.recipe.name); r.qty:SetText(d.qty)
   end)
   page.crafts:SetPoint("TOPLEFT", 0, -30)
@@ -304,6 +315,7 @@ function UI.BuildList(page)
     r.name, r.need, r.have = cell(32, 160, "LEFT"), cell(196, 40, "RIGHT"), cell(240, 40, "RIGHT")
     r.short, r.from, r.cost = cell(284, 40, "RIGHT", C.gold), cell(336, 84, "LEFT", C.muted), cell(420, 96, "RIGHT")
     r.buy = button(r, "Buy", 54, 22, function() GL.Buy:Open(matDeal(r.d)) end); r.buy:SetPoint("RIGHT", -4, 0); r.buy.label:SetWidth(48)
+    r:SetScript("OnClick", function(self) UI.ItemClick(self.d.id) end)
   end, function(r, d)
     r.d = d
     r.icon:SetTexture(GL.ItemIcon(d.id)); r.name:SetText(name(d.id))
@@ -314,8 +326,8 @@ function UI.BuildList(page)
     r.cost:SetText(d.cost and d.cost > 0 and money(d.cost) or "")
     r.buy:SetShown(d.source == "Auction")
     r.tip = function(self)
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:AddLine(name(d.id), 0.93, 0.74, 0.36)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetItemByID(d.id)
+      GameTooltip:AddLine(" ")
       GameTooltip:AddLine(("This character (bags and bank): %d"):format(d.have), 1, 1, 1)
       local _, who = Lists:Alts(d.id)
       for _, a in ipairs(who) do GameTooltip:AddLine(("%s: %d"):format(a.name, a.n), 1, 1, 1) end

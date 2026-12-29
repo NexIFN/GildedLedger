@@ -5,6 +5,7 @@
 -- Gear > Hunter pets: families (what they eat, their abilities, where to tame them) and abilities (the ranks, which you
 -- know, and which beasts teach them).
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI = GL.UI
 local kit = UI.kit
 local C, box, text, icon, button, list = kit.C, kit.box, kit.text, kit.icon, kit.button, kit.list

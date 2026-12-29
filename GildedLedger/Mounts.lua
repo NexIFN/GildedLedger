@@ -91,6 +91,7 @@ function MT.Look(m)
   for _, n in ipairs(m.aka or {}) do l = l or looks[MT.Norm(n)] end
   return l
 end
+GL.Register("COMPANION_LEARNED", "NEW_MOUNT_ADDED")
 GL:On("COMPANION_LEARNED", function() MT.cache = nil end)
 GL:On("NEW_MOUNT_ADDED", function() MT.cache = nil; MT.looks = nil end)
 

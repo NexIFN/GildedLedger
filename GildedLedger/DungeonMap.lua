@@ -6,6 +6,7 @@
 -- and rares, from Data\DungeonMaps.lua, DungeonMapsRaids.lua, DungeonRoutes.lua and DungeonMapNPCs.lua; which wing a
 -- creature lives in from Data\DungeonWings.lua; quest prerequisites from Data\DungeonQuestChains.lua.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local DM = {}
 GL.DMap = DM
 

@@ -4,6 +4,7 @@
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
 -- Gear > Training: your class trainer's spells (now and the next levels), weapon skills and demon grimoires.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI = GL.UI
 local kit = UI.kit
 local C, text, icon, button, list = kit.C, kit.text, kit.icon, kit.button, kit.list

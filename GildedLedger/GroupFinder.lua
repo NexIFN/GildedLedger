@@ -110,14 +110,13 @@ function GF.Add(text, sender, channel, now)
   local r = GF.Read(text)
   if not r then return end
   now = now or time()
-  local who = sender:match("^([^%-]+)") or sender
-  local me = UnitName and Q.Plain(UnitName("player"))
+  local who = GL.FullName(sender)
   local p = GF.posts[who]
   local fresh = not p or p.text ~= text or now - p.t > 300
   if p then p.n = p.n + 1 else p = { who = who, sender = sender, n = 1 }; GF.posts[who] = p end
   p.text, p.t, p.keys, p.kind, p.need, p.count, p.channel = text, now, r.keys, r.kind, r.need, r.count, channel
   GF.Trim(now)
-  if fresh and who ~= me then GF.Alert(p) end
+  if fresh and not GL.IsMe(who) then GF.Alert(p) end
   GL:Fire("GROUP_FINDER_CHANGED")
   return p
 end
@@ -278,10 +277,11 @@ function GF.ReadBoard()
     local okI, info = pcall(L.GetSearchResultInfo, id)
     if okI and type(info) == "table" and not info.isDelisted then
       local act = info.activityID or (type(info.activityIDs) == "table" and info.activityIDs[1])
-      local okA, a = pcall(L.GetActivityInfoTable, act)
+      local okA, a = false, nil
+      if act then okA, a = pcall(L.GetActivityInfoTable, act) end
       local aname = okA and type(a) == "table" and Q.Plain(a.fullName) or nil
       local leader = Q.Plain(info.leaderName) or "?"
-      out[#out + 1] = { id = id, who = leader:match("^([^%-]+)") or leader, sender = leader, key = GF.KeyFor(aname), activity = aname,
+      out[#out + 1] = { id = id, who = GL.FullName(leader), sender = leader, key = GF.KeyFor(aname), activity = aname,
         members = info.numMembers, text = Q.Plain(info.comment) or Q.Plain(info.name) or "", t = time() - (tonumber(info.age) or 0), board = true }
     end
   end

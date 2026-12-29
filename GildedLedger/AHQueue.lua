@@ -97,7 +97,18 @@ end
 function Q:Pump()
   if self.current or #self.list == 0 or not GL.ahOpen then return end
   local now = GetTime()
-  if now < self.holdUntil or not ready() then return end
+  if now < self.holdUntil then return end
+  -- After a message the server never answered the game can say "not ready" for good. After 5 seconds of it without a break
+  -- one request goes through: at worst it is dropped too, and asked again.
+  if ready() then self.busySince = nil
+  else
+    self.busySince = self.busySince or now
+    if now - self.busySince < 5 then return end
+    self.busySince = now
+  end
+  -- a search sent while a material's price is waiting for your confirming click spoils it (up to a minute)
+  local B = GL.Buy
+  if B and B.commodity and B.state == "confirm" and now - (B.armed or 0) < 60 then return end
   local best
   for i, r in ipairs(self.list) do
     if (not r.notBefore or r.notBefore <= now) and (not best or r.priority > self.list[best].priority) then best = i end
@@ -171,6 +182,33 @@ GL:On("AUCTION_HOUSE_CLOSED", function()
 end)
 
 -- someone else (Blizzard's window, another addon) sent a search: give it room before ours goes out
+-- Which item was searched last, by anyone. The game takes a purchase only for an auction of that item: after a search of any
+-- other the click does nothing at all, without an error (measured by two addon authors in December 2026).
+local function listed(k)
+  if type(k) ~= "table" then return end
+  Q.listID, Q.searches = k.itemID, (Q.searches or 0) + 1
+end
+function Q:Lists(itemID) return not self.listID or self.listID == itemID end
+-- Bid(id, price): the purchase itself, straight from the click. false: the game never took it.
+local heard, works = false, false
+local function taken() heard, works = true, true end
+GL:On("AUCTION_HOUSE_THROTTLED_MESSAGE_SENT", taken)
+GL:On("AUCTION_HOUSE_THROTTLED_MESSAGE_QUEUED", taken)
+function Q:Bid(id, price)
+  heard = false
+  AH().PlaceBid(id, price)
+  return heard or not works -- (a client that never tells: believe it)
+end
+-- An error names no request. These can only be a purchase's; any other, "Internal auction error" above all, also comes for
+-- purchases that then go through (each with copper in its price), so it decides nothing.
+local FINAL = { "NotEnoughMoney", "HigherBid", "BidIncrement", "BidOwn", "ItemNotFound", "MinBid", "DoubleBid", "ItemNotAvailable" }
+function Q.Final(code)
+  local E = Enum and Enum.AuctionHouseError
+  if not E or type(code) ~= "number" then return ({ [0] = 1, 1, 1, 1, 1, [11] = 1, [23] = 1, [25] = 1 })[code] ~= nil end
+  for _, n in ipairs(FINAL) do if E[n] == code then return true end end
+  return false
+end
+
 local function foreign() if not Q.sending then Q.foreignUntil = GetTime() + 1 end end
 GL:On("READY", function()
   local A = AH()
@@ -178,5 +216,8 @@ GL:On("READY", function()
   for _, name in ipairs({ "SendBrowseQuery", "SearchForFavorites", "SendSearchQuery", "SendSellSearchQuery", "QueryOwnedAuctions",
                           "RequestMoreBrowseResults", "ReplicateItems" }) do
     if A[name] then hooksecurefunc(A, name, foreign) end
+  end
+  for _, name in ipairs({ "SendSearchQuery", "SendSellSearchQuery", "RefreshItemSearchResults", "RefreshCommoditySearchResults" }) do
+    if A[name] then hooksecurefunc(A, name, function(k) listed(type(k) == "number" and { itemID = k } or k) end) end
   end
 end)

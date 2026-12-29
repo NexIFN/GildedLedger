@@ -5,6 +5,7 @@
 -- The World tab: Zones (where to quest), Library books, Undermine Reals and the boats. Each page has the same heading
 -- (what it is, where you stand, a bar) and a place card on the right, with the game's own map of the place picked.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI, ZT, CO, Nav = GL.UI, GL.WorldTab, GL.Collect, GL.Nav
 local kit = UI.kit
 local C, box, text, tex, icon, button, list, check = kit.C, kit.box, kit.text, kit.tex, kit.icon, kit.button, kit.list, kit.check

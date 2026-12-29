@@ -260,7 +260,7 @@ local function plateFor(unit)
   for _, plate in ipairs(NP.GetNamePlates and NP.GetNamePlates() or {}) do
     local token = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
     local ok, same = pcall(UnitIsUnit, token, unit)
-    if token and ok and same then return plate end
+    if token and ok and GL.QoL.Plain(same) == true then return plate end
   end
 end
 

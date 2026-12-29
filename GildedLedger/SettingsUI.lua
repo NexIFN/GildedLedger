@@ -55,6 +55,7 @@ function Set.Topics()
             or "Your scan while it's fresh, then the newest there is: other players, TSM, Auctionator..." end,
         id = "prices", data = true, cycle = { "prices", { { "auto", "Auto" }, { "tsm", "Addons" }, { "scan", "My scans" } } }, after = function() GL.TSM:Forget(); dirty() end },
       { "sharePrices", "Share prices with players", function() return GL.Share.Status() end, data = true, after = function() GL.Share.Switch() end },
+      { "shiftSearch", "Shift-click searches the auction house", "Shift-click an item in your bags or in chat. With a chat line open it's linked there, as always." },
       { "priceChat", "Answer price questions in chat", "When someone in your guild or group, or a whisper, says ?price Linen Cloth. Only one Gilded Ledger answers." },
       { false, "Price when I sell", function() return GL.settings.sellPrice == "cheapest" and "1 copper under the cheapest auction, always." or "1 copper under the first big stack, not under a few stragglers." end,
         id = "sellPrice", cycle = { "sellPrice", { { "wall", "Under the wall" }, { "cheapest", "Under cheapest" } } } },
@@ -599,6 +600,6 @@ GL:On("READY", function()
   GL.OnLinkClick(function(link)
     local p = UI.settingsPanel
     if not (p and p.shade:IsShown()) then return end
-    for _, f in pairs(p.custom) do if f:IsShown() and f.name:HasFocus() then f.name:SetText(link); f.name.hint:Hide() end end
+    for _, f in pairs(p.custom) do if f:IsShown() and f.name:HasFocus() then f.name:SetText(link); f.name.hint:Hide(); UI.linkTaken = GetTime() end end
   end)
 end)

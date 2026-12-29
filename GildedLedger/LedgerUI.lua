@@ -5,6 +5,13 @@
 -- The Ledger page: real money in and out, by period and by item.
 local _, GL = ...
 local UI = GL.UI
+-- (a sale's mail names the item without its number)
+local ids = {}
+local function idOf(name)
+  if type(name) ~= "string" or not (GL.Collect and GL.Collect.ItemIdByName) then return end
+  if not ids[name] then ids[name] = GL.Collect.ItemIdByName(name) end
+  return ids[name]
+end
 local kit = UI.kit
 local C, box, text, icon, button, list = kit.C, kit.box, kit.text, kit.icon, kit.button, kit.list
 local Ledger = GL.Ledger
@@ -38,6 +45,7 @@ function UI.BuildLedger(page)
     r.name = text(r, 12, C.text); r.name:SetPoint("LEFT", 164, 0); r.name:SetWidth(250)
     r.amount = text(r, 12, C.text, "RIGHT"); r.amount:SetPoint("RIGHT", -12, 0); r.amount:SetWidth(120)
   end, function(r, e)
+    r.itemID = e.id or idOf(e.name)
     r.icon:SetTexture(e.id and GL.ItemIcon(e.id) or "Interface\\Icons\\INV_Misc_Coin_01")
     r.date:SetText(date and date("%b %d %H:%M", e.t) or "")
     r.kind:SetText(KIND[e.kind] or e.kind)
@@ -55,6 +63,7 @@ function UI.BuildLedger(page)
     r.sub = text(r, 10, C.muted); r.sub:SetPoint("LEFT", 6, -7); r.sub:SetWidth(200)
     r.profit = text(r, 12, C.text, "RIGHT"); r.profit:SetPoint("RIGHT", -6, 0); r.profit:SetWidth(100)
   end, function(r, it)
+    r.itemID = it.id or idOf(it.name)
     r.name:SetText(it.name or "?")
     r.sub:SetText(("bought %d, sold %d%s"):format(it.bought, it.sold, it.holding > 0 and (", %d left"):format(it.holding) or ""))
     r.profit:SetText(it.realized and signed(it.realized) or "|cff8a7a62not sold yet|r")

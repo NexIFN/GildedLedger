@@ -303,3 +303,26 @@ GL.BOSS_TYPES[11120] = "Humanoid" -- Crimson Hammersmith
 GL.BOSS_TYPES[11032] = "Humanoid" -- Malor the Zealous
 GL.BOSS_TYPES[7797] = "Humanoid" -- Ruuzlu
 GL.BOSS_TYPES[11121] = "Undead" -- Black Guard Swordsmith
+
+-- 2.97.1: raid pieces the other files lack, class sets above all (which boss drops them: WoWSims, MIT)
+for d, list in pairs({
+  ["Onyxia's Lair"] = {
+    ["Onyxia"] = { 280455, 280877, 280887, 280898, 280904, 280910, 280918, 280924, 280930, 280936, 280937, 280951, 280957, 280963, 280977, 280986, 280992, 280998 },
+  },
+  ["Hyjal Summit"] = {
+    ["Tracker Stillwind"] = { 280452, 280878, 280889, 280894, 280900, 280906, 280914, 280921, 280926, 280932, 280939, 280945, 280953, 280959, 280967, 280990, 280996, 281002 },
+    ["Kathris the Haunted"] = { 280454, 280876, 280882, 280897, 280903, 280909, 280917, 280923, 280929, 280935, 280942, 280944, 280956, 280962, 280976, 280987, 280993, 280999 },
+    ["The Wild King"] = { 280450, 280879, 280883, 280896, 280902, 280908, 280912, 280919, 280928, 280934, 280941, 280950, 280955, 280961, 280974, 280988, 280994, 281000 },
+  },
+  ["Barrow Deeps"] = {
+    ["Ravus and Darlissa"] = { 280451, 280875, 280888, 280893, 280899, 280905, 280913, 280920, 280925, 280931, 280938, 280949, 280952, 280958, 280965, 280991, 280997, 281003 },
+    ["Umbrinoth"] = { 278608, 278613, 278678, 278685, 278915, 278917, 278922, 278923, 278925, 278948, 278989, 278990, 280573 },
+  },
+}) do
+  local all = GL.DUNGEON_EXTRA_LOOT[d] or {}
+  GL.DUNGEON_EXTRA_LOOT[d] = all
+  for boss, ids in pairs(list) do
+    all[boss] = all[boss] or {}
+    for _, id in ipairs(ids) do table.insert(all[boss], id) end
+  end
+end

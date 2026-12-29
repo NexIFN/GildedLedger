@@ -6,6 +6,7 @@
 -- button you can put anywhere. Switching it off puts every button back where it was. Blizzard's own minimap parts and
 -- map pins are left alone. Right-click the button for Gilded Ledger.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local Q = GL.QoL
 local MC = { held = {} }
 GL.Collector = MC
@@ -41,7 +42,8 @@ end
 local function take(f)
   local s = { parent = f:GetParent(), scale = f:GetScale(), points = {}, alpha = f.GetAlpha and f:GetAlpha() or 1 }
   for i = 1, (f:GetNumPoints() or 0) do s.points[i] = { f:GetPoint(i) } end
-  if f.IsFrameStrataFixed and f.SetFixedFrameStrata then s.fixed = f:IsFrameStrataFixed(); f:SetFixedFrameStrata(false) end
+  local fixed = f.HasFixedFrameStrata or f.IsFrameStrataFixed -- (WoW Forever's name for it first)
+  if fixed and f.SetFixedFrameStrata then s.fixed = fixed(f); f:SetFixedFrameStrata(false) end
   MC.held[f] = s
   -- its own addon mustn't pull it back to the minimap while it sits in the bar
   f.SetPoint, f.ClearAllPoints, f.SetParent = noop, noop, noop

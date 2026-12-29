@@ -3,8 +3,8 @@
 -- Free software under the GNU General Public License, version 3 or (at your option) any later version.
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
 -- Buying gear to disenchant, one click each (2.97.0). The buyout of a piece of gear never changes while it's listed, so the
--- listings of the next dozen deals are fetched ahead, one search at a time, and a click buys the best one at once: no search to
--- wait for and nothing to confirm. If somebody was faster the purchase just fails and no gold is spent. Every purchase is one
+-- listings of the best deal are fetched before you click, and the click buys at once: no search to wait for and nothing to
+-- confirm. (The game sells only from the last item searched, so it is always one deal ahead, not a dozen as in 2.97.0.) If somebody was faster the purchase just fails and no gold is spent. Every purchase is one
 -- real click, key press or wheel notch: the game asks for that, and nothing here goes around it.
 -- Also: the quick gear scan, which asks only for green, blue and purple weapons and armor, cheapest first.
 local ADDON, GL = ...
@@ -12,8 +12,7 @@ local Q = { state = "idle", lots = {}, skip = {}, bought = {}, asked = {} }
 GL.QuickBuy = Q
 local DE = GL.Disenchant
 local AH = function() return C_AuctionHouse end
-Q.FRESH = 240      -- seconds fetched listings count as good
-Q.AHEAD = 12       -- deals looked up ahead
+Q.FRESH = 60       -- seconds fetched listings count as good
 Q.PER_MIN = 80     -- searches a minute at most (the game allows about 100)
 Q.MATS_AGE = 1800  -- a material's price older than this is looked up first
 Q.ARM = 0.15       -- after the button changes to another item
@@ -45,7 +44,7 @@ function Q:Order()
   local out, cost = {}, 0
   local quality = Q.quality
   for _, d in ipairs(DE.cache) do
-    if not self.skip[d.key] and not d.needsKey and not d.asGear and (not quality or d.quality == quality) then
+    if not self.skip[d.key] and not d.needsKey and not d.asGear and not d.close and (not quality or d.quality == quality) then
       out[#out + 1] = d
       cost = cost + d.cost
     end
@@ -73,10 +72,24 @@ function Q:State(d)
   local r = lot.rows[1]
   if lot.silent then return "silent" elseif not r then return "dear" elseif not r.id then return "asking" end
   if r.price > d.most then return "dear" end
+  if lot.search ~= GL.AHQ.searches then return "asking" end -- (something else was searched since)
   return "ready", r
+end
+-- the row you clicked goes first, for half a minute: until it's bought, gone or too dear
+function Q:Picked()
+  local d = self.pick and DE.cache and self:Find(self.pick)
+  if not d or GetTime() - self.pickAt > 30 then self.pick = nil return nil end
+  local s, r = self:State(d)
+  if s == "silent" or s == "dear" then self.pick = nil return nil end
+  return d, s, r
 end
 function Q:Next()
   local budget, short = self:Budget(), nil
+  local p, ps, pr = self:Picked()
+  if p then
+    if ps ~= "ready" then return nil end
+    if pr.price <= budget then return p, pr end
+  end
   for _, d in ipairs(self:Order()) do
     local s, r = self:State(d)
     if s == "ready" then
@@ -95,18 +108,23 @@ local function room()
   while sent[1] and now - sent[1] > 60 do table.remove(sent, 1) end
   return #sent < Q.PER_MIN
 end
--- what the best deals are priced with, if nobody looked at it for half an hour
+-- a material nobody looked at for half an hour: what the best deals are priced with first, then all the others.
+-- (2.98.2: only the deals' own were looked at, so a price too low hid every deal that hangs on it, and it was never put right.)
 function Q:OldMaterial()
   local items, need = GL:Market().items, {}
+  for _, id in ipairs(DE.ORDER) do need[id] = 0 end
   for i, d in ipairs(self:Order()) do
     if i > 20 then break end
     for _, o in ipairs(d.outcomes) do if o[2] >= 0.1 then need[o[1]] = (need[o[1]] or 0) + 1 end end
   end
   local best
+  self.matsLeft = 0
   for id, n in pairs(need) do
     local e = items[tostring(id)]
     local old = not e or not e.depth or time() - (e.depthAt or 0) > Q.MATS_AGE
-    if old and GetTime() - (self.asked[id] or -1e9) > 600 and (not best or n > need[best] or n == need[best] and id < best) then best = id end
+    old = old and GetTime() - (self.asked[id] or -1e9) > 600
+    if old then self.matsLeft = self.matsLeft + 1 end
+    if old and (not best or n > need[best] or n == need[best] and id < best) then best = id end
   end
   return best
 end
@@ -138,16 +156,20 @@ function Q:Pump()
     self.asked[mat] = GetTime()
     return self:Ask(tostring(mat), GL.ItemKey({ itemID = mat }), mat, true)
   end
+  if self.matsNew then self.matsNew = nil; DE.known, DE.dirty, DE.itemsOnly = nil, true, false; DE:Refresh() end -- (every deal hangs on them)
+  if self.wanted then self.wanted = nil; return self:Scan() end
   local first
-  if self.want then
-    local d = DE.cache and self:Find(self.want)
-    if d and self:State(d) ~= "ready" then first = d end
-    self.want = nil
+  local p, ps = self:Picked()
+  if p then
+    if ps == "ready" then return end
+    first = p
   end
-  for i, d in ipairs(self:Order()) do
-    if first or i > Q.AHEAD then break end
-    local lot = self:Lot(d)
-    if not lot or lot.rows[1] and not lot.rows[1].id then first = d end
+  -- the best deal that isn't known to be gone or too dear; ready already: nothing to do until it's bought
+  for _, d in ipairs(self:Order()) do
+    if first then break end
+    local s, r = self:State(d)
+    if s == "ready" and r.price <= self:Budget() then return end
+    if s == "asking" or s == "wait" then first = d end
   end
   if not first then return end
   -- (a search for a key the game doesn't know yet is often ignored: asking about it first makes it known)
@@ -184,7 +206,7 @@ GL:On("ITEM_SEARCH_RESULTS_UPDATED", function(itemKey)
   table.sort(rows, function(a, b) return a.price < b.price end)
   table.sort(tiers, function(a, b) return a[1] < b[1] end)
   if key == mine then Q.asking = nil end
-  Q.lots[key] = { at = GetTime(), rows = rows }
+  Q.lots[key] = { at = GetTime(), rows = rows, search = GL.AHQ.searches }
   local items = GL:Market().items
   local e = items[key]
   if e then
@@ -220,13 +242,19 @@ GL:On("COMMODITY_SEARCH_RESULTS_UPDATED", function(id)
     e.min, e.qty, e.t, e.depth, e.depthAt = tiers[1][1], qty, time(), tiers, time()
     GL.AddHistory(m.history, key, e.min, qty)
     GL.Flips:Touch(key)
-    -- (every deal hangs on it: worked out again once no more of them are due)
-    if not Q:OldMaterial() then DE:Refresh() end
+    Q.matsNew = true -- (the deals are worked out again once no more of them are due)
   end
   C_Timer.After(0, function() Q:Pump() end)
 end)
 
 -- ------------------------------------------------------------------ the click
+local function after()
+  Q.state, Q.now, Q.pick = "idle", nil, nil
+  Q.armed = GetTime() + Q.ARM
+  GL.AHQ:Release()
+  changed()
+  C_Timer.After(0, function() Q:Pump() end)
+end
 -- key: buy that deal's cheapest; without it, the best one that's ready. Only ever called from a click, key or wheel notch.
 function Q:Click(key)
   if self.state == "buying" or not GL.ahOpen then return false end
@@ -236,7 +264,7 @@ function Q:Click(key)
     d = self:Find(key)
     local s
     if d then s, r = self:State(d) end
-    if s ~= "ready" then self.want = key; self.skip[key] = nil; if s ~= "asking" then self.lots[key] = nil end; changed(); self:Pump(); return false end
+    if s ~= "ready" then self.pick, self.pickAt = key, GetTime(); self.skip[key] = nil; if s ~= "asking" then self.lots[key] = nil end; changed(); self:Pump(); return false end
     if r.price > self:Budget() then self.note = "|cfffab84dNot enough gold, or past your limit.|r"; changed() return false end
   else
     d, r = self:Next()
@@ -246,7 +274,12 @@ function Q:Click(key)
   local now = self.now
   GL.AHQ:Cancel("quick"); self.asking = nil
   GL.AHQ:Hold(8)
-  AH().PlaceBid(r.id, r.price)
+  if not GL.AHQ:Bid(r.id, r.price) then -- the game never took it: fetch the listings again
+    self.lots[d.key] = nil
+    self.note = "|cfffab84dThe game didn't take that click. Fetching it again.|r"
+    after()
+    return false
+  end
   C_Timer.After(8, function()
     if self.now == now then if self:Paid() then self:Done() else self:Missed("No answer. Check your mailbox.") end end
   end)
@@ -254,13 +287,6 @@ function Q:Click(key)
   return true
 end
 function Q:Paid() local n = self.now; return n and n.before - gold() >= n.r.price and n.r.price > 0 end
-local function after()
-  Q.state, Q.now = "idle", nil
-  Q.armed = GetTime() + Q.ARM
-  GL.AHQ:Release()
-  changed()
-  C_Timer.After(0, function() Q:Pump() end)
-end
 function Q:Done()
   local n = self.now
   if not n then return end
@@ -290,9 +316,10 @@ end
 function Q:Missed(why)
   local n = self.now
   if n then
+    self.late = n
     self.bought[n.r.id] = true -- (gone: a list that still names it is behind)
     local lot = self.lots[n.d.key]
-    if lot then table.remove(lot.rows, 1); if not lot.rows[1] then self.lots[n.d.key] = nil end end
+    if lot and lot.rows[1] == n.r then table.remove(lot.rows, 1) end
     self.missed = (self.missed or 0) + 1
   end
   self.note = "|cfffab84d" .. why .. "|r"
@@ -300,12 +327,20 @@ function Q:Missed(why)
 end
 function Q:Skip() local d = self:Next(); if d then self.skip[d.key] = true; self.armed = GetTime() + Q.ARM; changed(); self:Pump() end end
 
-GL:On("AUCTION_HOUSE_PURCHASE_COMPLETED", function(id) if Q.state == "buying" and Q.now.r.id == id then Q:Done() end end)
+GL:On("AUCTION_HOUSE_PURCHASE_COMPLETED", function(id)
+  if Q.state == "buying" and Q.now.r.id == id then return Q:Done() end
+  local n = Q.late
+  if n and n.r.id == id and Q.state == "idle" then -- the answer to one given up on: it was bought after all
+    Q.late, Q.now, Q.state, Q.missed = nil, n, "buying", math.max(0, (Q.missed or 1) - 1)
+    Q:Done()
+    Q.note = nil
+  end
+end)
 GL:On("PLAYER_MONEY", function()
   if Q.state == "buying" and Q:Paid() then Q:Done() elseif Q.Active() then changed() end
 end)
-GL:On("AUCTION_HOUSE_SHOW_ERROR", function()
-  if Q.state ~= "buying" then return end
+GL:On("AUCTION_HOUSE_SHOW_ERROR", function(code)
+  if Q.state ~= "buying" or not GL.AHQ.Final(code) then return end
   if Q:Paid() then return Q:Done() end
   Q:Missed("Somebody was faster. No gold spent.")
 end)
@@ -337,8 +372,14 @@ function Q:Scan()
   if not GL.ahOpen then GL:Print("Open the auction house first.") return end
   if self.scan then return end
   if GL.Scanner.state ~= "idle" or GL.FullScan.state ~= "idle" then GL:Print("A scan is already running.") return end
+  -- the materials' prices first: they say what's a deal, and how dear gear may be before looking further is pointless
+  if not self.wanted and Q.Active() and self:OldMaterial() then
+    self.wanted, self.note = true, nil
+    changed(); return self:Pump()
+  end
+  self.wanted = nil
   local s = { at = GetTime(), rows = 0, seen = {}, deals = {}, known = {}, zero = 0, stats = { checked = 0, loading = 0, unpriced = 0 }, top = DE:Top() }
-  if s.top <= 0 then GL:Print("No enchanting material has a price yet: press Full scan once.") return end
+  if s.top <= 0 then GL:Print("No enchanting material is for sale here right now, so there's nothing to compare the gear with.") return end
   self.scan, self.note = s, nil
   GL.AHQ:Cancel("quick"); self.asking = nil
   self:Browse(function()
@@ -355,6 +396,8 @@ function Q:Browse(send)
     fail = function() if self.scan == s then self:EndScan("The auction house didn't answer. Try again in a moment.") end end })
 end
 function Q:EndScan(note)
+  -- (ended early: what was read so far is in the market, so the deals are worked out from there. They were thrown away.)
+  if self.scan and note then DE.known, DE.dirty, DE.itemsOnly = nil, true, false; DE:Refresh() end
   self.scan, self.note, self.scannedAt = nil, note, GetTime()
   GL.AHQ:Cancel("gear")
   changed()
@@ -406,7 +449,7 @@ local function page()
           if ok and info and info.quality then e.quality = info.quality end
         end
         local deal, why = DE:One(key, e, s.known)
-        if deal then s.deals[#s.deals + 1] = deal end
+        if deal then s.deals[#s.deals + 1] = deal; if deal.close then s.stats.close = (s.stats.close or 0) + 1 end end
         if why == "loading" then s.stats.loading = s.stats.loading + 1 elseif why ~= "no" then s.stats.checked = s.stats.checked + 1 end
         if why == "unpriced" then s.stats.unpriced = s.stats.unpriced + 1 end
       end
@@ -439,7 +482,7 @@ GL:On("AUCTION_HOUSE_BROWSE_FAILURE", function() if Q.scan then Q:EndScan("The a
 Q.AGAIN = 30 -- with "Keep looking": a new quick scan this long after the last one, when nothing is left to buy
 function Q:Beat()
   if not Q.Active() then return end
-  if GL.settings.deWatch and not self.scan and self.state == "idle" and GL.Scanner.state == "idle" and GL.FullScan.state == "idle"
+  if GL.settings.deWatch and not self.scan and not self.wanted and self.state == "idle" and GL.Scanner.state == "idle" and GL.FullScan.state == "idle"
     and not self:Next() and GetTime() - (self.scannedAt or -99) > Q.AGAIN and room() then return self:Scan() end
   self:Pump()
 end
@@ -453,7 +496,7 @@ end)
 GL:On("AUCTION_HOUSE_CLOSED", function()
   if ticker then ticker:Cancel(); ticker = nil end
   if Q.state == "buying" then GL:Print("Auction house closed. Check your mailbox to see if the last purchase went through.") end
-  Q.state, Q.now, Q.asking, Q.scan = "idle", nil, nil, nil
+  Q.state, Q.now, Q.asking, Q.scan, Q.wanted = "idle", nil, nil, nil, nil
   local s = Q.session
   if s and s.n > 0 then
     GL:Print(("Bought %d to disenchant for %s. They should give about %s in materials."):format(s.n, GL.Money(s.spent, true), GL.Money(s.worth, true)))

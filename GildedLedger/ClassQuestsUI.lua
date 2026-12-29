@@ -5,6 +5,7 @@
 -- World > Class quests: every chain for your class (or any class, to look at) with what's done, the step to do now
 -- and what follows; Track, and Follow with the arrow. Plus a small on-screen tracker of the chains you track.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI, CQ = GL.UI, GL.ClassQuests
 local kit = UI.kit
 local C, text, button, check = kit.C, kit.text, kit.button, kit.check

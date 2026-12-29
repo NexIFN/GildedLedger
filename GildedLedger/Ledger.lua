@@ -62,6 +62,16 @@ function Ledger:ReadMail()
   self.session = self.session or {}
   local counts, invoices = {}, {}
   local complete, prefix = true, Ledger.SoldPrefix()
+  -- The mailbox shows 50 mails at most. One you took makes room for an equal one that comes in after it, so it no longer
+  -- counts as already there (2.98.0: before, the 51st equal sale and on were missed).
+  local shown, all = GetInboxNumItems()
+  all = all or shown
+  local takes = self.takes or {}
+  for _ = 1, (self.boxTotal or all) - all do
+    local key = table.remove(takes, 1)
+    if key and (self.session[key] or 0) > 0 then self.session[key] = self.session[key] - 1 end
+  end
+  self.boxTotal = all
   for i = 1, GetInboxNumItems() do
     local ok, invoiceType, itemName, _, bid, _, _, consignment, _, _, _, count = pcall(GetInboxInvoiceInfo, i)
     if not ok then invoiceType = nil end
@@ -126,13 +136,21 @@ function Ledger.HookTakes()
   for _, name in ipairs(Ledger.TAKES) do
     local f = _G[name]
     if type(f) == "function" and Ledger.hooked[name] ~= f then
-      hooksecurefunc(name, function() if Ledger.mailOpen then pcall(Ledger.ReadMail, Ledger) end end)
+      hooksecurefunc(name, function(index) if Ledger.mailOpen then pcall(Ledger.ReadMail, Ledger); pcall(Ledger.Took, index) end end)
       Ledger.hooked[name] = _G[name]
     end
   end
 end
+-- the mails being taken, oldest first (one the game refuses, with full bags for example, doesn't count)
+function Ledger.Took(index)
+  if type(index) ~= "number" or not GetInboxInvoiceInfo then return end
+  local kind, name, _, bid, _, _, _, _, _, _, count = GetInboxInvoiceInfo(index)
+  Ledger.takes = Ledger.takes or {}
+  table.insert(Ledger.takes, (kind == "seller" or kind == "buyer") and invoiceKey(kind, name, count, bid) or false)
+end
+GL:On("MAIL_FAILED", function() Ledger.takes = {} end)
 GL:On("READY", function() Ledger.HookTakes() end)
-GL:On("MAIL_SHOW", function() Ledger.session, Ledger.mailOpen, Ledger.tries = {}, true, 0; Ledger.HookTakes() end)
+GL:On("MAIL_SHOW", function() Ledger.takes, Ledger.boxTotal = {}, nil; Ledger.session, Ledger.mailOpen, Ledger.tries = {}, true, 0; Ledger.HookTakes() end)
 GL:On("MAIL_CLOSED", function()
   Ledger.mailOpen = false
   if Ledger.lastCounts then Ledger:DB().mailCounts = Ledger.lastCounts end

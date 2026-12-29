@@ -297,3 +297,29 @@ ErorNya (GPL-3.0) and GlassHouse (MIT); the code is our own.
 - Disenchant odds checked against Boot Bay Broker, Wowhead's WoW Forever samples (by way of wowforever.kickegg.net) and Forever Flip.
 - Mixing your own disenchants with the table, and telling an Arcane Salvager's extra material apart: idea from Forever Flip (GPL-3.0).
 - A wheel notch or key press per purchase: idea seen in ForeverForge Auction and TradeSkillMaster (no code used).
+
+2.97.1
+- Item stats, item levels and raid drops: WoWSims for WoW Forever (MIT). Items that can't be disenchanted: Shatter (MIT). Disenchant odds:
+  DustFlip (MIT).
+- How the auction house answers purchases, and the saved file's limit: facts measured by matejkadlec's forever-addons, Going Once and
+  Forever Flip (no code used). Prices past 32 bits: Hammer & Dust. Sales past 50 mails: PriceHead. Tooltip vendor prices: Blackthorne's
+  Tradeskills. Whole silver on recipes: Daylight UI (facts only).
+- The free first swift mount: Polestar (GPL-3.0).
+
+2.97.2
+- What marks the game's own code, and that the mailbox no longer reports closing: facts from forever-core and SkillUp (GPL-3.0),
+  Blackthorne's Tradeskills, Guilded, PriceHead and Forever Flip (no code used).
+
+2.97.3
+- How names, timers, fonts and frames behave in the game: the client facts of azeroth-kit (GPL-3.0), Wuber's field notes (GPL-3.0).
+  That essences convert both ways: Shatter (MIT) and Azeroth Capital (idea). No code used.
+
+2.98.0
+- Shift-click and descriptions: written for Gilded Ledger, after the game's own interface code (which parts of the auction house an
+  addon should leave alone).
+
+2.98.1
+- Blizzard's interface documentation, from the public copy at Gethe/wow-ui-source (read for testing; nothing of it is included).
+
+2.98.2
+- That nameplate units can't be cast on in WoW Forever: tested by easycontractstc (AbilityBarAddOnWow). Fact only, no code.

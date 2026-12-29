@@ -72,6 +72,7 @@ local function build()
   f:SetScript("OnDragStart", f.StartMoving)
   f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); local a, _, b, x, y = self:GetPoint(); GL.settings.watchPopPos = { a, b, x, y } end)
   f.icon = kit.icon(f, 36); f.icon:SetPoint("TOPLEFT", 14, -14)
+  GL.UI.ItemHover(f, f.icon, function() return f.id end)
   f.name = kit.text(f, 14, kit.C.text); f.name:SetPoint("TOPLEFT", 62, -13); f.name:SetWidth(230)
   f.sub = kit.text(f, 12, kit.C.gold); f.sub:SetPoint("TOPLEFT", 62, -33); f.sub:SetWidth(250)
   f.close = kit.button(f, "x", 20, 18, function() f:Hide() end); f.close:SetPoint("TOPRIGHT", -8, -8)
@@ -189,7 +190,7 @@ function W.NoteDay(m, id, price, qty)
     l = l:gsub("%s?%d+:%d+:%d+$", "")
     price, qty = math.floor((tonumber(was) + price) / 2), math.max(tonumber(wasQ), qty)
   end
-  l = (l ~= "" and l .. " " or "") .. ("%d:%d:%d"):format(day, price, qty)
+  l = (l ~= "" and l .. " " or "") .. ("%.0f:%.0f:%.0f"):format(day, price, qty)
   local _, n = l:gsub(":%d+:", "%0")
   if n > W.DAYS then l = l:gsub("^%S+%s", "") end
   m.daily[id] = l
@@ -331,6 +332,7 @@ function W.Asked(kind, msg, who)
       if ask.off or not id then return end
       pending[kind] = nil; lastSay = GetTime()
       local send = C_ChatInfo and C_ChatInfo.SendChatMessage or SendChatMessage
+      W.saidAt = GetTime()
       if send then pcall(send, W.Reply(id), kind, nil, kind == "WHISPER" and who or nil) end
     end)
   end
@@ -338,6 +340,12 @@ function W.Asked(kind, msg, who)
   if id then return say(id) end
   GL.Run("pricechat", function() local f = W.Find(q, 1)[1]; say(f and f[1]) end)
 end
+-- (other addons saw WoW Forever refuse chat lines that no click sent: then this turns itself off instead of asking for trouble again)
+GL:On("ADDON_ACTION_BLOCKED", function(addon)
+  if addon ~= "GildedLedger" or not W.saidAt or GetTime() - W.saidAt > 1 or GL.settings.priceChat ~= true then return end
+  GL.settings.priceChat = false
+  GL:Print("The game doesn't let addons answer in chat by themselves. Price answers are switched off.")
+end)
 for ev in pairs(ASK) do GL.Register("CHAT_MSG_" .. ev); GL:On("CHAT_MSG_" .. ev, function(msg, who) W.Asked(ASK[ev], msg, who) end) end
 
 -- ------------------------------------------------------------------ sold to a vendor what the auction house pays more for
@@ -351,16 +359,40 @@ function W.VendorLoss(id, count, link)
   if ah < vendor * 1.5 or (ah - vendor) * count < 2000 or (p.perDay and p.perDay < 0.5) then return nil end
   return (ah - vendor) * count, ah, vendor
 end
-GL:On("READY", function()
-  if not (hooksecurefunc and C_Container and C_Container.UseContainerItem) then return end
-  hooksecurefunc(C_Container, "UseContainerItem", function(bag, slot)
-    if GL.settings.vendorWarn == false or not (GL.Lists and GL.Lists.merchant) then return end
-    local info = C_Container.GetContainerItemInfo(bag, slot)
-    if not info or info.isBound or info.hasNoValue or not info.itemID then return end
-    local lost, ah, vendor = W.VendorLoss(info.itemID, info.stackCount or 1, info.hyperlink)
-    if lost then
-      GL:Print(("You sold %s to the vendor for %s each; the auction house pays about %s. |cfffab84dBuy it back on the Buyback tab if that wasn't meant.|r")
-        :format(info.hyperlink or GL.ItemName(info.itemID), GL.Money(vendor, true), GL.Money(ah, true)))
+-- What you just sold is read from the merchant's buyback list. (Up to 2.97.1 the game's own "use this item" was listened to: that is
+-- the function every click on a bag item runs, and an addon's hook on it can make the game refuse the click.)
+local buyback, shopAt -- (the list last seen; when the merchant opened)
+local function backList()
+  local l = {}
+  for i = 1, GetNumBuybackItems and GetNumBuybackItems() or 0 do
+    local _, _, price, count, _, _, bound = GetBuybackItemInfo(i)
+    local link = GetBuybackItemLink and GetBuybackItemLink(i)
+    if link then l[#l + 1] = { link = link, count = count or 1, bound = bound, key = link .. ":" .. (count or 1) .. ":" .. (price or 0) } end
+  end
+  return l
+end
+function W.Sold()
+  if not GL.db or not shopAt then return end
+  local now, had = backList(), {}
+  for _, e in ipairs(buyback or now) do had[e.key] = (had[e.key] or 0) + 1 end
+  local first = not buyback or GetTime() - shopAt < 1 -- (the list of your last visit can come in late)
+  buyback = now
+  if first or GL.settings.vendorWarn == false then return end
+  for _, e in ipairs(now) do
+    if (had[e.key] or 0) > 0 then had[e.key] = had[e.key] - 1
+    elseif not e.bound then
+      local id = tonumber(e.link:match("item:(%d+)"))
+      local lost, ah, vendor = nil, nil, nil
+      if id then lost, ah, vendor = W.VendorLoss(id, e.count, e.link) end
+      if lost then
+        GL:Print(("You sold %s to the vendor for %s each; the auction house pays about %s. |cfffab84dBuy it back on the Buyback tab if that wasn't meant.|r")
+          :format(e.link, GL.Money(vendor, true), GL.Money(ah, true)))
+      end
     end
-  end)
-end)
+  end
+end
+GL.Register("MERCHANT_UPDATE")
+GL:On("MERCHANT_SHOW", function() buyback, shopAt = nil, GetTime(); W.Sold() end)
+GL:On("MERCHANT_UPDATE", function() W.Sold() end)
+GL:On("BAG_UPDATE_DELAYED", function() if shopAt then W.Sold() end end)
+GL:On("MERCHANT_CLOSED", function() buyback, shopAt = nil, nil end)

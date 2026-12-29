@@ -73,7 +73,8 @@ function R.Marks()
     if npc and type(name) == "string" and not P(i.isDead) then
       local point
       local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
-      local ok3, pos = pcall(V.GetVignettePosition or function() end, g, map)
+      local ok3, pos = false, nil
+      if map and V.GetVignettePosition then ok3, pos = pcall(V.GetVignettePosition, g, map) end
       if map and ok3 and pos then
         local x, y; if pos.GetXY then x, y = pos:GetXY() else x, y = pos.x, pos.y end
         if x then point = { map = map, x = x, y = y, label = name } end

@@ -5,6 +5,7 @@
 -- Gear > Best in slot, 2.52.0: three views - Upgrades (the slot lists), Level path (what to pick up at which level up
 -- to 60) and Sets (saved sets and the planner's wish list) - plus Compare and Try on in an item's detail.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI, Gear, Sets = GL.UI, GL.Gear, GL.GearSets
 local kit = UI.kit
 local C, text, icon, button, list = kit.C, kit.text, kit.icon, kit.button, kit.list

@@ -1,0 +1,27 @@
+# 2.98.2
+- the buff button works on people outside your group now, not just your party
+- it doesnt try to cast ranks you havent learned yet
+- if someone cant be buffed it tells you and goes to the next person
+- disenchant page finds a lot more, small profits arent hidden anymore
+- it checks what the materials sell for before every quick scan, so no full scan needed first
+- stuff that only makes a tiny profit shows in grey, set "has to bring" to any if you want to buy those too
+- shift click an item in your bags or chat and the auction house searches it for you
+- with the addon open it goes there instead: sell page picks the item, flips, disenchant, crafting and price watch search it
+- every item you hover over in the addon shows its full description now
+- descriptions dont stay empty anymore the first time you hover an item
+- fixed things that could stop you from clicking items in your bags, quest items too
+- one click buying on the disenchant page works now, most clicks did nothing in 2.97.0
+- no more "someone else bought it" when you actually got the item
+- way more items that cant be disenchanted are left out so you dont waste gold
+- ledger doesnt count the same sale again when you leave mail in the mailbox, and counts all sales with a full mailbox
+- vendor prices are more accurate, and posting recipes works now
+- scans dont break anymore when someone lists something for a crazy price
+- fixed stats on almost 5000 pieces of gear and added missing raid set pieces
+- map pin and buff button behave better in fights
+- addon knows who you are now, no more alerts for your own group or trade posts
+- loot roll window doesnt mix up players with the same first name or show you twice
+- crafting costs use whichever is cheaper, lesser or greater essence, since you can convert them for free
+- auto accept invites works with battle.net friends now
+- leveling page doesnt break on recipes that dont make an item, like enchants
+- no more errors on gear thats too low to disenchant
+- mounts you just learned show up right away

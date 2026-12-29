@@ -6,6 +6,7 @@
 -- what they'd bring you: the auction price after the cut (never more than their usual price), or the vendor's if that's more.
 -- Only what you loot counts, not what you buy, make or are given. The last runs are kept, with where they were.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local F = {}
 GL.Farm = F
 F.KEEP = 30
@@ -107,6 +108,7 @@ local function build()
   for i = 1, 4 do
     local r = CreateFrame("Frame", nil, f); r:SetSize(196, 18); r:SetPoint("TOPLEFT", 12, -70 - (i - 1) * 19)
     r.icon = kit.icon(r, 14); r.icon:SetPoint("LEFT", 1, 0)
+    GL.UI.ItemHover(r, r, function() return r.item end, "ANCHOR_LEFT")
     r.name = kit.text(r, 11, C.text); r.name:SetPoint("LEFT", 20, 0); r.name:SetWidth(110)
     r.worth = kit.text(r, 11, C.text, "RIGHT"); r.worth:SetPoint("RIGHT", 0, 0); r.worth:SetWidth(64)
     f.rows[i] = r
@@ -146,6 +148,7 @@ function F.Refresh()
   for i, l in ipairs(w.rows) do
     local x = rows[i]
     l:SetShown(x ~= nil)
+    l.item = x and x.id
     if x then l.icon:SetTexture(GL.ItemIcon(x.id)); l.name:SetText(("%s x%d"):format(GL.ItemName(x.id), x.n)); l.worth:SetText(GL.Money(x.worth, true)) end
   end
   w.go.label:SetText(F.Running() and "Pause" or r and "Go on" or "Start")

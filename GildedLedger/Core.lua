@@ -486,6 +486,7 @@ end
 
 -- Forever runs the modern client: item functions live under C_Item.
 function GL.ItemInfo(id)
+  if id == nil then return end -- (the game answers nil with an error)
   local fn = (C_Item and C_Item.GetItemInfo) or GetItemInfo
   if not fn then return end
   local name, link, quality, _, _, _, _, _, _, icon, sell = fn(id)
@@ -496,6 +497,22 @@ end
 
 -- What a vendor pays: the game's own price when it has the item loaded, else the one it gave before (kept between
 -- sessions until the game is patched). Second value false: only a guess from the original game's list, or nothing.
+-- The tooltip's "Sell Price" line is what the merchant really pays; the item data disagrees with it for some items, and
+-- prices a few that no merchant takes (Blinding Powder: no line at all). A number, 0 for no line, nil when it can't tell.
+local lineSeen
+GL.tipSell = {}
+function GL.TipSell(id)
+  local T = C_TooltipInfo
+  if not (T and T.GetItemByID) then return nil end
+  local ok, data = pcall(T.GetItemByID, id)
+  if not ok or type(data) ~= "table" or type(data.lines) ~= "table" or #data.lines < 2 then return nil end
+  local kind = Enum and Enum.TooltipDataLineType and Enum.TooltipDataLineType.SellPrice or 11
+  for _, l in ipairs(data.lines) do
+    local t, p = GL.QoL.Plain(l.type), GL.QoL.Plain(l.price)
+    if t == kind and type(p) == "number" then lineSeen = true; return p end
+  end
+  return lineSeen and 0 or nil -- (believed only once this client has shown such a line)
+end
 function GL.SellOf(id)
   local fn = (C_Item and C_Item.GetItemInfo) or GetItemInfo
   local known = GL.db.sell
@@ -506,6 +523,11 @@ function GL.SellOf(id)
     local name, _, _, _, _, _, _, _, _, _, sell = fn(id)
     if name then
       sell = type(sell) == "number" and sell or 0
+      if type(id) ~= "number" then return sell, true end
+      -- (the tooltip is read once for each item and visit: building one costs more than asking for the item)
+      local tip = GL.tipSell[id]
+      if tip == nil then tip = sell > 0 and GL.TipSell(id) or false; GL.tipSell[id] = tip end
+      sell = tip or sell
       if known[id] ~= sell then known[id] = sell end
       return sell, true
     end
@@ -514,7 +536,7 @@ function GL.SellOf(id)
   return GL.SELL_HINT and GL.SELL_HINT[id], false
 end
 GL:On("READY", function()
-  local build = GetBuildInfo and select(2, GetBuildInfo())
+  local build = "tip" .. tostring(GetBuildInfo and select(2, GetBuildInfo())) -- (kept from before 2.98.0: item data, not the tooltip)
   if GL.db.sellBuild ~= build then GL.db.sell, GL.db.sellBuild = {}, build end
 end)
 
@@ -526,8 +548,8 @@ function GL.ItemFull(id)
   return fn(id)
 end
 function GL.SellPrice(id)
-  local p = select(11, GL.ItemFull(id))
-  return type(p) == "number" and p or 0
+  local p, sure = GL.SellOf(id)
+  return sure and p or 0
 end
 -- class ID, subclass ID and equip slot, known even before the item has loaded
 function GL.ItemClass(id)
@@ -556,6 +578,7 @@ function GL.ItemName(id)
   return "Item " .. id
 end
 function GL.ItemIcon(id)
+  if not id then return "Interface\\Icons\\INV_Misc_QuestionMark" end -- (an enchant makes no item, and the game refuses the question)
   return (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(id)) or "Interface\\Icons\\INV_Misc_QuestionMark"
 end
 -- Who you're playing. On WoW Forever characters share first names ("Smorgi Rogue", "Smorgi Hunt") and
@@ -581,6 +604,30 @@ function GL.CharName()
   local realm = (GetNormalizedRealmName and GetNormalizedRealmName()) or (GetRealmName and GetRealmName() or ""):gsub("%s", "")
   if type(second) == "string" and second ~= "" and second ~= realm then return first .. " " .. second end
   return first
+end
+-- Other players: chat, guild messages and loot rolls say "First Surname" (links "First-Surname"), while your own
+-- UnitName is the first name alone. One spelling for all of them; on a client with realms the realm goes off as before.
+local function realmless()
+  -- (the realm's name is there at some logins and missing at others: the game's own word on surnames comes first)
+  if RegionalUniqueNamesEnabled then local ok, on = pcall(RegionalUniqueNamesEnabled); if ok and on then return true end end
+  local r = (GetNormalizedRealmName and GetNormalizedRealmName()) or (GetRealmName and GetRealmName())
+  return r == nil or r == ""
+end
+function GL.FullName(name)
+  if type(name) ~= "string" then return name end
+  local first, rest = name:match("^([^%-]+)%-(.+)$")
+  if not first then return name end
+  if realmless() and not first:find(" ", 1, true) then return first .. " " .. rest end
+  return first
+end
+function GL.IsMe(name)
+  if type(name) ~= "string" then return false end
+  name = GL.FullName(name)
+  local me = GL.CharName()
+  if name == me then return true end
+  local mine, his = me:match("^(%S+)"), name:match("^(%S+)")
+  -- (one of the two without its surname: the first name has to do)
+  return mine == his and not (me:find(" ", 1, true) and name:find(" ", 1, true))
 end
 -- a per-character store: the entry for this character, moved from its old "Name-Realm" key if it had one
 function GL.MyEntry(store, fresh)
@@ -704,6 +751,35 @@ end
 local events = CreateFrame("Frame")
 GL.events = events
 events:RegisterEvent("ADDON_LOADED")
+-- A tooltip of our own for our own windows. Filling the game's from here leaves our mark on it, and the game can then refuse
+-- the next click on an item in your bags, a quest item for example ("blocked from an action", reported to other addons).
+GL.Tip = CreateFrame("GameTooltip", "GildedLedgerTooltip", UIParent, "GameTooltipTemplate")
+-- An item this game hasn't seen yet arrives a moment later. The game's own tooltip then fills itself in; one made from its
+-- template is told so (shouldRefreshData) but has nobody who does it, and stayed empty until the next hover (2.98.0). What's
+-- under the mouse draws it again, with our own lines.
+function GL.RedrawTip(tip)
+  tip.shouldRefreshData = nil
+  local owner = tip.GetOwner and tip:GetOwner()
+  local enter = owner and owner.GetScript and owner:GetScript("OnEnter")
+  if not enter or tip.redrawing then return false end
+  tip.redrawing = true
+  pcall(enter, owner)
+  tip.redrawing = nil
+  return true
+end
+if GL.Tip.HookScript then
+  local wait = 0
+  GL.Tip:HookScript("OnUpdate", function(self, dt)
+    wait = wait - dt
+    if self.shouldRefreshData and wait <= 0 then wait = 0.2; GL.RedrawTip(self) end
+  end)
+end
+-- The mailbox: this client no longer says that it closed (MAIL_CLOSED never comes), only that some window did. 17: the mailbox.
+function GL.MailWindow(open)
+  if GL.mailShown == open then return end
+  GL.mailShown = open
+  GL:Fire(open and "MAIL_SHOW" or "MAIL_CLOSED")
+end
 -- other files ask for the game events they need
 function GL.Register(...) for i = 1, select("#", ...) do pcall(events.RegisterEvent, events, (select(i, ...))) end end
 events:SetScript("OnEvent", function(_, event, ...)
@@ -715,10 +791,10 @@ events:SetScript("OnEvent", function(_, event, ...)
       "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "MERCHANT_SHOW",
       "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_BROWSE_FAILURE",
       "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED",
-      "AUCTION_HOUSE_THROTTLED_SYSTEM_READY", "GAME_RULES_CHANGED", "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", "GET_ITEM_INFO_RECEIVED",
+      "AUCTION_HOUSE_THROTTLED_SYSTEM_READY", "GAME_RULES_CHANGED", "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED", "AUCTION_HOUSE_THROTTLED_MESSAGE_SENT", "AUCTION_HOUSE_THROTTLED_MESSAGE_QUEUED", "GET_ITEM_INFO_RECEIVED",
       "COMMODITY_PRICE_UPDATED", "COMMODITY_PRICE_UNAVAILABLE", "COMMODITY_PURCHASE_SUCCEEDED", "COMMODITY_PURCHASE_FAILED",
       "AUCTION_HOUSE_PURCHASE_COMPLETED", "AUCTION_HOUSE_SHOW_ERROR", "ITEM_KEY_ITEM_INFO_RECEIVED",
-      "ITEM_DATA_LOAD_RESULT", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "BAG_UPDATE_DELAYED", "MAIL_INBOX_UPDATE", "MAIL_SHOW", "MAIL_CLOSED", "PLAYER_ENTERING_WORLD", "UNIT_SPELLCAST_SUCCEEDED", "PLAYER_REGEN_ENABLED", "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "OWNED_AUCTIONS_UPDATED", "AUCTION_HOUSE_AUCTION_CREATED", "AUCTION_CANCELED", "PLAYER_LOGOUT", "MERCHANT_CLOSED", "QUEST_DETAIL", "QUEST_COMPLETE", "LOOT_OPENED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED",
+      "ITEM_DATA_LOAD_RESULT", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "BAG_UPDATE_DELAYED", "MAIL_INBOX_UPDATE", "MAIL_SHOW", "MAIL_CLOSED", "MAIL_FAILED", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW", "PLAYER_INTERACTION_MANAGER_FRAME_HIDE", "PLAYER_ENTERING_WORLD", "UNIT_SPELLCAST_SUCCEEDED", "PLAYER_REGEN_ENABLED", "PLAYER_XP_UPDATE", "UPDATE_EXHAUSTION", "OWNED_AUCTIONS_UPDATED", "AUCTION_HOUSE_AUCTION_CREATED", "AUCTION_CANCELED", "PLAYER_LOGOUT", "MERCHANT_CLOSED", "QUEST_DETAIL", "QUEST_COMPLETE", "LOOT_OPENED", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP", "TRADE_SKILL_SHOW", "TRADE_SKILL_LIST_UPDATE", "TRADE_SKILL_DATA_SOURCE_CHANGED",
       "PLAYER_MONEY", "PLAYER_CONTROL_LOST", "PLAYER_CONTROL_GAINED", "UNIT_SPELLCAST_SENT", "UI_ERROR_MESSAGE", "TRAINER_SHOW", "TRAINER_UPDATE", "COMMODITY_SEARCH_RESULTS_ADDED", "ITEM_SEARCH_RESULTS_ADDED", "SKILL_LINES_CHANGED", "PLAYER_UPDATE_RESTING", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_INTERRUPTED",
       "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_LOG_UPDATE", "QUEST_REMOVED", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "UNIT_QUEST_LOG_CHANGED",
     }) do pcall(events.RegisterEvent, events, e) end
@@ -726,6 +802,14 @@ events:SetScript("OnEvent", function(_, event, ...)
   elseif event == "MERCHANT_SHOW" then
     GL:ReadMerchant()
     GL:Fire(event, ...)
+  elseif event == "MAIL_SHOW" or event == "MAIL_CLOSED" then
+    GL.MailWindow(event == "MAIL_SHOW")
+  elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" or event == "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" then
+    if ... == (Enum and Enum.PlayerInteractionType and Enum.PlayerInteractionType.MailInfo or 17) then GL.MailWindow(event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW") end
+    GL:Fire(event, ...)
+  elseif event == "PLAYER_LOGOUT" then
+    GL.MailWindow(false) -- (a /reload with the mailbox open)
+    GL:Fire(event)
   elseif event == "GET_ITEM_INFO_RECEIVED" or event == "ITEM_DATA_LOAD_RESULT" then
     -- the game fires these for every item anyone looks at; only react to ours
     local id, ok = ...

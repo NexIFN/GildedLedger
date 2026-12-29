@@ -14,6 +14,7 @@
 --     (whichever you know, and not one another paladin already gave).
 -- The rank fits the player: a buff can't go on someone more than 10 levels below the rank's level.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI = GL.UI
 local kit = UI.kit
 local Actions = GL.Actions
@@ -79,10 +80,12 @@ function BF.CastName(name, level)
   local have = BF.Rank(name)
   if have == 0 then return nil end
   if have == true then return name end
+  -- (2.98.2) your best rank goes by the plain name, which the game always takes; only a lower one needs its number
+  local function say(r) return r >= have and name or ("%s(Rank %d)"):format(name, r) end
   local ranks = BF.SPELLS[name] and BF.SPELLS[name].ranks or {}
-  if not level or level <= 0 then return ("%s(Rank %d)"):format(name, have) end -- (level unknown: the best)
+  if not level or level <= 0 then return say(have) end -- (level unknown: the best)
   for r = math.min(have, #ranks > 0 and #ranks or have), 1, -1 do
-    if not ranks[r] or ranks[r] <= level + 10 then return ("%s(Rank %d)"):format(name, r) end
+    if not ranks[r] or ranks[r] <= level + 10 then return say(r) end
   end
 end
 
@@ -212,7 +215,7 @@ local function inRange(spell, unit)
   local r
   if C_Spell and C_Spell.IsSpellInRange then r = C_Spell.IsSpellInRange(spell, unit)
   elseif IsSpellInRange then r = IsSpellInRange(spell, unit) end
-  if r == nil and CheckInteractDistance then r = CheckInteractDistance(unit, 4) end
+  if r == nil and CheckInteractDistance and not (InCombatLockdown and InCombatLockdown()) then r = CheckInteractDistance(unit, 4) end -- (refused in a fight)
   return r == true or r == 1
 end
 -- every player you could buff: { unit, guid, name, class, level, group, pvp }
@@ -220,7 +223,7 @@ function BF.Players()
   local units = { "player" }
   if IsInRaid and IsInRaid() then for i = 1, 40 do units[#units + 1] = "raid" .. i end
   else for i = 1, 4 do units[#units + 1] = "party" .. i end end
-  units[#units + 1] = "target"; units[#units + 1] = "mouseover"
+  units[#units + 1] = "target" -- (not "mouseover": by the time you click, the mouse is over the button)
   if GL.settings.buffStrangers ~= false then for i = 1, 40 do units[#units + 1] = "nameplate" .. i end end
   local seen, out = {}, {}
   for _, u in ipairs(units) do
@@ -229,7 +232,9 @@ function BF.Players()
       and not (UnitIsDeadOrGhost and UnitIsDeadOrGhost(u)) and (not UnitIsConnected or UnitIsConnected(u)) then
       seen[guid] = true
       local _, cls = UnitClass(u)
-      out[#out + 1] = { unit = u, guid = guid, name = plain(UnitName(u)) or "?", class = cls, level = UnitLevel(u),
+      local first, last = UnitName(u)
+      first, last = plain(first), plain(last)
+      out[#out + 1] = { unit = u, guid = guid, name = first or "?", surname = type(last) == "string" and last ~= "" and last or nil, class = cls, level = UnitLevel(u),
         group = u == "player" or u:find("^party") or u:find("^raid") or (UnitInParty and UnitInParty(u)) or (UnitInRaid and UnitInRaid(u)) and true,
         pvp = UnitIsPVP and UnitIsPVP(u) and not UnitIsPVP("player") }
     end
@@ -257,15 +262,18 @@ function BF.Plan()
     local want = BF.Wanted(p.unit, auras)
     if #want == 0 then want = BF.TopUp(p.unit, auras, p.guid); p.top = #want > 0 end
     local left = {}
-    local tooLow = false
+    local tooLow, later = false, false
     for _, n in ipairs(want) do
       local t = BF.pending[p.guid .. n]
-      if not (t and GetTime() - t < 4) then
+      local off = BF.skip[p.guid .. n]
+      if off and GetTime() < off and p.unit ~= "target" then later = true
+      elseif not (t and GetTime() - t < 4) then
         if BF.CastName(n, p.level) then left[#left + 1] = n else tooLow = true end
       end
     end
     p.want = left
     if #left == 0 and tooLow and not p.top then p.state = "low"; p.want = want
+    elseif #left == 0 and later and not p.top then p.state = "later"; p.want = want
     elseif #left == 0 then p.state = "done"
     elseif p.pvp and GL.settings.buffSkipPvP ~= false then p.state = "pvp"
     else
@@ -277,7 +285,7 @@ function BF.Plan()
     list[#list + 1] = p
     end
   end
-  local ORDER = { ready = 1, range = 2, pvp = 3, low = 4, done = 5 }
+  local ORDER = { ready = 1, range = 2, pvp = 3, later = 4, low = 5, done = 6 }
   table.sort(list, function(a, b)
     if ORDER[a.state] ~= ORDER[b.state] then return ORDER[a.state] < ORDER[b.state] end
     if (a.top and 1 or 0) ~= (b.top and 1 or 0) then return not a.top end -- missing a buff comes before a fresh one
@@ -294,7 +302,7 @@ local CLASS_HEX = function(cls)
   return c and ("ff%02x%02x%02x"):format(c.r * 255, c.g * 255, c.b * 255) or "ffffffff"
 end
 local STATE = { done = "|cff73e68call set|r", pvp = "|cfffab84dPvP - skipped|r", low = "|cfff26b6btoo low level|r",
-  range = "|cffb39e7dout of range|r" }
+  range = "|cffb39e7dout of range|r", later = "|cffb39e7dtried, later|r" }
 
 -- the plan and the next cast, for the icon and the list
 function BF:Compute()
@@ -317,10 +325,27 @@ local function spellIcon(name)
   return name and ((C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(name)) or (GetSpellTexture and GetSpellTexture(name)))
 end
 BF.SpellIcon = spellIcon
--- the macro for the next cast: left click only, and not with Shift held (Shift-drag moves the icon)
+-- the macro for the next cast.
+-- (2.98.2) WoW Forever doesn't cast at a nameplate ("[@nameplate3]" does nothing, and nothing says so), which is how everyone
+-- outside your group was aimed at. They're targeted by name instead, as the game's own right-click menu does it, buffed, and
+-- your own target comes back. The name goes in both spellings; the game skips the one it doesn't know.
 function BF.Macro(nxt)
   if not nxt then return "" end
-  return ("/cast [@%s,nomod,btn:1] %s"):format(nxt.unit, nxt.cast)
+  if not nxt.unit:find("^nameplate") then return ("/cast [@%s] %s"):format(nxt.unit, nxt.cast) end
+  local name, out = nxt.name, {}
+  local first, last = name:match("^([^%s%-]+)[%s%-]+(.+)$")
+  if not first then first, last = name, nxt.surname end
+  if last then out[1], out[2] = "/targetexact " .. first .. "-" .. last, "/targetexact " .. first .. " " .. last
+  else out[1] = "/targetexact " .. first end
+  out[#out + 1] = "/cast [@target,help,nodead] " .. nxt.cast
+  out[#out + 1] = UnitExists and UnitExists("target") and "/targetlasttarget" or "/cleartarget"
+  return table.concat(out, "\n")
+end
+-- just before the click: the button is aimed again, so a target you picked a moment ago is given back
+function BF.Aim(b)
+  if combat() then return end
+  local macro = BF.Macro(BF.target)
+  if b.glMacro ~= macro then b.glMacro = macro; b:SetAttribute(b == BF.icon and "*macrotext1" or "macrotext", macro) end
 end
 
 -- everything: work out the next cast, aim the icon at it, and paint the list if it's open
@@ -336,7 +361,7 @@ function BF:Refresh()
     return
   end
   self:Compute()
-  if show then self:Icon():Show(); local macro = BF.Macro(self.target); if self.icon.glMacro ~= macro then self.icon.glMacro = macro; self.icon:SetAttribute("macrotext", macro) end; self.icon.Paint()
+  if show then self:Icon():Show(); BF.Aim(self.icon); self.icon.Paint()
   elseif self.icon then self.icon:Hide() end
   self:Paint()
 end
@@ -367,8 +392,9 @@ function BF:Paint()
     Actions.Aim(p, nil, "Your class has no buffs for others")
     p.status:SetText("Priests, mages, druids and paladins can buff other players.")
   elseif nxt then
-    Actions.Aim(p, ("/cast [@%s] %s"):format(nxt.unit, nxt.cast), ("%s: %s  (%d left)"):format(BF.SHORT[nxt.want[1]] or nxt.want[1], nxt.name, ready))
-    p.status:SetText("The small buff icon does the same, and stays on screen.")
+    p.action.glMacro = BF.Macro(nxt)
+    Actions.Aim(p, p.action.glMacro, ("%s: %s  (%d left)"):format(BF.SHORT[nxt.want[1]] or nxt.want[1], nxt.name, ready))
+    p.status:SetText(BF.note and GetTime() - BF.noteAt < 12 and BF.note or "The small buff icon does the same, and stays on screen.")
   else
     Actions.Aim(p, nil, need > 0 and "Nobody in range needs a buff" or (GL.settings.buffFresh ~= false and "Everyone has a fresh buff" or "Everyone around is buffed"))
     p.status:SetText("")
@@ -401,7 +427,7 @@ function BF:Icon()
   b:SetSize(42, 42); b:SetFrameStrata("MEDIUM"); b:SetClampedToScreen(true)
   b:SetMovable(true); b:RegisterForDrag("LeftButton")
   b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-  b:SetAttribute("type", "macro"); b:SetAttribute("macrotext", "")
+  b:SetAttribute("*type1", "macro"); b:SetAttribute("*macrotext1", "") -- left button, whatever else is held (a key like Shift-B)
   b:SetAttribute("useOnKeyDown", false) -- it acts on release: without this a key bound to it did nothing
   b.border = b:CreateTexture(nil, "BACKGROUND"); b.border:SetPoint("TOPLEFT", -3, 3); b.border:SetPoint("BOTTOMRIGHT", 3, -3)
   b.border:SetColorTexture(0.85, 0.68, 0.3, 0.9)
@@ -417,6 +443,7 @@ function BF:Icon()
     local point, _, rel, x, y = self:GetPoint()
     GL.settings.buffIconPos = { point, rel, x, y }
   end)
+  b:HookScript("PreClick", function(self, mouse) if mouse ~= "RightButton" then BF.Aim(self) end end)
   b:HookScript("PostClick", function(_, mouse)
     if mouse == "RightButton" then BF:Toggle() return end
     BF.Tried()
@@ -501,6 +528,7 @@ function BF:Show()
       p.kings = kit.check(p, "Kings first when I know it", "buffKingsFirst", function() BF:Update() end)
       p.kings:SetWidth(300); p.kings:SetPoint("TOPLEFT", 16, -348)
     end
+    p.action:HookScript("PreClick", function(self) BF.Aim(self) end)
     p.action:HookScript("PostClick", function() BF.Tried(); C_Timer.After(0.3, function() BF:Update() end) end)
     self.panel = p
   end
@@ -514,21 +542,32 @@ function BF:Toggle() if self.panel and self.panel:IsShown() then self.panel:Hide
 -- instead of offering the same one forever
 local function setAside(seconds)
   local t = BF.target
-  if not (t and t.top and t.want and t.want[1]) then return end
+  if not (t and t.want and t.want[1]) then return end
   BF.skip[t.guid .. t.want[1]] = GetTime() + seconds
   if BF.choice == t.guid then BF.choice = nil end
   BF.tries = nil
   C_Timer.After(0.1, function() BF:Refresh() end)
 end
-function BF.Tried() -- a press; three spread-out presses at one player with nothing cast sets them aside too
+local function tell(text)
+  BF.note, BF.noteAt = text, GetTime()
+  if UIErrorsFrame and UIErrorsFrame.AddMessage then UIErrorsFrame:AddMessage(text, 1, 0.72, 0.3) end
+end
+-- a press. Nothing cast after two spread-out ones at somebody outside your group (three for anyone else): say so and move on.
+function BF.Tried()
   local t, now = BF.target, GetTime()
   BF.pressed = now
-  if not (t and t.top) then BF.tries = nil return end
+  if not (t and t.want and t.want[1]) then BF.tries = nil return end
   local key, r = t.guid .. t.want[1], BF.tries
   if not r or r.key ~= key then BF.tries = { key = key, n = 1, t = now } return end
   if now - r.t < 1.6 then return end -- (still on the global cooldown)
   r.n, r.t = r.n + 1, now
-  if r.n >= 3 then setAside(60) end
+  local far = t.unit:find("^nameplate")
+  if r.n < (far and 2 or 3) then return end
+  C_Timer.After(0.6, function() -- (this press may still land)
+    if BF.tries ~= r then return end
+    tell(far and ("Couldn't buff %s from here. Click them first, then the buff button."):format(t.name) or ("The game won't buff %s right now."):format(t.name))
+    BF.target = t; setAside(60)
+  end)
 end
 GL.Register("UI_ERROR_MESSAGE")
 GL:On("UI_ERROR_MESSAGE", function(_, message)

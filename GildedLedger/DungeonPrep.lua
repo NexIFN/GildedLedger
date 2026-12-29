@@ -7,6 +7,7 @@
 -- who to hand them in to. A small window keeps the list and the arrow points at the nearest thing to do.
 -- The places are Data\DungeonQuestGuide.lua (Questie isn't needed; a quest only Questie knows is asked there).
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local Nav, WD, Guide, Route = GL.Nav, GL.World, GL.Guide, GL.Route
 local P = {}
 GL.Prep = P

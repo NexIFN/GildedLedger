@@ -44,7 +44,7 @@ function Planner:Acquire(s, id, n, prof, depth)
     take = math.min(n, s.owned[id])
     if take > 0 then s.owned[id], n = s.owned[id] - take, n - take; s.used[id] = (s.used[id] or 0) + take end
   end
-  if n <= 0 then return s, 0 end
+  if n <= 0 then return s, 0, 0 end
 
   local best -- { state, cost, rank }  rank: 0 fully priced, 1 not enough listed, 2 no price
   local function offer(state, cost, rank)
@@ -84,6 +84,18 @@ function Planner:Acquire(s, id, n, prof, depth)
     c.make[id] = (c.make[id] or 0) + n
     c.stock[id] = (c.stock[id] or 0) + batches * r.yield - n
     offer(c, total, rank)
+  end
+
+  -- the other size of an essence, when that saves at least 5%
+  local x = GL.ESSENCE[id]
+  if x and depth < 4 then
+    local batches = math.ceil(n / x[3])
+    local c, cost, rank = self:Acquire(clone(s), x[1], batches * x[2], prof, 9)
+    if not best or rank < best.rank or (rank == best.rank and cost < best.cost * 0.95) then
+      c.make[id] = (c.make[id] or 0) + n
+      c.stock[id] = (c.stock[id] or 0) + batches * x[3] - n
+      if rank < 2 then best = { state = c, cost = cost, rank = rank } end
+    end
   end
 
   if best then return best.state, best.cost, best.rank end
@@ -174,8 +186,11 @@ function Planner:ShopList(s)
       end
     end
   end
-  add(s.ah, "Auction"); add(s.vendor, "Vendor"); add(s.missing, "No price"); add(s.make, "Craft"); add(s.used, "In bags")
-  local order = { Auction = 1, Vendor = 2, ["No price"] = 3, Craft = 4, ["In bags"] = 5 }
+  add(s.ah, "Auction"); add(s.vendor, "Vendor"); add(s.missing, "No price"); 
+  local made, turned = {}, {}
+  for id, n in pairs(s.make) do (GL.ESSENCE[id] and turned or made)[id] = n end
+  add(made, "Craft"); add(turned, "Convert"); add(s.used, "In bags")
+  local order = { Auction = 1, Vendor = 2, ["No price"] = 3, Craft = 4, Convert = 4.5, ["In bags"] = 5 }
   table.sort(shop, function(a, b)
     if a.how ~= b.how then return order[a.how] < order[b.how] end
     if (a.cost or 0) ~= (b.cost or 0) then return (a.cost or 0) > (b.cost or 0) end
@@ -192,6 +207,7 @@ function Planner:Materials(prof)
     set[id] = true
     ids[#ids + 1] = id
     for mat in pairs(GL.Parts[id] and GL.Parts[id].mats or {}) do add(mat) end
+    if GL.ESSENCE[id] then add(GL.ESSENCE[id][1]) end
   end
   for _, step in ipairs(GL.Routes[prof] or {}) do
     for _, option in ipairs(step) do
@@ -243,5 +259,6 @@ function GL.MaterialSet(mine)
     end
   end
   for _, r in pairs(GL.Parts) do for id in pairs(r.mats) do set[id] = true end end
+  for id, x in pairs(GL.ESSENCE) do if set[id] then set[x[1]] = true end end
   return set
 end

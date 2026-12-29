@@ -4,6 +4,7 @@
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
 -- The Sell page: your bags with the best way to sell each thing, and your auctions.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI = GL.UI
 local kit = UI.kit
 local C, box, text, icon, button, input, list = kit.C, kit.box, kit.text, kit.icon, kit.button, kit.input, kit.list
@@ -22,6 +23,10 @@ local function buildSide(page)
   local d = box(page, 330, 418); d:SetPoint("TOPRIGHT", 0, -40)
   page.side = d
   d.icon = icon(d, 32); d.icon:SetPoint("TOPLEFT", 12, -12)
+  UI.ItemHover(d, d.icon, function()
+    local s = view.mode == "bags" and Sell.sel or view.mode ~= "bags" and view.auction
+    if s then return s.id, s.link end
+  end, "ANCHOR_LEFT")
   d.name = text(d, 15, C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); d.name:SetPoint("TOPLEFT", 52, -12); d.name:SetWidth(268)
   d.sub = text(d, 11, C.muted); d.sub:SetPoint("TOPLEFT", 52, -32); d.sub:SetWidth(268)
   d.rows = {}
@@ -127,6 +132,26 @@ function UI:RefreshSellSide(typing)
   d.check.label:SetText(Sell.state == "checking" and "Checking..." or "Check price")
 end
 
+-- a shift-clicked item from your bags: picks it here. false when it isn't in the list (bound, or not yours)
+function UI.PickSell(id, link)
+  local page = UI.pages and UI.pages.sell
+  if not page then return false end
+  local best
+  for _, g in ipairs(Sell:Bags()) do
+    if g.id == id and (not best or link and g.link == link) then best = g end
+  end
+  if not best then return false end
+  view.mode = "bags"
+  UI:RefreshSell()
+  for i, d in ipairs(page.list.data) do
+    if d.key == best.key then
+      page.list.offset = math.max(0, i - 6)
+      Sell:Select(d); page.list:Render()
+      return true
+    end
+  end
+  return false
+end
 function UI.BuildSell(page)
   page.modes = {}
   for i, def in ipairs({ { "bags", "My bags" }, { "auctions", "My auctions" } }) do
@@ -155,6 +180,7 @@ function UI.BuildSell(page)
     r.tag = text(r, 10, C.muted); r.tag:SetPoint("LEFT", 40, -8); r.tag:SetWidth(380)
     r.value = text(r, 12, C.text, "RIGHT"); r.value:SetPoint("RIGHT", -12, 0); r.value:SetWidth(130)
     r:SetScript("OnClick", function(self)
+      if UI.ItemClick(self.d.id, self.d.link) then return end
       if view.mode == "bags" then Sell:Select(self.d) else view.auction = self.d; UI:RefreshSellSide() end
       page.list:Render()
     end)

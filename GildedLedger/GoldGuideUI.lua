@@ -5,6 +5,7 @@
 -- Home > Gold guide: the chapters of GoldGuide.lua on the left, the open one on the right, every item with your
 -- realm's price. "For you" picks the farms for your level, professions and class; the box above searches it all.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI, G = GL.UI, GL.GoldGuide
 local kit = UI.kit
 local C, text, tex, icon, input = kit.C, kit.text, kit.tex, kit.icon, kit.input

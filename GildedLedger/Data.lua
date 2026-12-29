@@ -149,6 +149,14 @@ GL.Items = {
   [14504] = { n = "Pattern: Runecloth Shoulders" },
 }
 
+-- A greater essence splits into three lesser ones and three lesser make a greater, by a right-click, for nothing and by anyone.
+-- item -> { the other size, how many of it go in, how many of this come out }
+GL.ESSENCE = {}
+for lesser, greater in pairs({ [10938] = 10939, [10998] = 11082, [11134] = 11135, [11174] = 11175, [16202] = 16203 }) do
+  GL.ESSENCE[lesser], GL.ESSENCE[greater] = { greater, 1, 3 }, { lesser, 3, 1 }
+end
+GL.CONVERT = "you convert it"
+
 GL.Parts = {
   [2996] = { prof = "Tailoring", yield = 1, mats = {[2589]=2} },
   [2997] = { prof = "Tailoring", yield = 1, mats = {[2592]=3} },

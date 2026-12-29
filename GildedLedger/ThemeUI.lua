@@ -4,6 +4,7 @@
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
 -- The theme picker: a card for every theme, with a piece of its picture, its emblem and its colours.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI, Art = GL.UI, GL.Art
 local kit = UI.kit
 local C, box, text, button, check = kit.C, kit.box, kit.text, kit.button, kit.check

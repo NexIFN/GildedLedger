@@ -4,6 +4,7 @@
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
 -- The Merchant's Favor page. (The Library and Undermine Reals are in WorldTabUI.lua since 2.92.0.)
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI = GL.UI
 local CO = GL.Collect
 local kit = UI.kit
@@ -36,6 +37,7 @@ function UI.BuildFavor(page)
     r.cost = text(r, 12, C.text, "RIGHT"); r.cost:SetPoint("RIGHT", -10, 0); r.cost:SetWidth(110)
   end, function(r, d)
     r.name:SetText(("%d x %s"):format(d.n, d.name or "Crate"))
+    r.itemID = d.bundle and d.bundle[1] or d.id
     r.bundle:SetText(d.bundle and ("each with %d %s"):format(d.bundle[2], GL.ItemName(d.bundle[1])) or "")
     r.cost:SetText(GL.Money(d.cost, true))
   end)
@@ -55,7 +57,7 @@ function UI.BuildFavor(page)
     r.bundles:SetText(cb and ("%d %s, %s"):format(cb[2], GL.ItemName(cb[1]) or "?", GL.Money(cost, true))
       or d.c.bundles and ("%d bundle choice%s"):format(#d.c.bundles, #d.c.bundles == 1 and "" or "s") or "|cffb39e7dbundles not read yet|r")
     r.tip = function(self)
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:AddLine(d.c.name or "Crate", 1, 0.82, 0)
+      GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetItemByID(d.id); GameTooltip:AddLine(" ")
       if d.c.tier then GameTooltip:AddLine(({ "Apprentice", "Journeyman", "Expert", "Artisan" })[d.c.tier] .. (d.c.kind == "c" and ", crafted goods" or ", gathered goods"), 0.7, 0.7, 0.7) end
       GameTooltip:AddLine("Any one bundle fills it:", 0.9, 0.79, 0.55)
       for _, b in ipairs(d.c.bundles or {}) do

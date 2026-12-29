@@ -281,7 +281,7 @@ function Planner:UnitCost(c, prof)
   -- parts you'd make on the way (bolts, cured hides, blasting powder) can give points too: how many a craft needs
   c.parts = nil
   for id, n in pairs(s.make) do
-    if n > 0 then c.parts = c.parts or {}; c.parts[id] = n / BATCH / math.max(1, GL.Parts[id] and GL.Parts[id].yield or 1) end
+    if n > 0 and not GL.ESSENCE[id] then c.parts = c.parts or {}; c.parts[id] = n / BATCH / math.max(1, GL.Parts[id] and GL.Parts[id].yield or 1) end
   end
   c.back = 0
   if c.item and GL.settings.levelSellBack ~= false then

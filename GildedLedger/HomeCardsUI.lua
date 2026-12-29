@@ -6,6 +6,7 @@
 -- a path, a title, one main button, three numbers and the rows, each with the button that does it. Under it, your tools
 -- (2.91.0): one click opens each. 
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI = GL.UI
 local kit = UI.kit
 local C, box, text, icon, button, tex = kit.C, kit.box, kit.text, kit.icon, kit.button, kit.tex
@@ -41,11 +42,14 @@ local function findCrafts()
 end
 function HC.Opps()
   local opps = {}
-  for i = 1, 4 do local f = GL.Flips and GL.Flips.cache and GL.Flips.cache[i]; if f then opps[#opps + 1] = { icon = f.icon, name = f.name, kind = "Flip", profit = f.profit, go = "flips" } end end
-  for _, r in ipairs(crafts) do opps[#opps + 1] = { icon = GL.ItemIcon(r.recipe.item), name = r.name, kind = "Craft (" .. r.recipe.prof .. ")", profit = r.profit, go = "profit" } end
+  for i = 1, 4 do local f = GL.Flips and GL.Flips.cache and GL.Flips.cache[i]; if f then opps[#opps + 1] = { icon = f.icon, item = f.itemID, link = f.link, name = f.name, kind = "Flip", profit = f.profit, go = "flips" } end end
+  for _, r in ipairs(crafts) do opps[#opps + 1] = { icon = GL.ItemIcon(r.recipe.item), item = r.recipe.item, name = r.name, kind = "Craft (" .. r.recipe.prof .. ")", profit = r.profit, go = "profit" } end
+  local best = {}
+  for _, d in ipairs(GL.Disenchant and GL.Disenchant.cache or {}) do if not d.close then best[#best + 1] = d end end
+  table.sort(best, function(x, y) return x.profit > y.profit end)
   for i = 1, 2 do
-    local de = GL.Disenchant and GL.Disenchant.cache and GL.Disenchant.cache[i]
-    if de then opps[#opps + 1] = { icon = de.icon, name = de.name, kind = "Disenchant", profit = de.profit, go = "dis" } end
+    local de = best[i]
+    if de then opps[#opps + 1] = { icon = de.icon, item = de.itemID, link = de.link, name = de.name, kind = "Disenchant", profit = de.profit, go = "dis" } end
   end
   table.sort(opps, function(a, b) return (a.profit or 0) > (b.profit or 0) end)
   return opps
@@ -101,7 +105,7 @@ HC.CARDS = {
     open = function()
       local rows = {}
       for _, o in ipairs(HC.Opps()) do
-        rows[#rows + 1] = { icon = o.icon, name = o.name, sub = o.kind, right = "|cff73e68c+" .. money(o.profit) .. "|r", act = "Open", go = function() UI:Select(o.go) end }
+        rows[#rows + 1] = { icon = o.icon, item = o.item, name = o.name, sub = o.kind, right = "|cff73e68c+" .. money(o.profit) .. "|r", act = "Open", go = function() UI:Select(o.go) end }
       end
       return { path = "Home > Gold right now", title = "Gold right now", sub = "the best flips, crafts and disenchants from your last scan",
         act = "Scan auctions", go = function() if GL.Scanner.state == "idle" then GL.Scanner:Start() end end, rows = rows,

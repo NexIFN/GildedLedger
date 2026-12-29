@@ -4,6 +4,7 @@
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
 -- The Best in Slot tab.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI, Gear, Art = GL.UI, GL.Gear, GL.Art
 local kit = UI.kit
 local C, box, text, icon, button, input, list = kit.C, kit.box, kit.text, kit.icon, kit.button, kit.input, kit.list
@@ -545,6 +546,7 @@ function UI:RefreshGearDetail()
   if state.way > #item.sources then state.way = 1 end
   local s = item.sources[state.way]
   d.icon:SetTexture(GL.ItemIcon(item.id))
+  d.hover = d.hover or UI.ItemHover(d, d.icon, function() local o = state.open; if o then return o.id, o.link end end)
   if d.wish then d.wish:Paint() end
   local q = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[item.quality]
   d.name:SetText((q and q.hex or "") .. item.name .. "|r")

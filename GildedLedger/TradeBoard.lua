@@ -51,7 +51,7 @@ function TB.Add(text, sender, now)
   if type(text) ~= "string" or type(sender) ~= "string" then return end
   local kind = TB.Kind(text)
   if not kind then return end
-  local who = sender:match("^([^%-]+)") or sender
+  local who = GL.FullName(sender)
   if TB.hidden and TB.hidden[who] and TB.hidden[who] > (now or time()) then return end
   local ids = items(text)
   local key = who .. ":" .. (ids[1] or text:sub(1, 40):lower())
@@ -65,7 +65,7 @@ function TB.Add(text, sender, now)
   local list = TB.List()
   for i = 151, #list do TB.posts[list[i].key] = nil end
   -- a customer for you
-  if kind == "WTB" and GL.settings.tradeAlerts ~= false and p.n == 1 then
+  if kind == "WTB" and GL.settings.tradeAlerts ~= false and p.n == 1 and not GL.IsMe(who) then
     for _, id in ipairs(ids) do
       local maker = TB.CanCraft(id)
       if maker then

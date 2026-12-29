@@ -6,6 +6,7 @@
 -- where it comes from and the next best ones; a star puts an item on your wish list.
 -- Gear > Wish list: what you want, by the dungeon it drops in (Wish.lua has the list and the roll alert).
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI, W, Bis = GL.UI, GL.Wish, GL.Bis
 local kit = UI.kit
 local C, text, icon, button, list = kit.C, kit.text, kit.icon, kit.button, kit.list

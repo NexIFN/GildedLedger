@@ -5,6 +5,7 @@
 -- The chooser for the node glow (/gl glow): each look plays live on a sample ore vein, so you see what you pick.
 -- Colour, size, the name label and a sound below; the switch at the top turns it on and off.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local NG = GL.NodeGlow
 local NGU = {}
 GL.NodeGlowUI = NGU

@@ -4,6 +4,7 @@
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
 -- Gear > Enchants: the best enchant for every slot you wear, for your spec.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI = GL.UI
 local kit = UI.kit
 local C, text, icon, list = kit.C, kit.text, kit.icon, kit.list
@@ -16,6 +17,7 @@ function UI.BuildEnchants(page)
   page.rows = list(page, W, 38, 12, function(r)
     r.slot = text(r, 12, C.gold); r.slot:SetPoint("LEFT", 10, 0); r.slot:SetWidth(76)
     r.icon = icon(r, 26); r.icon:SetPoint("LEFT", 90, 0)
+    UI.ItemHover(r, r.icon, function() return r.worn, r.wornLink end) -- (the row itself lists what fits)
     r.item = text(r, 12); r.item:SetPoint("TOPLEFT", 124, -5); r.item:SetWidth(240)
     r.cur = text(r, 10, C.muted); r.cur:SetPoint("BOTTOMLEFT", 124, 5); r.cur:SetWidth(240)
     r.best = text(r, 12); r.best:SetPoint("TOPLEFT", 376, -5); r.best:SetWidth(300)
@@ -23,6 +25,7 @@ function UI.BuildEnchants(page)
     r.gain = text(r, 12, C.text, "RIGHT"); r.gain:SetPoint("RIGHT", -12, 0); r.gain:SetWidth(130)
   end, function(r, d)
     r.slot:SetText(d.slot[1])
+    r.worn, r.wornLink = d.item, d.link
     if d.item then
       GL.Load(d.item)
       r.icon:SetTexture(GL.ItemIcon(d.item))

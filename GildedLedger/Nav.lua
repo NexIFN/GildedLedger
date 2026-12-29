@@ -249,12 +249,17 @@ end
 function Nav.Coords(p) return ("%.1f, %.1f"):format(p.x * 100, p.y * 100) end
 
 -- ---------------------------------------------------------------- map pin, TomTom and the world map
-local tomtomId
-function Nav.Pin(p, title)
+local tomtomId, waiting
+-- the game's own pin waits until the world map is closed: set while it's open, the map would redraw as ours, and the game can
+-- then refuse its quest pins in the next fight
+GL.OnWorldMap({ hide = function() local p = waiting; waiting = nil; if p then Nav.Pin(p, p.pinTitle, true) end end })
+function Nav.Pin(p, title, late)
   if not p then return end
   p.map = p.map or Nav.MapFor(p.area)
   if not p.map then return end
-  if GL.settings.mapPin ~= false and C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates then
+  local open = WorldMapFrame and WorldMapFrame.IsShown and WorldMapFrame:IsShown()
+  waiting = open and p or nil; if open then p.pinTitle = title end
+  if not open and GL.settings.mapPin ~= false and C_Map and C_Map.SetUserWaypoint and UiMapPoint and UiMapPoint.CreateFromCoordinates then
     pcall(function()
       if not C_Map.CanSetUserWaypointOnMap or C_Map.CanSetUserWaypointOnMap(p.map) then
         C_Map.SetUserWaypoint(UiMapPoint.CreateFromCoordinates(p.map, p.x, p.y))
@@ -263,7 +268,7 @@ function Nav.Pin(p, title)
     end)
   end
   local TT = rawget(_G, "TomTom")
-  if GL.settings.tomtom == true and type(TT) == "table" and TT.AddWaypoint then
+  if not late and GL.settings.tomtom == true and type(TT) == "table" and TT.AddWaypoint then
     pcall(function()
       if tomtomId and TT.RemoveWaypoint then TT:RemoveWaypoint(tomtomId) end
       tomtomId = TT:AddWaypoint(p.map, p.x, p.y, { title = title or p.label or "Gilded Ledger", persistent = false, from = "Gilded Ledger" })
@@ -272,6 +277,7 @@ function Nav.Pin(p, title)
 end
 
 function Nav.Unpin()
+  waiting = nil
   if C_Map and C_Map.ClearUserWaypoint and GL.settings.mapPin ~= false then pcall(C_Map.ClearUserWaypoint) end
   local TT = rawget(_G, "TomTom")
   if tomtomId and type(TT) == "table" and TT.RemoveWaypoint then pcall(TT.RemoveWaypoint, TT, tomtomId) end

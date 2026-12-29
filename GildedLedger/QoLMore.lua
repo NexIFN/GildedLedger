@@ -89,7 +89,7 @@ function M.ShortStat(text)
     return "Enchanted: " .. (body .. " and "):gsub("(.-) %+(%d+%%?) and ", "+%2 %1 and "):sub(1, -6)
   end
 end
-local TIPS = { GameTooltip = true, ItemRefTooltip = true, ShoppingTooltip1 = true, ShoppingTooltip2 = true,
+local TIPS = { GameTooltip = true, GildedLedgerTooltip = true, ItemRefTooltip = true, ShoppingTooltip1 = true, ShoppingTooltip2 = true,
   ItemRefShoppingTooltip1 = true, ItemRefShoppingTooltip2 = true }
 local function shorten(tt)
   if not Q.Get("qShortStats") or type(tt) ~= "table" or not tt.GetName or not tt.NumLines then return end
@@ -104,7 +104,7 @@ local function shorten(tt)
       if out then line:SetText(out); changed = true end
     end
   end
-  if changed then tt:Show() end
+  if changed and not TooltipDataProcessor then tt:Show() end
 end
 GL:On("READY", function()
   if TooltipDataProcessor and TooltipDataProcessor.AddTooltipPostCall and Enum and Enum.TooltipDataType then

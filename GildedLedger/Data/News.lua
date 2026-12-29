@@ -1,11 +1,10 @@
 -- Part of Gilded Ledger (GPL-3.0-or-later). Written by tools/release.py: what the News window shows after an update.
 local _, GL = ...
-GL.NEWS = { version = "2.97.0", title = "disenchant page: buy with one click", lines = {
-  "one click buys now, no extra window and no waiting for prices",
-  "roll the mouse wheel over the buy button or set a key to buy even faster",
-  "quick scan only looks at gear worth disenchanting, way faster than a full scan",
-  "keep looking option that rescans by itself",
-  "always offers the deal that makes you the most, and skips gear thats worth more sold as gear",
-  "shows the chance to make your money back, and you can set a minimum profit and a spending limit",
-  "learns from your own disenchants",
+GL.NEWS = { version = "2.98.2", title = "buffs + disenchant", lines = {
+  "the buff button works on people outside your group now, not just your party",
+  "it doesnt try to cast ranks you havent learned yet",
+  "if someone cant be buffed it tells you and goes to the next person",
+  "disenchant page finds a lot more, small profits arent hidden anymore",
+  "it checks what the materials sell for before every quick scan, so no full scan needed first",
+  "stuff that only makes a tiny profit shows in grey, set \"has to bring\" to any if you want to buy those too",
 } }

@@ -6,6 +6,7 @@
 -- you pick on the right - its level and entrance, your role, a post to send, the game's Group Finder, and every
 -- group or player asking for it, each with Whisper and Invite.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI, GF = GL.UI, GL.GroupFinder
 local kit = UI.kit
 local C, text, button, box = kit.C, kit.text, kit.button, kit.box

@@ -122,7 +122,8 @@ function Lists:Plan()
     stock[id], n = stock[id] - take, n - take
     if n <= 0 then buy[id] = not make[id] and row or nil; return end
     local _, from, _, parts = GL.Profit:Material(id, n, recipe, nil, 0, {})
-    if from == "you craft it" and depth < 3 then
+    if (from == "you craft it" or from == GL.CONVERT) and depth < 3 then
+      row.convert = from == GL.CONVERT or nil
       row.short = row.short + n
       make[id], buy[id] = row, nil
       for _, m in ipairs(parts) do need(m.id, m.n, recipe, depth + 1) end
@@ -168,10 +169,10 @@ function Lists:Plan()
     plan.buy[#plan.buy + 1] = row
   end
   for id, row in pairs(make) do
-    row.have, row.alts, row.mail, row.source = GL.Owned(id), self:Alts(id), self:Mail(id), "Craft first"
+    row.have, row.alts, row.mail, row.source = GL.Owned(id), self:Alts(id), self:Mail(id), row.convert and "Convert" or "Craft first"
     plan.make[#plan.make + 1] = row
   end
-  local order = { Auction = 1, Vendor = 2, ["No price"] = 3, ["Craft first"] = 4, ["You have it"] = 5 }
+  local order = { Auction = 1, Vendor = 2, ["No price"] = 3, ["Craft first"] = 4, Convert = 4.5, ["You have it"] = 5 }
   for _, row in ipairs(plan.make) do plan.buy[#plan.buy + 1] = row end
   table.sort(plan.buy, function(a, b)
     if a.source ~= b.source then return order[a.source] < order[b.source] end

@@ -117,7 +117,7 @@ end
 -- ---------------------------------------------------------------- reading it, a little per frame
 local function lots(t) -- { unit, count, band, n } ... -> text, cheapest first
   local out = {}
-  for i = 1, math.min(#t, FS.LOTS) do out[i] = ("%d,%d,%d,%d"):format(t[i][1], t[i][2], t[i][3], t[i][4]) end
+  for i = 1, math.min(#t, FS.LOTS) do out[i] = ("%.0f,%.0f,%.0f,%.0f"):format(t[i][1], t[i][2], t[i][3], t[i][4]) end
   return table.concat(out, ";"), t[math.min(#t, FS.LOTS)] and t[math.min(#t, FS.LOTS)][1] or 0
 end
 function FS.Read(n)
@@ -200,7 +200,7 @@ function FS.Keep(plain, gear, at)
   for key, t in pairs(gear) do
     GL.Yield()
     local ladder, mid, total = levels(t)
-    m.variants[key] = ("%d,%d,%d,%d"):format(ladder[1][1], mid, total, math.floor(at / 60))
+    m.variants[key] = ("%.0f,%.0f,%.0f,%.0f"):format(ladder[1][1], mid, total, math.floor(at / 60))
   end
   for key, v in pairs(m.variants) do
     GL.Yield()

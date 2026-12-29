@@ -6,6 +6,7 @@
 -- suggestions to tap, and a box to type in (shift-click an item into it to ask about it).
 -- Open it from Tools, a key binding, or /gl ask (with a question after it to ask straight away).
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local AS, UI = GL.Assistant, GL.UI
 local kit = UI.kit
 local C, text, button, tex = kit.C, kit.text, kit.button, kit.tex
@@ -151,7 +152,7 @@ local function build()
   f:SetScript("OnShow", function() AS.Render(); if f.input.SetFocus then f.input:SetFocus() end end)
   -- shift-click an item while typing: its link goes into the box
   GL.OnLinkClick(function(link)
-    if f:IsShown() and f.input.HasFocus and f.input:HasFocus() then f.input:Insert(link) end
+    if f:IsShown() and f.input.HasFocus and f.input:HasFocus() then f.input:Insert(link); UI.linkTaken = GetTime() end
   end)
   return f
 end

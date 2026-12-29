@@ -11,6 +11,7 @@
 --     sell prices in tooltips and other addons keep working. Hold Shift while talking to the vendor, or click
 --     "Game window", for the game's own. Off in Tools ("Vendor window").
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI = GL.UI
 local kit = UI.kit
 local Art = GL.Art

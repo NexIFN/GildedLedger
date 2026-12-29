@@ -6,6 +6,7 @@
 -- leaves, for each place it goes (Transport.lua has the clock, Data\\MapLandmarks.lua the docks). It goes away when you
 -- walk off, and with its x until you next come to a dock. Where you are is looked at every 3 seconds.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local TR, Nav = GL.Transport, GL.Nav
 local BW = {}
 GL.BoatWindow = BW

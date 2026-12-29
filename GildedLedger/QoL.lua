@@ -50,7 +50,7 @@ end
 Q.Plain = plain
 
 -- ------------------------------------------------------------------ who counts as a friend
-local function short(n) return n and (tostring(n):match("^([^%-]+)")) or nil end
+local function short(n) return n and GL.FullName(tostring(n)) or nil end
 function Q.IsFriend(name, guid)
   guid = plain(guid)
   if guid and C_FriendList and C_FriendList.IsFriend then
@@ -434,7 +434,9 @@ end)
 -- ------------------------------------------------------------------ social
 GL:On("PARTY_INVITE_REQUEST", function(name, ...)
   if not Q.Get("qInvite") or shift() then return end
-  local guid = select(6, ...)
+  -- the inviter's id: its place in the list has moved between clients (8th on WoW Forever), so it's found by its looks
+  local guid
+  for i = 1, select("#", ...) do local v = plain((select(i, ...))); if type(v) == "string" and v:find("^Player%-") then guid = v end end
   if Q.Allowed(Q.Get("qInviteWho"), name, guid) and AcceptGroup then
     AcceptGroup()
     if StaticPopup_Hide then StaticPopup_Hide("PARTY_INVITE") end

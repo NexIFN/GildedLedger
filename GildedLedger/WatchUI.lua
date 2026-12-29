@@ -4,6 +4,7 @@
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
 -- The Price watch page and the price graph (Watch.lua, 2.96.0).
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI, W = GL.UI, GL.Watch
 local kit = UI.kit
 local C, box, text, icon, button, input, list, check = kit.C, kit.box, kit.text, kit.icon, kit.button, kit.input, kit.list, kit.check
@@ -130,6 +131,7 @@ function UI.PriceWindow(id)
     win = box(UIParent, 480, 330, "window"); win:SetPoint("CENTER", 0, 60); win:SetFrameStrata("DIALOG"); win:SetClampedToScreen(true)
     win:EnableMouse(true); win:SetMovable(true); win:RegisterForDrag("LeftButton"); win:SetScript("OnDragStart", win.StartMoving); win:SetScript("OnDragStop", win.StopMovingOrSizing)
     win.icon = icon(win, 32); win.icon:SetPoint("TOPLEFT", 14, -14)
+    UI.ItemHover(win, win.icon, function() return win.id end)
     win.name = text(win, 16, C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); win.name:SetPoint("TOPLEFT", 58, -20); win.name:SetWidth(370)
     win.close = button(win, "x", 20, 18, function() win:Hide() end); win.close:SetPoint("TOPRIGHT", -10, -10)
     win.graph = UI.PriceGraph(win, 452, 170); win.graph:SetPoint("TOPLEFT", 14, -54)
@@ -182,7 +184,7 @@ function UI.BuildWatch(page)
     r.max = text(r, 12, C.muted, "RIGHT"); r.max:SetPoint("RIGHT", -38, 0); r.max:SetWidth(108)
     r.x = button(r, "x", 20, 18, function() local id = r.d.id; if r.d.add then W.Add(id); st.id, st.found = id, nil; page.find:SetText(""); page.find:ClearFocus() else W.Remove(id); if st.id == id then st.id = nil end end; UI:RefreshWatch() end)
     r.x:SetPoint("RIGHT", -6, 0)
-    r:SetScript("OnClick", function(self) st.id = self.d.id; if self.d.add then W.Add(self.d.id); st.found = nil; page.find:SetText(""); page.find:ClearFocus() end; UI:RefreshWatch() end)
+    r:SetScript("OnClick", function(self) if UI.ItemClick(self.d.id) then return end st.id = self.d.id; if self.d.add then W.Add(self.d.id); st.found = nil; page.find:SetText(""); page.find:ClearFocus() end; UI:RefreshWatch() end)
   end, function(r, d)
     r.d = d
     r.icon:SetTexture(GL.ItemIcon(d.id)); r.name:SetText(d.name)
@@ -207,6 +209,7 @@ function UI.BuildWatch(page)
   local RW = PW - LW - 6
   local s = box(page, RW, 520, "card"); s:SetPoint("TOPLEFT", LW + 6, -30); page.side = s
   s.icon = icon(s, 32); s.icon:SetPoint("TOPLEFT", 12, -12)
+  UI.ItemHover(s, s.icon, function() return st.id end)
   s.name = text(s, 15, C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); s.name:SetPoint("TOPLEFT", 54, -18); s.name:SetWidth(RW - 66)
   s.graph = UI.PriceGraph(s, RW - 24, 190); s.graph:SetPoint("TOPLEFT", 12, -54)
   s.facts = text(s, 12, C.text); s.facts:SetPoint("TOPLEFT", 14, -256); s.facts:SetWidth(RW - 28); s.facts:SetWordWrap(true)

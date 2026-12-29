@@ -4,6 +4,7 @@
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
 -- The Talents page (under More): three trees side by side, left-click adds a point, right-click takes one away.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI, Art = GL.UI, GL.Art
 local T = GL.Talents
 local kit = UI.kit

@@ -37,17 +37,19 @@ local GREEN = {
   { 45, 11137, 2, 5, 11174, 1, 2, 11177, .75, .20, .05, .20, .75, .05 },
   { 50, 11176, 1, 2, 11175, 1, 2, 11178, .75, .20, .05, .20, .75, .05 },
   { 55, 11176, 2, 5, 16202, 1, 2, 14343, .75, .20, .05, .22, .75, .03 },
-  { 60, 16204, 1, 2, 16203, 1, 2, 14344, .75, .20, .05, .22, .75, .03 },
-  { 999, 16204, 2, 5, 16203, 2, 3, 14344, .75, .20, .05, .22, .75, .03 },
+  -- (from 56 up the shard is rarer than in Classic: 42 in 1,707 logged ones, DustFlip, MIT)
+  { 60, 16204, 1, 2, 16203, 1, 2, 14344, .775, .20, .025, .225, .75, .025 },
+  { 999, 16204, 2, 5, 16203, 2, 3, 14344, .775, .20, .025, .225, .75, .025 },
 }
 -- weapons from item level 61 give exactly 2 Greater Eternal Essence
 local WEAPON_TOP_ESSENCE = { 2, 2 }
--- blue gear: highest item level, shard. From 66 up there is also a 0.5% chance of a Nexus Crystal.
+-- blue gear: highest item level, shard. Up to 20 WoW Forever gives a green's dust and essence instead (DE:Table).
+-- From 66 up there is also a 0.5% chance of a Nexus Crystal.
 local BLUE = { { 25, 10978 }, { 30, 11084 }, { 35, 11138 }, { 40, 11139 }, { 45, 11177 }, { 50, 11178 }, { 55, 14343 }, { 999, 14344 } }
 -- purple gear: highest item level, result, fewest, most. Weapon bands sit one level higher than armor.
 -- (above 60 the tables say one or two crystals; what players logged in WoW Forever was one, and guessing high makes you overpay)
-local PURPLE_ARMOR = { { 45, 11177, 2, 4 }, { 50, 11178, 2, 4 }, { 55, 14343, 2, 4 }, { 60, 20725, 1, 1 }, { 999, 20725, 1, 1 } }
-local PURPLE_WEAPON = { { 46, 11177, 2, 4 }, { 51, 11178, 2, 4 }, { 55, 14343, 2, 4 }, { 60, 20725, 1, 1 }, { 999, 20725, 1, 1 } }
+local PURPLE_ARMOR = { { 45, 11177, 2, 4 }, { 50, 11178, 2, 4 }, { 55, 14343, 2, 4 }, { 60, 20725, 1, 1, .8 }, { 999, 20725, 1, 1, .75 } }
+local PURPLE_WEAPON = { { 46, 11177, 2, 4 }, { 51, 11178, 2, 4 }, { 55, 14343, 2, 4 }, { 60, 20725, 1, 1, .8 }, { 999, 20725, 1, 1, .75 } }
 local function row(tbl, ilvl) for _, r in ipairs(tbl) do if ilvl <= r[1] then return r end end end
 
 -- What one disenchant gives on average: { { itemID, chance, average count, min, max }, ... }
@@ -55,7 +57,7 @@ local function row(tbl, ilvl) for _, r in ipairs(tbl) do if ilvl <= r[1] then re
 -- Forever Flip, GPL-3.0: 15 of your own alone miss a 5% shard almost half the time.)
 DE.TABLE_WEIGHT = 20
 function DE.Band(quality, ilvl, weapon)
-  local t = quality == 2 and GREEN or quality == 3 and BLUE or quality == 4 and (weapon and PURPLE_WEAPON or PURPLE_ARMOR)
+  local t = (quality == 2 or quality == 3 and ilvl <= 20) and GREEN or quality == 3 and BLUE or quality == 4 and (weapon and PURPLE_WEAPON or PURPLE_ARMOR)
   local r = t and row(t, ilvl)
   return r and quality .. (weapon and "w" or "a") .. r[1] or nil
 end
@@ -90,6 +92,7 @@ function DE:Learn(quality, ilvl, weapon, got)
 end
 -- The chance that one gives materials worth at least this much, after the cut.
 function DE:Chance(outcomes, price)
+  if not outcomes then return 0 end
   local keep, p = 1 - GL.Cut() / 100, 0
   for _, o in ipairs(outcomes) do
     local each = self:Price(o[1])
@@ -101,8 +104,10 @@ function DE:Chance(outcomes, price)
   end
   return p
 end
+-- (below these levels the game breaks nothing down: green and blue 5, purple 40)
 function DE:Table(quality, ilvl, weapon)
-  if quality == 2 then
+  if ilvl < (quality == 4 and 40 or 5) then return nil end
+  if quality == 2 or quality == 3 and ilvl <= 20 then
     local r = row(GREEN, ilvl)
     local o = weapon and 12 or 9
     local eLo, eHi = r[6], r[7]
@@ -121,6 +126,8 @@ function DE:Table(quality, ilvl, weapon)
     return { { r[2], 1, 1, 1, 1 } }
   elseif quality == 4 then
     local r = row(weapon and PURPLE_WEAPON or PURPLE_ARMOR, ilvl)
+    -- (a Nexus Crystal isn't certain: else a few Large Brilliant Shards)
+    if r[5] then return { { r[2], r[5], (r[3] + r[4]) / 2, r[3], r[4] }, { 14344, 1 - r[5], 3, 2, 4 } } end
     return { { r[2], 1, (r[3] + r[4]) / 2, r[3], r[4] } }
   end
 end
@@ -129,18 +136,19 @@ end
 -- cheap listing and doesn't believe a price far over the usual. Three lesser essences make a greater one and back, so one
 -- prices the other when it isn't listed, and a greater one can't be worth much more than three lesser.
 -- Returns that price, the lowest listing, and whether only the lowest listing was known (no full price levels).
-local GREATER = { [10938] = 10939, [10998] = 11082, [11134] = 11135, [11174] = 11175, [16202] = 16203 }
-local LESSER = {}
-for l, g in pairs(GREATER) do LESSER[g] = l end
+local GREATER, LESSER = {}, {}
+for id, x in pairs(GL.ESSENCE) do if x[3] == 3 then GREATER[id] = x[1] else LESSER[id] = x[1] end end
 function DE:Price(id)
   local v, low, rough = self:Listed(id)
   local l, g = LESSER[id], GREATER[id]
   if l then
     local p, _, r = self:Listed(l)
     if p and (not v or v > p * 3.75) then return math.floor(p * (v and 3.75 or 3)), low or p * 3, rough or r end
-  elseif g and not v then
+  elseif g then
+    -- three of them made into a greater one can sell for more (a greater price far off the lesser's isn't believed)
     local p, _, r = self:Listed(g)
-    if p then return math.floor(p / 3), math.floor(p / 3), r end
+    if p and not v then return math.floor(p / 3), math.floor(p / 3), r end
+    if p and not r and p / 3 > v * 1.05 then return math.floor(math.min(p / 3, v * 1.25)), low, rough end
   end
   return v, low, rough
 end
@@ -158,6 +166,7 @@ end
 -- Average value of one disenchant before the auction cut. nil when a likely result has no price.
 -- Rare results (shards on greens, crystals on blues) with no price count as nothing and set `partial`.
 function DE:Value(outcomes)
+  if not outcomes then return nil end -- (below item level 5, purple 40: it can't be disenchanted)
   local total, partial = 0, false
   for _, o in ipairs(outcomes) do
     local p = self:Price(o[1])
@@ -170,6 +179,7 @@ end
 
 -- Lowest and highest result of a single disenchant (only priced results count).
 function DE:Range(outcomes)
+  if not outcomes then return nil end
   local lo, hi
   for _, o in ipairs(outcomes) do
     local p = self:Price(o[1])
@@ -220,10 +230,11 @@ local MAX_UNITS = 20
 GL.defaults.deMargin = 10
 function DE.Most(net) return math.ceil(net / (1 + (GL.settings.deMargin or 10) / 100)) - 1 end
 -- Every listing far enough below the item's disenchant value.
-function DE.Flip(tiers, net)
+function DE.Flip(tiers, net, most)
   local units, cost, maxUnit = 0, 0, 0
+  most = most or DE.Most(net)
   for _, t in ipairs(tiers or {}) do
-    if t[1] > DE.Most(net) or units >= MAX_UNITS then break end
+    if t[1] > most or units >= MAX_UNITS then break end
     local q = math.min(t[2], MAX_UNITS - units)
     units, cost, maxUnit = units + q, cost + t[1] * q, t[1]
   end
@@ -251,8 +262,12 @@ function DE:One(key, e, known)
   local net = math.floor(gross * (1 - GL.Cut() / 100))
   -- selling to a vendor pays more: that is a vendor flip, not a disenchant
   -- without the full listings, only the cheapest one is known for sure
-  local deal = net > info.sell and DE.Flip(e.depth or { { e.min, 1 } }, net)
-  if not deal or deal.profit < GL.settings.minProfit then return nil, "dear" end
+  -- (2.98.2) the least profit set for flips no longer counts here: one green makes a silver or two, and most were left out
+  local tiers = e.depth or { { e.min, 1 } }
+  local deal = net > info.sell and DE.Flip(tiers, net)
+  local close
+  if not deal and net > info.sell then deal = DE.Flip(tiers, net, net - 1); close = deal ~= nil end -- pays, but less than you asked for
+  if not deal then return nil, "dear" end
   deal.key, deal.itemID, deal.ref, deal.samples = key, e.itemID, net, 0
   GL.Flips.Describe(deal, e)
   -- after Describe, which fills in name, icon and link but has its own idea of quality
@@ -260,7 +275,7 @@ function DE:One(key, e, known)
   deal.sell, deal.unconfirmed, deal.own = info.sell, not e.depth, k[4]
   deal.roi = deal.cost > 0 and deal.profit / deal.cost or 0
   -- what to pay at most, and what the cheapest one makes: a click buys one, so that's what a click is worth
-  deal.most, deal.first = DE.Most(net), net - e.min
+  deal.most, deal.first, deal.close = close and net - 1 or DE.Most(net), net - e.min, close or nil
   -- as gear it may bring more: its own usual price, if it really sells
   local st = GL.MarketInfo:Stats(key)
   local asGear = st and st.usual and (st.samples or 0) >= 3 and (st.perDay or 0) >= 0.5 and math.floor(st.usual * (1 - GL.Cut() / 100))
@@ -277,6 +292,7 @@ function DE:Compute()
     local deal, why = self:One(key, market.items[key], known)
     if deal then out[#out + 1] = deal end
     if why == "loading" then stats.loading = stats.loading + 1 end
+    if deal and deal.close then stats.close = (stats.close or 0) + 1 end
     if deal or why == "unpriced" or why == "dear" then stats.checked = stats.checked + 1 end
     if why == "unpriced" then stats.unpriced = stats.unpriced + 1 end
   end

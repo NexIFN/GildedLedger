@@ -145,7 +145,8 @@ local function addLines(tt, link)
   tt:AddLine(" ")
   tt:AddLine("Gilded Ledger", GOLD[1], GOLD[2], GOLD[3])
   for _, l in ipairs(lines) do tt:AddDoubleLine(l[1], l[2], 0.8, 0.75, 0.6, 1, 1, 1) end
-  tt:Show()
+  -- (no Show() from here: the game shows it itself right after, and calling it runs the game's tooltip code as ours)
+  if not TooltipDataProcessor then tt:Show() end
 end
 Market.AddLines = addLines
 
@@ -161,7 +162,7 @@ GL:On("READY", function()
       end
     end
   end
-  for _, tt in ipairs({ GameTooltip, ItemRefTooltip }) do
+  for _, tt in ipairs({ GameTooltip, ItemRefTooltip, GL.Tip }) do
     if tt and tt.HookScript then tt:HookScript("OnTooltipCleared", function(self) GL.Own(self).done = nil end) end
   end
 end)

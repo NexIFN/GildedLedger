@@ -76,13 +76,12 @@ function QM.Objective(unit)
   local ok, data = pcall(C_TooltipInfo.GetUnit, unit)
   if not ok or type(data) ~= "table" or type(data.lines) ~= "table" then return lootObjective(unit) end
   local mine = Q.Get("qQuestMarksMine")
-  local me = Q.Plain((UnitName("player")))
   local other = false
   for _, line in ipairs(data.lines) do
     if TooltipUtil and TooltipUtil.SurfaceArgs and line.leftText == nil then pcall(TooltipUtil.SurfaceArgs, line) end
     local text = Q.Plain(line.leftText)
     if T.QuestTitle and line.type == T.QuestTitle then other = false
-    elseif T.QuestPlayer and line.type == T.QuestPlayer then other = text ~= me end
+    elseif T.QuestPlayer and line.type == T.QuestPlayer then other = not GL.IsMe(text) end
     if line.type == T.QuestObjective and not (mine and other) and type(text) == "string" then
       local have, need = text:match("(%d+)%s*/%s*(%d+)")
       have, need = tonumber(have), tonumber(need)

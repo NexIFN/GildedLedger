@@ -4,6 +4,7 @@
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
 -- The Dungeons and Attunements pages (under More).
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI = GL.UI
 local WD = GL.World
 local Nav = GL.Nav
@@ -225,6 +226,7 @@ function UI.BuildDungeons(page)
     local h = CreateFrame("Button", nil, page); h:SetSize(24, 24); h:SetPoint("CENTER", s, "CENTER", 0, 0)
     local e = { pic = s, SetShown = function(_, on) s:SetShown(on); s.ring:SetShown(on); h:SetShown(on) end, Hide = function(e) e:SetShown(false) end, Show = function(e) e:SetShown(true) end, hover = h }
     h:SetScript("OnEnter", function()
+      if not e.d then return end
       GameTooltip:SetOwner(h, "ANCHOR_RIGHT")
       if GameTooltip.SetSpellByID and pcall(GameTooltip.SetSpellByID, GameTooltip, e.d[1]) and (GameTooltip:NumLines() or 0) > 0 then
       else GameTooltip:AddLine(e.d[2], 1, 0.82, 0) end

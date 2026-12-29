@@ -5,6 +5,7 @@
 -- One search box for the whole addon (top right of every page): pages, crafts, dungeons and raids, bosses, talents of
 -- every class, Merchant's Favor recipes, camp objects and Library Books. Enter opens the first result.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local S = {}
 GL.Search = S
 local UI = GL.UI
@@ -64,14 +65,14 @@ function S.Find(q, limit)
     local name, prof, item, skill = r.name or r[3], r.prof or r[2], r.item or r[4], r.skill or r[5]
     if type(name) == "string" and has(name, q) and n < 30 then
       n = n + 1
-      put({ kind = "craft", text = name, sub = (prof or "Craft") .. (skill and skill > 0 and (" " .. skill) or ""), icon = item and GL.ItemIcon(item),
+      put({ kind = "craft", text = name, sub = (prof or "Craft") .. (skill and skill > 0 and (" " .. skill) or ""), icon = item and GL.ItemIcon(item), item = item,
         go = function() UI.ShowCraft(name) end, weight = 0.5 })
     end
   end
   -- smelting (Data\Smelting.lua)
   for _, sm in ipairs(GL.SMELTING or {}) do
     if has(sm.n, q) then
-      put({ kind = "smelt", text = "Smelt " .. sm.n, sub = ("Mining %d"):format(sm.req or 1), icon = GL.ItemIcon(sm.i),
+      put({ kind = "smelt", text = "Smelt " .. sm.n, sub = ("Mining %d"):format(sm.req or 1), icon = GL.ItemIcon(sm.i), item = sm.i,
         go = function() UI.ShowCraft(sm.n) end, weight = 0.5 })
     end
   end
@@ -100,7 +101,7 @@ function S.Find(q, limit)
     for _, it in ipairs(g.items or {}) do
       if has(it.name, q) then
         put({ kind = "camp", text = it.name, sub = ("Camp object, %s %d"):format(g.profession, it.skill or 0),
-          icon = (it.id and GL.ItemIcon(it.id)) or it.icon, go = function() UI:Show("camping") end, weight = 0.4 })
+          icon = (it.id and GL.ItemIcon(it.id)) or it.icon, item = it.id, go = function() UI:Show("camping") end, weight = 0.4 })
       end
     end
   end
@@ -156,7 +157,7 @@ function S.Find(q, limit)
   -- Library Books
   for _, b in ipairs(GL.Collect and GL.Collect.books or {}) do
     if has(b.name, q) then
-      put({ kind = "book", text = b.name, sub = "Library Book", icon = GL.ItemIcon(b.item), go = function() UI:Show("library") end, weight = 0.4 })
+      put({ kind = "book", text = b.name, sub = "Library Book", icon = GL.ItemIcon(b.item), item = b.item, go = function() UI:Show("library") end, weight = 0.4 })
     end
   end
   table.sort(out, function(a, b) if a.rank ~= b.rank then return a.rank < b.rank end return a.text < b.text end)
@@ -191,7 +192,7 @@ function UI.BuildSearch(parent, frameLevel)
       if self.d and self.d.item then GameTooltip:SetOwner(self, "ANCHOR_LEFT"); GameTooltip:SetItemByID(self.d.item); GameTooltip:Show() end
     end)
     r:SetScript("OnLeave", function(self) self.hi:Hide(); GameTooltip:Hide() end)
-    r:SetScript("OnClick", function(self) S.Open(self.d) end)
+    r:SetScript("OnClick", function(self) if self.d and UI.ItemClick(self.d.item) then return end S.Open(self.d) end)
     drop.rows[i] = r
   end
   drop.none = kit.text(drop, 11, C.muted); drop.none:SetPoint("TOPLEFT", 12, -10); drop.none:SetWidth(316)

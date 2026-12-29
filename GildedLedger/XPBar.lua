@@ -4,6 +4,7 @@
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
 -- A percent-based experience bar you can shape to taste: colours, size, texture, tick marks, text, position.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local XP = { session = nil }
 GL.XP = XP
 
@@ -196,9 +197,10 @@ function XP:ShowDefault(show)
     local f = _G[name]
     if f and f.Hide then
       if not show then
-        if not GL.Own(f).hooked and hooksecurefunc then
+        if not GL.Own(f).hooked and f.HookScript then
           GL.Own(f).hooked = true
-          hooksecurefunc(f, "Show", function(self) if XP:S().enabled and XP:S().hideDefault then self:Hide() end end)
+          -- (its own script, not its Show function: a hook on that marks the game's bar as ours)
+          f:HookScript("OnShow", function(self) if XP:S().enabled and XP:S().hideDefault then self:Hide() end end)
         end
         f:Hide()
       elseif GL.Own(f).hooked and f.Show then

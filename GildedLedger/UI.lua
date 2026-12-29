@@ -3,6 +3,7 @@
 -- Free software under the GNU General Public License, version 3 or (at your option) any later version.
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI = {}
 GL.UI = UI
 
@@ -126,6 +127,13 @@ local function input(parent, w, placeholder, onChange, numeric)
   e:SetTextInsets(8, 8, 0, 0)
   if numeric then e:SetNumeric(true); e:SetMaxLetters(7) end
   e.hint = text(e, 12, C.muted); e.hint:SetPoint("LEFT", 8, 0); e.hint:SetText(placeholder or "")
+  -- a shift-clicked item's name goes into these (ItemClick.lua): any search box you're in, and the page's own item search
+  local p = placeholder or ""
+  if p:find("^Search") or p:find("^Add an item") then
+    e.onChange, e.page = onChange, parent
+    e.items = p:find("^Search items") or p:find("^Search crafts") or p:find("^Add an item")
+    UI.searches = UI.searches or {}; UI.searches[#UI.searches + 1] = e
+  end
   e:SetScript("OnTextChanged", function(self, user) self.hint:SetShown(self:GetText() == ""); if user then onChange(self:GetText()) end end)
   e:SetScript("OnEscapePressed", e.ClearFocus)
   e:SetScript("OnEnterPressed", e.ClearFocus)
@@ -138,7 +146,7 @@ local function check(parent, label, key, onChange)
   local fill = tex(sq, C.gold, "OVERLAY"); fill:SetPoint("CENTER"); fill:SetSize(8, 8)
   local fs = text(b, 11, C.muted); fs:SetPoint("LEFT", sq, "RIGHT", 6, 0); fs:SetText(label)
   function b:Refresh() fill:SetShown(GL.settings[key]) end
-  b:SetScript("OnClick", function() GL.settings[key] = not GL.settings[key]; b:Refresh(); onChange() end)
+  b:SetScript("OnClick", function() GL.settings[key] = not GL.settings[key]; b:Refresh(); if onChange then onChange() end end)
   -- the click area ends where the label does: a wide one reached over the next column, so a click on one
   -- setting changed the one beside it. A width given is only the most it may take.
   local setWidth = b.SetWidth
@@ -163,7 +171,10 @@ local function list(parent, w, rowH, count, build, fill)
     Art.tint(r.bg, i % 2 == 0 and C.rowAlt or C.row)
     r.hi = Art.image(r, "rowhi", "BORDER"); r.hi:SetAllPoints(); r.hi:SetBlendMode("ADD"); r.hi:Hide()
     build(r)
-    r:SetScript("OnEnter", function(self) self.hi:Show(); if self.tip then self:tip() end end)
+    r:SetScript("OnEnter", function(self)
+      self.hi:Show()
+      if self.tip then self:tip() elseif self.itemID then UI.ItemTip(self, self.itemID, self.itemLink) end
+    end)
     r:SetScript("OnLeave", function(self) self.hi:Hide(); GameTooltip:Hide() end)
     f.rows[i] = r
   end
@@ -191,9 +202,39 @@ local function list(parent, w, rowH, count, build, fill)
   return f
 end
 
-local function itemTip(row, id, link)
-  GameTooltip:SetOwner(row, "ANCHOR_RIGHT")
-  if link then GameTooltip:SetHyperlink(link) else GameTooltip:SetItemByID(id) end
+local function itemTip(row, id, link, anchor)
+  GameTooltip:SetOwner(row, anchor or "ANCHOR_RIGHT")
+  if type(link) == "string" and link:find("item:", 1, true) then GameTooltip:SetHyperlink(link:match("|H(.-)|h") or link)
+  else GameTooltip:SetItemByID(id) end
+end
+-- the item's description, and nothing else to add
+function UI.ItemTip(row, id, link, anchor)
+  if not id then return end
+  itemTip(row, id, link, anchor); GameTooltip:Show()
+end
+-- shift-click links an item (or searches it on the auction house), ctrl-click tries it on; true when it was one of those
+function UI.ItemClick(id, link)
+  if not id then return false end
+  if IsShiftKeyDown and IsShiftKeyDown() then GL.InsertLink(link or select(2, GL.ItemInfo(id)) or GL.ItemName(id)); return true end
+  if IsControlKeyDown and IsControlKeyDown() and DressUpItemLink then DressUpItemLink(link or select(2, GL.ItemInfo(id))); return true end
+  return false
+end
+-- An item's picture (or any region) that shows its description. what(): item id, link. Every other click goes to what's
+-- under it: the row, the pop-up.
+function UI.ItemHover(parent, region, what, anchor)
+  local h = CreateFrame("Button", nil, parent)
+  h:SetAllPoints(region)
+  if h.SetFrameLevel and parent.GetFrameLevel then h:SetFrameLevel(parent:GetFrameLevel() + 3) end
+  h:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  h:SetScript("OnEnter", function(self) local id, link = what(); if id then UI.ItemTip(self, id, link, anchor) end end)
+  h:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  h:SetScript("OnClick", function(_, mouse)
+    if UI.ItemClick(what()) then return end
+    local click = parent:GetScript("OnClick") or parent:GetScript("OnMouseUp")
+    if click then click(parent, mouse) end
+  end)
+  h.what = what
+  return h
 end
 
 -- Put the name in Blizzard's search box; the player presses Enter. Nothing is bought automatically.
@@ -201,6 +242,7 @@ local function findInAH(name, link)
   if IsShiftKeyDown() and link then GL.InsertLink(link); return end
   local bar = AuctionHouseFrame and AuctionHouseFrame:IsShown() and AuctionHouseFrame.SearchBar
   if bar and bar.SearchBox then
+    if UI.SearchAH and UI.SearchAH(name) then return end
     bar.SearchBox:SetText(name); bar.SearchBox:SetFocus()
     GL:Print("Press Enter in the auction house search box to see " .. name .. ".")
   else GL:Print("Open the auction house's Buy tab first.") end
@@ -570,6 +612,8 @@ local function buildLevel(page)
     r.hi:SetShown(d.selected)
     r.tip = not row.gap and function(self)
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      local rec = recipeFor(lvl.prof, row.name)
+      if rec and rec.item then GameTooltip:SetItemByID(rec.item); GameTooltip:AddLine(" ") end
       GameTooltip:AddLine(row.name, 1, 0.82, 0.3)
       if (row.safe or 0) > row.crafts then
         GameTooltip:AddLine(("About %d crafts; %d covers bad luck 9 times in 10."):format(row.crafts, row.safe), 1, 1, 1, true)
@@ -587,6 +631,10 @@ local function buildLevel(page)
   local rc = box(page, RW, 374, "card"); rc:SetPoint("TOPLEFT", TW + 12, -46)
   page.receipt = rc
   page.stepIcon = icon(rc, 40); page.stepIcon:SetPoint("TOPLEFT", 16, -16)
+  UI.ItemHover(rc, page.stepIcon, function()
+    local r = page.current and recipeFor(lvl.prof, page.current.name)
+    return r and r.item
+  end)
   page.stepTitle = text(rc, 20, C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); page.stepTitle:SetPoint("TOPLEFT", 66, -14); page.stepTitle:SetWidth(RW - 200)
   page.stepSub = text(rc, 11, C.muted); page.stepSub:SetPoint("TOPLEFT", 66, -40); page.stepSub:SetWidth(RW - 200)
   page.prev = button(rc, "< Prev", 64, 22, function() lvl.step = math.max(1, (lvl.step or lvl.auto or 1) - 1); UI:RefreshLevel(true) end)
@@ -713,6 +761,7 @@ local function buildLevel(page)
     r.cost = text(r, 12, C.text, "RIGHT"); r.cost:SetPoint("RIGHT", -10, 0); r.cost:SetWidth(150)
     r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     r:SetScript("OnClick", function(self, mouse)
+      if UI.ItemClick(self.d.id) then return end
       -- right-click: the arrow to where it's sold, gathered or dropped
       if mouse == "RightButton" then GL.Reagents.Go(self.d.id); return end
       -- vendor goods: the arrow to the nearest vendor that sells it; the rest: find it on the auction house
@@ -725,7 +774,7 @@ local function buildLevel(page)
     r.name:SetText(d.name); r.qty:SetText(d.n)
     local how = d.how
     if d.short then how = how .. " (" .. d.short .. " short)" elseif d.est then how = how .. " (estimate)" end
-    if d.how ~= "In bags" and d.how ~= "Craft" and GL.Reagents.Gatherable(d.id) then how = how .. ", or gather" end
+    if d.how ~= "In bags" and d.how ~= "Craft" and d.how ~= "Convert" and GL.Reagents.Gatherable(d.id) then how = how .. ", or gather" end
     r.how:SetText(how)
     r.how:SetTextColor(unpack((d.short or d.how == "No price") and C.amber or C.muted))
     r.cost:SetText(d.cost and GL.Money(d.cost, true) or "-")

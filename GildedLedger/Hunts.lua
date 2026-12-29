@@ -150,6 +150,7 @@ function Hunts:Toast(h)
     t = kit.box(UIParent, 360, 70, "window")
     t:SetPoint("TOP", 0, -150); t:SetFrameStrata("DIALOG")
     t.icon = kit.icon(t, 40); t.icon:SetPoint("LEFT", 14, 0)
+    GL.UI.ItemHover(t, t.icon, function() return t.id, t.link end)
     t.title = kit.text(t, 16, kit.C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); t.title:SetPoint("TOPLEFT", 64, -12); t.title:SetText("Hunt complete!")
     t.name = kit.text(t, 13); t.name:SetPoint("TOPLEFT", 64, -36); t.name:SetWidth(200)
     t.equip = kit.button(t, "Equip", 64, 26, function()
@@ -163,7 +164,7 @@ function Hunts:Toast(h)
     t:SetScript("OnMouseUp", function() t:Hide() end)
     self.toast = t
   end
-  t.id = h.id
+  t.id, t.link = h.id, h.link
   t.icon:SetTexture(GL.ItemIcon(h.id))
   t.name:SetText(h.link or h.name)
   t:Show()

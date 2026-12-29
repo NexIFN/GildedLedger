@@ -6,6 +6,7 @@
 -- and a pop-up when a goal is reached. Add from a recipe's card, the shopping list, "/gl track 20 Copper Ore", or
 -- Alt + left-click an item anywhere. At the auction house, clicking a line searches for it.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local TR = {}
 GL.Tracker = TR
 GL.defaults.trackerShown = true

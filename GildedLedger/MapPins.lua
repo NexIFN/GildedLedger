@@ -5,6 +5,7 @@
 -- Icons on the world map: flight masters (red: not learned yet), dungeon and raid entrances, Library Books you still
 -- need, guild members, and the zone's level range in the corner. Pins are placed only when the map opens or changes.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local Q = GL.QoL
 local Nav = GL.Nav
 local MP = { pool = {}, used = 0 }

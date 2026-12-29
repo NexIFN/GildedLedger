@@ -5,6 +5,7 @@
 -- Tools: every window, switch, list and fix in one place, so nothing needs a typed command.
 -- Also: Gilded Ledger in the game's Options > AddOns, and a key binding that opens it.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI = GL.UI
 local kit = UI.kit
 local C, text, button, input = kit.C, kit.text, kit.button, kit.input
@@ -257,7 +258,7 @@ function UI.BuildTools(page)
     local e = page.trackBox
     if e and e.HasFocus and e:HasFocus() then
       local name = link:match("%[(.-)%]")
-      if name then e:SetText(name); e.hint:Hide() end
+      if name then e:SetText(name); e.hint:Hide(); UI.linkTaken = GetTime() end
     end
   end)
 end

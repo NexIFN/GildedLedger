@@ -234,7 +234,7 @@ function WD.BuiltIn(ix)
       for _, b in ipairs(dg.bosses) do if have[b.name] then ordered[#ordered + 1] = b end end -- (Questie's extra ones)
       dg.bosses = ordered
       if loot.Trash and #dg.trash == 0 then
-        dg.trash = { { id = "t:" .. key, name = "Trash and other creatures", drops = loot.Trash, builtIn = true } }
+        dg.trash = { { id = "t:" .. key, name = "Trash and other creatures", rank = 0, drops = loot.Trash, builtIn = true } }
       end
       -- quests: Questie's, plus the ones it doesn't have, for your side and class
       local known = {}
@@ -584,9 +584,8 @@ function WD.Receive(prefix, msg, channel, sender)
   if prefix ~= PREFIX or channel ~= "GUILD" then return end
   local raw = Q.Plain(msg)
   if type(raw) == "string" and (raw:sub(1, 2) == "A\t" or raw == "R") then
-    local who = (Q.Plain(sender) or ""):match("^([^%-]+)")
-    local me = UnitName and UnitName("player")
-    if not who or who == me or Q.Get("qGuildAttune") == false then return end
+    local who = GL.FullName(Q.Plain(sender))
+    if not who or who == "" or GL.IsMe(who) or Q.Get("qGuildAttune") == false then return end
     if raw == "R" then C_Timer.After(math.random() * 4, WD.SendAttune); return end
     local st = { t = time() }
     for last, n in raw:sub(3):gmatch("(%d+):(%d+)") do st[tonumber(last)] = tonumber(n) end
@@ -600,10 +599,10 @@ function WD.Receive(prefix, msg, channel, sender)
   local parts = {}
   for p in (msg .. "\t"):gmatch("([^\t]*)\t") do parts[#parts + 1] = p end
   local kind, a, b, c, d, e, tok = parts[1], parts[2], parts[3], parts[4], parts[5], parts[6], parts[7]
-  local who = sender:match("^([^%-]+)") or sender
+  local who = GL.FullName(sender)
   if kind == "G" then if a ~= token then WD.members[who] = nil end
   elseif kind == "P" and tok ~= token then
-    if UnitInParty and UnitInParty(who) then return end -- the game shows your group itself
+    if UnitInParty and (UnitInParty(who) or UnitInParty(sender)) then return end -- the game shows your group itself
     WD.members[who] = { map = tonumber(a), x = tonumber(b), y = tonumber(c), class = d, level = tonumber(e), t = GetTime() }
   elseif kind == "Q" and a ~= token then WD.SendPosition(true)
   end

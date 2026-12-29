@@ -5,6 +5,7 @@
 -- Professions > Fishing: where you stand (skill, this water, the next rank), the one-key and sound settings, and tabs
 -- for the leveling route, where to fish, gear and lures, trainers, WoW Forever's additions and your catches.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI, FB = GL.UI, GL.Fishing
 local kit = UI.kit
 local C, text, icon, button, check = kit.C, kit.text, kit.icon, kit.button, kit.check

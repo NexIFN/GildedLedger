@@ -8,6 +8,7 @@
 -- (Data\FlightPaths.lua) the estimate goes by each route's real length in yards instead. The flight map's tooltips show the
 -- time too. Settings key: flightTimer (on).
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local F = {}
 GL.Flights = F
 

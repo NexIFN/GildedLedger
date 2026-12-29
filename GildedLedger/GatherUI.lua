@@ -8,6 +8,7 @@
 --     node that still gives skill-ups.
 --   * Missing recipes (crafting): every recipe you haven't learned, the skill it needs and where to get it.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI = GL.UI
 local kit = UI.kit
 local C, box, text, icon, button, list, tex = kit.C, kit.box, kit.text, kit.icon, kit.button, kit.list, kit.tex
@@ -39,6 +40,7 @@ function UI.BuildGather(page, W)
     r.chance:SetText(d.text or d.colour == "red" and colourText("red", "can't yet") or d.colour == "grey" and colourText("grey", "none") or colourText(d.colour, pct(d.chance)))
     r.tip = function(self)
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+      if d.item then GameTooltip:SetItemByID(d.item); GameTooltip:AddLine(" ") end
       GameTooltip:AddLine(d.name, 1, 0.82, 0.3)
       if d.sub then -- a guide step
         GameTooltip:AddLine(d.sub, 1, 1, 1, true)
@@ -155,6 +157,7 @@ function UI.BuildRecipes(page, W)
   f.now:SetWidth(200); f.now:SetPoint("TOPRIGHT", 0, 4)
   f.list = list(f, W, 40, 9, function(r)
     r.icon = icon(r, 26); r.icon:SetPoint("LEFT", 6, 0)
+    UI.ItemHover(r, r.icon, function() return r.d and r.d.item end) -- (what it makes; the row shows the recipe itself)
     r.name = text(r, 13); r.name:SetPoint("TOPLEFT", 40, -4); r.name:SetWidth(W - 250)
     r.where = text(r, 10, C.muted); r.where:SetPoint("BOTTOMLEFT", 40, 4); r.where:SetWidth(W - 250)
     r.skill = text(r, 13, C.text, "RIGHT"); r.skill:SetPoint("RIGHT", -96, 0); r.skill:SetWidth(60)

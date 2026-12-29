@@ -117,9 +117,10 @@ local function unitTip(tt)
   local name = Q.Plain((UnitName(t)))
   if type(name) ~= "string" then return end
   local color = "ffffffff"
-  if UnitIsUnit and UnitIsUnit(t, "player") then name, color = "YOU", "ffff4040"
-  elseif UnitIsPlayer and UnitIsPlayer(t) and UnitClass then
+  if UnitIsUnit and Q.Plain(UnitIsUnit(t, "player")) == true then name, color = "YOU", "ffff4040"
+  elseif UnitIsPlayer and Q.Plain(UnitIsPlayer(t)) == true and UnitClass then
     local _, class = UnitClass(t)
+    class = Q.Plain(class)
     local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
     if c and c.colorStr then color = c.colorStr end
   end

@@ -128,7 +128,7 @@ local function pack(h)
   local out, last = {}, 0
   for i = 1, #h, 3 do
     local t = math.max(last, math.floor((h[i] or 0) / 60))
-    out[#out + 1] = ("%d,%d,%d"):format(t - last, h[i + 1] or 0, h[i + 2] or 0)
+    out[#out + 1] = ("%.0f,%.0f,%.0f"):format(t - last, h[i + 1] or 0, h[i + 2] or 0)
     last = t
   end
   return table.concat(out, ",")
@@ -145,8 +145,8 @@ local function addText(h, now, price, qty)
     before = sum; sum = sum + GAPS[n]
   end
   if n == 0 then return nil end
-  if now - sum * 60 < 3600 then return h:sub(1, FROM[n] - 1) .. ("%d,%d,%d"):format(math.max(0, sum - before), price, qty) end
-  h = ("%s,%d,%d,%d"):format(h, math.max(0, math.floor(now / 60) - sum), price, qty)
+  if now - sum * 60 < 3600 then return h:sub(1, FROM[n] - 1) .. ("%.0f,%.0f,%.0f"):format(math.max(0, sum - before), price, qty) end
+  h = ("%s,%.0f,%.0f,%.0f"):format(h, math.max(0, math.floor(now / 60) - sum), price, qty)
   if n < KEEP then return h end
   local drop, least = 1, nil
   for k = 2, n - 5 do
@@ -654,3 +654,50 @@ GL:On("ITEM_SEARCH_RESULTS_UPDATED", function(itemKey)
   end
   Scanner:StoreDepth(tiers)
 end)
+
+-- ------------------------------------------------------------------ the saved file's limit
+-- The game loads nothing at all of a saved file that holds more than 262,143 different numbers and texts, and says nothing
+-- about it: the ledger, lists and settings would be gone too (tested in the game by another author, December 2026). Two or
+-- three full auction houses can get there. So they are counted as you log out, and old prices go first when it gets close:
+-- those of the market you looked at longest ago, its live listings before its price history. Never anything else.
+local Guard = { MOST = 210000 }
+GL.SaveGuard = Guard
+function Guard.Count(db)
+  local seen, n = {}, 0
+  local function add(v)
+    if v ~= nil and not seen[v] then
+      local t = type(v)
+      if t == "string" or t == "number" then seen[v] = true; n = n + 1 end
+    end
+  end
+  local function walk(t)
+    for k, v in pairs(t) do add(k); if type(v) == "table" then walk(v) else add(v) end end
+  end
+  walk(db)
+  return n
+end
+function Guard.Run(db, now)
+  local n = Guard.Count(db)
+  if n <= Guard.MOST or type(db.markets) ~= "table" then return n, 0 end
+  local list = {}
+  for key, m in pairs(db.markets) do if type(m) == "table" then list[#list + 1] = { key = key, m = m, at = key == now and math.huge or m.scanned or 0 } end end
+  table.sort(list, function(a, b) if a.at ~= b.at then return a.at < b.at end return a.key < b.key end)
+  local cut = 0
+  -- 1: listings and lots of the other markets, 2: their history, 3: this market's older histories
+  for _, parts in ipairs({ { "items", "lots", "variants" }, { "history", "sold" } }) do
+    for _, x in ipairs(list) do
+      if x.key ~= now then
+        for _, p in ipairs(parts) do if x.m[p] and next(x.m[p]) then x.m[p] = {}; cut = cut + 1 end end
+        n = Guard.Count(db)
+        if n <= Guard.MOST then return n, cut end
+      end
+    end
+  end
+  local mine = db.markets[now]
+  if mine and mine.history then
+    for key in pairs(mine.history) do if not (mine.items and mine.items[key]) then mine.history[key] = nil end end
+    cut = cut + 1
+  end
+  return Guard.Count(db), cut
+end
+GL:On("PLAYER_LOGOUT", function() if GL.db then pcall(Guard.Run, GL.db, GL.MarketKey()) end end)

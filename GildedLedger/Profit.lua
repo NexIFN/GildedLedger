@@ -189,6 +189,15 @@ function Profit:Material(id, n, recipe, known, depth, busy)
   if vendor then offer(vendor * n, guess and "vendor estimate" or "vendor", 0, nil, guess) end
   local ah, short, _, via = GL.Planner:AHCost(id, n)
   if ah then offer(ah, via and ("auction (" .. (GL.Prices.WORDS[via] or via) .. ")") or "auction", short > 0 and 1 or 0) end
+  local x = GL.ESSENCE[id]
+  if x and not busy[id] then -- the other size, when that saves at least 5%
+    local q = math.ceil(n / x[3]) * x[2]
+    local c, short2 = GL.Planner:AHCost(x[1], q)
+    if c and (not cost or c < cost * 0.95) then
+      local r = short2 > 0 and 1 or 0
+      offer(c, GL.CONVERT, r, { { id = x[1], n = q, cost = c, from = "auction" } })
+    end
+  end
   -- only vendor-sold materials are never worth crafting
   if not vendor and depth < 3 and not busy[id] then
     for _, r in ipairs(self:ByItem()[id] or {}) do

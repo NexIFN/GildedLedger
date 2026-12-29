@@ -4,6 +4,7 @@
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
 -- Disenchanting: gear on the auction house that is worth more as enchanting materials than it costs.
 local _, GL = ...
+local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
 local UI = GL.UI
 local kit = UI.kit
 local C, box, text, icon, button, input, list = kit.C, kit.box, kit.text, kit.icon, kit.button, kit.input, kit.list
@@ -127,11 +128,11 @@ local function showSide(page)
 end
 
 function UI.BuildDisenchant(page)
-  local quick = button(page, "Quick scan", 96, 26, function() if Q.scan then Q:EndScan("Stopped.") else Q:Scan() end end)
+  local quick = button(page, "Quick scan", 96, 26, function() if Q.wanted then Q.wanted = nil; UI:RefreshQuick() elseif Q.scan then Q:EndScan("Stopped.") else Q:Scan() end end)
   quick:SetPoint("TOPLEFT", 0, 0); page.quickScan = quick
   quick:HookScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT"); GameTooltip:AddLine("Quick scan", 1, 0.82, 0)
-    GameTooltip:AddLine("Asks only for green, blue and purple weapons and armor, cheapest first, and stops where nothing can pay off any more. The materials' prices come from your last full scan and are refreshed when they're old.", 1, 1, 1, true); GameTooltip:Show()
+    GameTooltip:AddLine("Asks only for green, blue and purple weapons and armor, cheapest first, and stops where nothing can pay off any more. The materials' prices are looked up first when they're older than half an hour.", 1, 1, 1, true); GameTooltip:Show()
   end)
   quick:HookScript("OnLeave", function() GameTooltip:Hide() end)
   local scan = button(page, "Full scan", 84, 26, function()
@@ -154,15 +155,15 @@ function UI.BuildDisenchant(page)
   mine:SetPoint("TOPRIGHT", 0, 0)
   page.watch = kit.check(page, "Keep looking", "deWatch", function() Q:Beat() end); page.watch:SetWidth(120); page.watch:SetPoint("TOPRIGHT", -170, -4)
   -- how much it has to bring
-  local ml = text(page, 11, C.muted); ml:SetPoint("TOPRIGHT", -166, -40); ml:SetWidth(110); ml:SetJustifyH("RIGHT"); ml:SetText("Has to bring")
-  for i, p in ipairs({ 10, 25, 50 }) do
-    local chip = button(page, "+" .. p .. "%", 48, 22, function()
+  local ml = text(page, 11, C.muted); ml:SetPoint("TOPRIGHT", -218, -40); ml:SetWidth(110); ml:SetJustifyH("RIGHT"); ml:SetText("Has to bring")
+  for i, p in ipairs({ 0, 10, 25, 50 }) do
+    local chip = button(page, p == 0 and "Any" or "+" .. p .. "%", 48, 22, function()
       GL.settings.deMargin = p; DE.known, DE.dirty, DE.itemsOnly = nil, true, false; DE:Refresh(); UI:RefreshDisenchant()
     end)
-    chip:SetPoint("TOPRIGHT", -(3 - i) * 52, -34); page.margins[p] = chip
+    chip:SetPoint("TOPRIGHT", -(4 - i) * 52, -34); page.margins[p] = chip
   end
 
-  page.hint = text(page, 11, C.muted); page.hint:SetPoint("TOPLEFT", 0, -38); page.hint:SetWidth(660)
+  page.hint = text(page, 11, C.muted); page.hint:SetPoint("TOPLEFT", 0, -38); page.hint:SetWidth(600)
   page.hint:SetText("Gear listed for less than the materials it breaks down into. Any Enchanting skill can disenchant it.")
 
   local head = box(page, 596, 22); head:SetPoint("TOPLEFT", 0, -62)
@@ -209,11 +210,11 @@ function UI.BuildDisenchant(page)
     local st, lot = Q:State(d)
     r.tag:SetText(("Level %d %s%s%s"):format(d.ilvl, d.weapon and "weapon" or "armor",
       d.units > 1 and ("  |cffeda55f%d at this price or near|r"):format(d.units) or "",
-      Q.skip[d.key] and "  |cff8a7a62skipped|r" or d.asGear and "  |cfffab84dbetter resold|r" or st == "ready" and "  |cff73e68cready|r" or st == "silent" and "  |cff8a7a62sold?|r" or st == "dear" and "  |cff8a7a62price went up|r" or ""))
+      Q.skip[d.key] and "  |cff8a7a62skipped|r" or d.asGear and "  |cfffab84dbetter resold|r" or d.close and "  |cffb39e7dunder your limit|r" or st == "ready" and "  |cff73e68cready|r" or st == "silent" and "  |cff8a7a62sold?|r" or st == "dear" and "  |cff8a7a62price went up|r" or ""))
     r.cells.price:SetText(money(d.price))
     r.cells.sellAt:SetText(money(d.sellAt))
     r.cells.each:SetText("+" .. money(d.each))
-    r.cells.each:SetTextColor(unpack(C.green))
+    r.cells.each:SetTextColor(unpack(d.close and C.muted or C.green))
     r.cells.back:SetText(percent(d.back)); r.cells.back:SetTextColor(unpack(C.muted))
     r.buy.label:SetText(st == "asking" and "..." or st == "ready" and "Buy" or "Check")
     r.buy:SetActive(st == "ready")
@@ -246,14 +247,16 @@ function UI:RefreshDisenchant(keep)
   page.list:Render(); showSide(page)
   local market, s = GL:Market(), DE.stats
   page.empty:SetShown(#rows == 0)
-  page.empty:SetText(market.scanned == 0 and "Open an auction house and press Full scan once, for the materials' prices.\nAfter that Quick scan finds new deals in a few seconds."
-    or Q.scan and "Looking through the gear..." or DE.running and "Working out disenchant values..."
+  page.empty:SetText(market.scanned == 0 and not market.gearAt and not (Q.wanted or Q.scan) and "Open an auction house and press Quick scan: it looks up what the materials sell for, then goes through the gear."
+    or Q.wanted and "Checking what the materials sell for..." or Q.scan and "Looking through the gear..." or DE.running and "Working out disenchant values..."
+    or s and s.checked > 0 and ("All %d pieces of gear cost more than the materials they give right now.\nGood ones go fast: tick Keep looking to catch new ones."):format(s.checked)
     or "No gear is listed below its disenchant value right now.")
-  local profit = 0
-  for _, r in ipairs(rows) do profit = profit + r.profit end
+  local profit, good = 0, 0
+  for _, r in ipairs(rows) do if not r.close then profit, good = profit + r.profit, good + 1 end end
   UI:RefreshQuick()
-  page.foot:SetText(market.scanned == 0 and "" or DE.running and "Working out disenchant values..."
-    or ("%d deals worth %s  |  %d pieces of gear checked%s%s"):format(#rows, GL.Money(profit, true), s and s.checked or 0,
+  page.foot:SetText(market.scanned == 0 and not market.gearAt and "" or DE.running and "Working out disenchant values..."
+    or ("%d deals worth %s%s  |  %d pieces of gear checked%s%s"):format(good, GL.Money(profit, true),
+      #rows > good and (", %d under your limit"):format(#rows - good) or "", s and s.checked or 0,
       s and s.unpriced > 0 and (", %d need material prices"):format(s.unpriced) or "",
       s and s.loading > 0 and (", %d still loading"):format(s.loading) or ""))
 end
@@ -263,7 +266,7 @@ function UI:RefreshQuick()
   local page = self.pages and self.pages.dis
   local b = page and page.next
   if not b or not page:IsShown() then return end
-  page.quickScan.label:SetText(Q.scan and ("Stop (%d)"):format(Q.scan.rows) or "Quick scan")
+  page.quickScan.label:SetText(Q.wanted and ("Prices (%d)"):format(Q.matsLeft or 0) or Q.scan and ("Stop (%d)"):format(Q.scan.rows) or "Quick scan")
   local d, r = Q:Next()
   local why = not d and r
   local now = Q.state == "buying" and Q.now
@@ -279,15 +282,14 @@ function UI:RefreshQuick()
     b.gain:SetText(("+%s on average  (%s)"):format(GL.Money(d.sellAt - r.price, true), percent((d.sellAt - r.price) / math.max(1, r.price))))
     b.odds:SetText(("Worth its price or more %s of the time"):format(percent(DE:Chance(d.outcomes, r.price))))
   else
-    b.name:SetText(why == "gold" and "Not enough gold" or Q.scan and "Looking..." or #order > 0 and "Getting listings..." or "Nothing to buy")
+    b.name:SetText(why == "gold" and "Not enough gold" or Q.wanted and "Checking materials..." or Q.scan and "Looking..." or #order > 0 and "Getting listings..." or "Nothing to buy")
     b.sub:SetText(why == "gold" and "or past your limit" or Q.scan and ("%d pieces of gear read"):format(Q.scan.rows) or #order > 0 and "" or "Press Quick scan")
     b.gain:SetText(""); b.odds:SetText("")
   end
   local on = d ~= nil and not now and GL.ahOpen
   b.go.label:SetText(now and "Buying..." or not GL.ahOpen and "Open the auction house" or d and ("Buy for " .. GL.Money(r.price, true):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) or "Buy")
   b.go:SetActive(on and true or false); b.go:SetAlpha((on or now) and 1 or 0.45)
-  local ready = Q:Ready()
-  b.note:SetText(Q.note or d and ("Click, or roll the wheel over it. %d ready."):format(ready) or "You can set a key: Key Bindings > AddOns.")
+  b.note:SetText(Q.note or d and ("Click, or roll the wheel over it. %d deals in all."):format(#order) or "You can set a key: Key Bindings > AddOns.")
   local s = Q:Session()
   b.done:SetText(s.n > 0 and ("Bought %d for %s: |cff73e68c+%s|r"):format(s.n, GL.Money(s.spent, true), GL.Money(math.max(0, s.worth - s.spent), true)) or "|cff8a7a62Nothing bought yet|r")
   -- the materials to expect, and how long they take to sell

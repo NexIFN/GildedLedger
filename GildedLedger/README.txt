@@ -1,4 +1,4 @@
-GILDED LEDGER 2.97.0 - for World of Warcraft: Forever (interface 16001, 16002)
+GILDED LEDGER 2.98.2 - for World of Warcraft: Forever (interface 16001, 16002)
 Copyright (C) 2026 Flint. Free software under the GPL-3.0-or-later (LICENSE.txt). Sources and thanks: CREDITS.txt.
 
 INSTALL
@@ -1812,3 +1812,66 @@ Dungeons and gear
   how many days of sales that is. Gear that brings more sold as gear isn't offered.
 - Your own disenchants count: mixed with the known odds from the first one.
 - Buying one item no longer works out every deal again.
+
+2.97.1 - Buying that works, safer scans, better item data
+- Disenchant page: one-click buying. The game sells only from the last item searched, so most of 2.97.0's clicks did nothing. The next
+  deal is now fetched on its own, always one ahead. A row you click stays ready until you buy it.
+- A price with copper in it could say "somebody else bought it" although it was yours. The addon now waits for the real answer, here
+  and in the normal buy window. If another search came in between, it says so and looks again.
+- 1,813 more items that can't be disenchanted are left out (five wands on sale looked like profit). Better odds for low level blues,
+  item level 56+ greens and purples.
+- Vendor prices come from the game's own tooltip line, which is right where the item data isn't.
+- Scans no longer stop at a listing above 214,748 gold.
+- The game drops an addon's whole saved file, without a word, once it holds too many different values. Old prices of your other
+  auction houses are now cleared before that can happen; your ledger, lists and settings never are.
+- Selling: recipes go up in whole silver (the game refuses copper on them), single items at 1 silver or more, and a sold stack shows
+  its price for each one.
+- Ledger: equal sales past the first 50 mails are counted.
+- The auction house queue starts again by itself if the game stops answering.
+- Gear: stats and item levels of 4,857 items corrected and 1,958 added; missing class set pieces added to the three raids.
+- Fixed: Dungeons > Trash and Class quests > "Say the next step in chat" gave errors. Mounts: the first swift mount is free by quest.
+
+2.97.2 - Bag clicks and an honest ledger
+- Items in your bags: three things here could make the game refuse a click on a bag item (quest items too) with "blocked from an action":
+  the vendor loss warning listened to the game's own "use item" function, our windows filled the game's own tooltip, and the hidden
+  experience bar was hooked. The warning now reads the merchant's buyback list, our windows have a tooltip of their own, and the
+  bar is left alone.
+- Ledger: WoW Forever no longer says when the mailbox closes, so sales you left in the mail were booked again at every visit. They now
+  count once. (Lines booked twice before stay: they can't be told from real equal sales.)
+- The map pin waits until the world map is closed, the buff button no longer asks for a player's distance in a fight, and answering
+  price questions in chat turns itself off if the game refuses it.
+
+2.97.3 - Names and essences
+- Names: WoW Forever writes players as "First Surname", but gives your own name as the first name only. The addon didn't see that they
+  were the same person, so it could alert you about your own group or trade post, list you among your guild's attunements, and split one
+  player over two lines on the loot roll card. Two players who share a first name are kept apart now too.
+- Disenchant buying: when the game ignored a click, the button could stay stuck until the auction house was closed (2.97.1 and 2.97.2).
+- Essences: a greater essence splits into three lesser and back for free. Crafting costs, the leveling plan and the shopping list now
+  buy whichever size is cheaper (by 5% or more) and say "Convert", and disenchant values know it too.
+
+2.98.0 - Shift-click to the auction house
+- Shift-click an item in your bags, on your character, in a chat link or in the addon's lists and the auction house looks for it:
+  on the game's Buy tab the name goes in the search box and the search starts by itself. With the addon's window open it goes there:
+  the Sell page picks the item, and Flips, Disenchant, Crafting and Price watch filter to it. With a chat line open it's linked in
+  chat, as always. Settings > "Shift-click searches the auction house" switches it off.
+- Item descriptions: hovering an item anywhere in the addon shows the game's full description. New on crafts and their materials, the
+  shopping list, the ledger, gathering, enchants, Favor crates, the leveling plan, trade posts, search results, "Gold right now" on
+  the home page, the farming window and the pop-ups. Shift-click and ctrl-click (try it on) work on more lists too.
+- Items the game hadn't loaded yet showed an almost empty box until you hovered them again; the description now fills in by itself.
+
+2.98.1 - Checked against the game's own rules
+- The whole addon was run against a simulated game built from Blizzard's own documentation of every function and event. What it found:
+- Group invites: "accept invites from friends" read the inviter's id from the wrong place, so Battle.net friends weren't recognised.
+- Leveling and crafting: owning the other size of an essence could break the plan (2.97.3 and 2.98.0), and so could a recipe that makes no
+  item, such as an enchant.
+- Gear too low to disenchant no longer causes an error in the tooltip, the Sell page or the loot roll card.
+- A mount you just learned shows up as owned right away, and the minimap button bar takes buttons with a fixed layer properly.
+
+2.98.2 - Buffing others, and a fuller disenchant list
+- Buffing players outside your group: WoW Forever ignores a cast aimed at a nameplate, so the click did nothing. The button now targets
+  them by name, casts, and gives you your own target back. If that doesn't work on somebody it says so and moves on to the next.
+- Ranks shown in the spellbook that you haven't learned yet are no longer counted as yours; the button could aim one of those.
+- Disenchant: the least profit set for flips no longer hides disenchant deals. Gear that pays but stays under the "Has to bring" limit is
+  listed in grey and never bought by the buy box. New choice "Any".
+- Disenchant: all material prices older than half an hour are looked up before a quick scan (it works without a full scan too). An old price
+  that was too low hid deals and ended the scan early. A scan that gets interrupted keeps what it found.

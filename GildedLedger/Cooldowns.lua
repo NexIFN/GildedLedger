@@ -162,6 +162,7 @@ local function build()
   for i = 1, CD.MAX do
     local r = CreateFrame("Frame", nil, f); r:SetSize(312, ROW - 4); r:SetPoint("TOPLEFT", 14, -36 - (i - 1) * ROW)
     r.icon = kit.icon(r, 32); r.icon:SetPoint("LEFT", 2, 0)
+    UI.ItemHover(r, r.icon, function() return r.item end)
     r.name = kit.text(r, 14, kit.C.text); r.name:SetPoint("TOPLEFT", 44, -4); r.name:SetWidth(264)
     r.who = kit.text(r, 12, kit.C.muted); r.who:SetPoint("TOPLEFT", 44, -22); r.who:SetWidth(264)
     f.rows[i] = r
@@ -200,6 +201,7 @@ function CD.Pop(rows)
     local r = list[i]
     w:SetShown(r ~= nil)
     if r then
+      w.item = r.item
       if r.item then GL.Load(r.item) end
       w.icon:SetTexture(r.item and GL.ItemIcon(r.item) or "Interface\\Icons\\INV_Misc_PocketWatch_01")
       local made = r.item and r.id > 0 and GL.ItemInfo(r.item)

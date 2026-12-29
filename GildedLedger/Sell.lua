@@ -152,6 +152,10 @@ function Sell:Priced(lowestOther, mineIsLowest, levels, others)
   local price, why = GL.Pricing.Post(others or {}, { perDay = perDay, vendor = vendor })
   if lowestOther then self.price = price or math.max(1, lowestOther - 1)
   else self.price = g.entry and g.entry.min or nil end
+  -- a recipe takes whole silver only ("Internal auction error" otherwise, in the game's own window too)
+  -- anything sold one by one needs at least 1 silver: a cheaper post is dropped without a word
+  if self.price and not self.commodity and self.price < 100 then self.price, why = 100, "at 1 silver, the least the auction house takes for this" end
+  if self.price and not self.commodity and GL.ItemClass(g.id) == 9 then self.price = math.max(100, math.floor(self.price / 100) * 100) end
   self.notice, self.why = nil, why
   local drops = lowestOther and GL.Pricing.NoteLowest(tostring(g.id), lowestOther) or 0
   self.war = GL.Pricing.War(drops)
@@ -304,6 +308,7 @@ end
 function Sell:ReadOwned()
   local A, out = AH(), {}
   if not (A.GetNumOwnedAuctions and A.GetOwnedAuctionInfo) then return end
+  if not GL.ahOpen then return end -- (as the auction house closes, the game hands out an empty list)
   local m = GL:Market()
   for i = 1, A.GetNumOwnedAuctions() do
     local a = A.GetOwnedAuctionInfo(i)
@@ -313,7 +318,7 @@ function Sell:ReadOwned()
       if info and info.isCommodity ~= nil then commodity = info.isCommodity
       else commodity = not (C_Item and C_Item.IsEquippableItem and C_Item.IsEquippableItem(a.itemKey.itemID)) and (a.itemKey.itemLevel or 0) == 0 end
       local qty = math.max(a.quantity or 1, 1)
-      local unit = a.buyoutAmount and (commodity and a.buyoutAmount or math.floor(a.buyoutAmount / qty)) or nil
+      local unit = a.buyoutAmount and (commodity and a.status ~= 1 and a.buyoutAmount or math.floor(a.buyoutAmount / qty)) or nil -- (a sold stack: the whole sale)
       local key = GL.Key(a.itemKey)
       local e = m.items[key] or GL.Lowest(a.itemKey.itemID)
       local row = { auctionID = a.auctionID, id = a.itemKey.itemID, key = key, link = a.itemLink, qty = qty, unit = unit,
