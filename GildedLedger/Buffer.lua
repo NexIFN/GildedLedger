@@ -443,7 +443,7 @@ function BF:Icon()
     local point, _, rel, x, y = self:GetPoint()
     GL.settings.buffIconPos = { point, rel, x, y }
   end)
-  b:HookScript("PreClick", function(self, mouse) if mouse ~= "RightButton" then BF.Aim(self) end end)
+  b:HookScript("PreClick", function(self, mouse) if mouse ~= "RightButton" then BF.Press(self) end end)
   b:HookScript("PostClick", function(_, mouse)
     if mouse == "RightButton" then BF:Toggle() return end
     BF.Tried()
@@ -528,7 +528,7 @@ function BF:Show()
       p.kings = kit.check(p, "Kings first when I know it", "buffKingsFirst", function() BF:Update() end)
       p.kings:SetWidth(300); p.kings:SetPoint("TOPLEFT", 16, -348)
     end
-    p.action:HookScript("PreClick", function(self) BF.Aim(self) end)
+    p.action:HookScript("PreClick", function(self) BF.Press(self) end)
     p.action:HookScript("PostClick", function() BF.Tried(); C_Timer.After(0.3, function() BF:Update() end) end)
     self.panel = p
   end
@@ -537,6 +537,55 @@ function BF:Show()
   self:Update()
 end
 function BF:Toggle() if self.panel and self.panel:IsShown() then self.panel:Hide() else self:Show() end end
+
+-- 2.98.4: the last presses and what the game made of each, for /gl buff report (no names: the text gets pasted around)
+BF.log = {}
+function BF.Note(t, now)
+  table.insert(BF.log, 1, { t = now, cast = t and t.cast, unit = t and t.unit:gsub("%d+$", ""), level = t and t.level, two = t and (t.surname or t.name:find("[%s%-]")) and true,
+    top = t and t.top, choice = t and BF.choice == t.guid, fight = combat() and true, had = UnitExists and UnitExists("target") and true })
+  BF.log[9] = nil
+end
+local function lastPress(within) local l = BF.log[1]; return l and GetTime() - l.t < within and l or nil end
+GL.Register("UNIT_SPELLCAST_SENT", "PLAYER_TARGET_CHANGED", "ADDON_ACTION_FORBIDDEN", "ADDON_ACTION_BLOCKED")
+GL:On("UNIT_SPELLCAST_SENT", function(unit) local l = unit == "player" and lastPress(1.5); if l then l.sent = true end end)
+GL:On("PLAYER_TARGET_CHANGED", function() local l = lastPress(1); if l then l.moved = (l.moved or 0) + 1 end end)
+local function refused(_, what) local l = lastPress(1); if l then l.blocked = tostring(plain(what) or "?") end end
+GL:On("ADDON_ACTION_FORBIDDEN", refused)
+GL:On("ADDON_ACTION_BLOCKED", refused)
+function BF.Report()
+  local plan = BF.CLASS[myClass() or ""]
+  local out = {}
+  if not plan then return out end
+  out[1] = ("Buffing others: %s, level %s"):format(myClass(), tostring((UnitLevel and UnitLevel("player")) or "?"))
+  local known = {}
+  for name in pairs(BF.SPELLS) do local r = BF.Rank(name); if r ~= 0 then known[#known + 1] = name .. (r == true and " (no ranks shown)" or " rank " .. r) end end
+  table.sort(known)
+  out[#out + 1] = "  can cast: " .. (#known > 0 and table.concat(known, ", ") or "nothing found in the spellbook")
+  local key = BF.PlatesCVar()
+  out[#out + 1] = ("  icon %s, outside the group %s, skip PvP %s, friendly nameplates %s, act on key down %s"):format(GL.settings.buffIcon ~= false and "on" or "off",
+    GL.settings.buffStrangers ~= false and "on" or "off", GL.settings.buffSkipPvP ~= false and "on" or "off", tostring((key and GetCVar(key)) or "?"), tostring((GetCVar and GetCVar("ActionButtonUseKeyDown")) or "?"))
+  local n = {}
+  for _, p in ipairs(BF.list or {}) do local k = (p.group and "group " or "others ") .. p.state .. (p.top and " (fresh)" or ""); n[k] = (n[k] or 0) + 1 end
+  local around = {}
+  for k, c in pairs(n) do around[#around + 1] = k .. " " .. c end
+  table.sort(around)
+  out[#out + 1] = "  around you: " .. (#around > 0 and table.concat(around, ", ") or "nobody")
+  if #BF.log == 0 then out[#out + 1] = "  the button hasn't been pressed yet" end
+  for _, l in ipairs(BF.log) do
+    out[#out + 1] = ("  %ds ago: %s on %s%s%s -> %s"):format(GetTime() - l.t, l.cast or "nothing to cast", l.unit or "nobody", l.level and (" level " .. l.level) or "",
+      (l.two and ", two names" or "") .. (l.top and ", fresh" or "") .. (l.had and ", had a target" or "") .. (l.fight and ", in combat" or ""),
+      (l.done and "cast" or l.sent and "sent, didn't finish" or "no cast") .. ((l.moved or 0) > 0 and (", target changed %dx"):format(l.moved) or "")
+        .. (l.blocked and (", blocked: " .. l.blocked) or "") .. (l.err and (", game says: " .. l.err) or ""))
+  end
+  return out
+end
+function BF.ShowReport()
+  local meta = (C_AddOns and C_AddOns.GetAddOnMetadata) or GetAddOnMetadata
+  local lines = BF.Report()
+  table.insert(lines, 1, "Gilded Ledger " .. tostring(meta and meta("GildedLedger", "Version") or "?"))
+  if not lines[2] then lines[2] = "This class has no buffs for others." end
+  GL.Diag:Show(table.concat(lines, "\n"), "Gilded Ledger buff report")
+end
 
 -- the game wouldn't take a fresh one (someone's stronger rank is on them, or they're out of sight): move on to the next player
 -- instead of offering the same one forever
@@ -553,9 +602,15 @@ local function tell(text)
   if UIErrorsFrame and UIErrorsFrame.AddMessage then UIErrorsFrame:AddMessage(text, 1, 0.72, 0.3) end
 end
 -- a press. Nothing cast after two spread-out ones at somebody outside your group (three for anyone else): say so and move on.
+-- (noted before the click: the game may answer while it's still going through. The list's button answers press and release.)
+function BF.Press(b)
+  local now = GetTime()
+  BF.Aim(b)
+  if not BF.pressed or now - BF.pressed > 0.3 then BF.Note(BF.target, now) end
+  BF.pressed = now
+end
 function BF.Tried()
   local t, now = BF.target, GetTime()
-  BF.pressed = now
   if not (t and t.want and t.want[1]) then BF.tries = nil return end
   local key, r = t.guid .. t.want[1], BF.tries
   if not r or r.key ~= key then BF.tries = { key = key, n = 1, t = now } return end
@@ -572,6 +627,8 @@ end
 GL.Register("UI_ERROR_MESSAGE")
 GL:On("UI_ERROR_MESSAGE", function(_, message)
   message = plain(message)
+  local l = lastPress(2)
+  if l and type(message) == "string" and not l.err then l.err = message end
   if type(message) ~= "string" or not BF.pressed or GetTime() - BF.pressed > 2 then return end
   if message == rawget(_G, "SPELL_FAILED_AURA_BOUNCED") or message:lower():find("more powerful", 1, true) then setAside(300)
   elseif message == rawget(_G, "SPELL_FAILED_LINE_OF_SIGHT") then setAside(15) end
@@ -580,7 +637,10 @@ end)
 -- a cast went through: that player has it, even before their buff shows
 GL.Register("UNIT_SPELLCAST_SUCCEEDED", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED")
 GL:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
-  if unit ~= "player" or not BF.target then return end
+  if unit ~= "player" then return end
+  local l = lastPress(4)
+  if l then l.done = true end
+  if not BF.target then return end
   local name = spellID and ((C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(spellID)) or (GetSpellInfo and GetSpellInfo(spellID)))
   local t = BF.target
   if name and t.want and t.want[1] == name then
@@ -592,5 +652,5 @@ GL:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spellID)
   end
 end)
 GL:On("PLAYER_REGEN_DISABLED", function() BF:Refresh() end)
-GL:On("PLAYER_REGEN_ENABLED", function() BF.waiting = nil; BF:Refresh() end)
+GL:On("PLAYER_REGEN_ENABLED", function() BF.waiting = nil; wipe(auraOf); BF:Refresh() end) -- (others' buffs aren't followed in a fight)
 GL:On("READY", function() C_Timer.After(2, function() BF:Refresh() end) end)

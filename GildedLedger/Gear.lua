@@ -323,7 +323,8 @@ function Gear:Candidates()
     out[key] = out[key] or { id = id, link = suffix and link or nil, sources = {} }
     return out[key]
   end
-  for _, r in ipairs(GL.Profit:All()) do
+  for n, r in ipairs(GL.Profit:All()) do
+    if n % 50 == 0 then GL.Yield() end -- (2.98.4) with the listing below it held one frame for 12.7 ms in the game
     local loc = instant(r.item)
     if loc and WEARABLE[loc] then table.insert(entry(r.item).sources, { kind = "Crafted", recipe = r }) end
   end

@@ -135,17 +135,19 @@ function QM.UpdateAll()
     if unit then QM.Update(unit) elseif GL.Own(plate).questMark then GL.Own(plate).questMark:Hide() end
   end
 end
-GL:On("NAME_PLATE_UNIT_ADDED", function(unit) if on() then QM.Update(unit) end end)
+GL:On("NAME_PLATE_UNIT_ADDED", function(unit) if on() and not GL.Inside() then QM.Update(unit) end end)
 GL:On("NAME_PLATE_UNIT_REMOVED", function(unit)
   local plate = C_NamePlate and C_NamePlate.GetNamePlateForUnit and C_NamePlate.GetNamePlateForUnit(unit)
   if plate and GL.Own(plate).questMark then GL.Own(plate).questMark:Hide() end
 end)
 local pending
-GL:On("QUEST_LOG_UPDATE", function()
-  if not on() or pending then return end
+local function soon()
+  if not on() or pending or GL.Inside() then return end -- (no marks in a dungeon: read again on the way out)
   pending = true
   C_Timer.After(0.3, function() pending = false; QM.UpdateAll() end)
-end)
+end
+GL:On("QUEST_LOG_UPDATE", soon)
+GL:On("PLAYER_ENTERING_WORLD", function() C_Timer.After(2, soon) end)
 Q.OnChange("qQuestMarks", QM.UpdateAll)
 Q.OnChange("qQuestMarksMine", QM.UpdateAll)
 GL:On("READY", function() if on() then C_Timer.After(2, QM.UpdateAll) end end)

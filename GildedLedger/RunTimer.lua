@@ -79,8 +79,19 @@ GL:On("BOSS_KILLED", function(boss)
   r.bosses[#r.bosses + 1] = { boss, D.Seconds(r) }
   D.Refresh()
 end)
-GL:On("LOOTED", function(id, n, _, how) local r = D.Run(); if r and how == "loot" and not r.left then r.items[id] = (r.items[id] or 0) + n; D.Refresh() end end)
-GL:On("LOOTED_MONEY", function(c) local r = D.Run(); if r and not r.left then r.money = r.money + c; D.Refresh() end end)
+-- (everything looted is priced again for the window: once for a whole pull's loot, and not in the middle of a fight)
+local soon
+function D.Soon()
+  if soon or not (D.window and D.window:IsShown()) then return end
+  soon = true
+  local function go()
+    if InCombatLockdown and InCombatLockdown() then C_Timer.After(2, go) return end
+    soon = nil; D.Refresh()
+  end
+  C_Timer.After(1, go)
+end
+GL:On("LOOTED", function(id, n, _, how) local r = D.Run(); if r and how == "loot" and not r.left then r.items[id] = (r.items[id] or 0) + n; D.Soon() end end)
+GL:On("LOOTED_MONEY", function(c) local r = D.Run(); if r and not r.left then r.money = r.money + c; D.Soon() end end)
 
 -- ------------------------------------------------------------------ the window
 local w

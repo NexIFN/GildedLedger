@@ -178,7 +178,7 @@ local function rememberHome()
 end
 GL:On("HEARTHSTONE_BOUND", function() C_Timer.After(1, rememberHome) end)
 local came
-GL:On("UNIT_SPELLCAST_SUCCEEDED", function(_, unit, _, spell) if unit == "player" and GL.QoL.Plain(spell) == HEARTH_SPELL then came = GetTime() end end)
+GL:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell) if unit == "player" and GL.QoL.Plain(spell) == HEARTH_SPELL then came = GetTime() end end)
 GL:On("PLAYER_ENTERING_WORLD", function()
   if came and GetTime() - came < 90 then came = nil; C_Timer.After(4, rememberHome) end
 end)

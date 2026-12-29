@@ -391,7 +391,7 @@ function UI.WarmGear(delay)
 end
 GL:On("GEAR_SOURCES_READY", function() UI.WarmGear(gearShown() and 0 or 2) end)
 GL:On("PLAYER_LEVEL_UP", function() UI.WarmGear(3) end)
-GL:On("PLAYER_EQUIPMENT_CHANGED", function() UI.WarmGear(5) end)
+GL:On("PLAYER_EQUIPMENT_CHANGED", function() UI.WarmGear(GL.Quiet() and 60 or 5) end) -- (weapon swaps in a dungeon: not each time)
 GL:On("READY", function()
   -- without Questie there is nothing to wait for: rank what you've seen once things settle
   C_Timer.After(30, function() if not (GL.GearSources and GL.GearSources:Available()) then UI.WarmGear(0) end end)

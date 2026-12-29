@@ -1,4 +1,4 @@
-GILDED LEDGER 2.98.2 - for World of Warcraft: Forever (interface 16001, 16002)
+GILDED LEDGER 2.98.4 - for World of Warcraft: Forever (interface 16001, 16002)
 Copyright (C) 2026 Flint. Free software under the GPL-3.0-or-later (LICENSE.txt). Sources and thanks: CREDITS.txt.
 
 INSTALL
@@ -1875,3 +1875,17 @@ Dungeons and gear
   listed in grey and never bought by the buy box. New choice "Any".
 - Disenchant: all material prices older than half an hour are looked up before a quick scan (it works without a full scan too). An old price
   that was too low hid deals and ended the scan early. A scan that gets interrupted keeps what it found.
+
+2.98.3 - Lighter in dungeons
+- Inside a dungeon, raid or battleground, background work (gear ranking, prices, deal lists) waits while you fight and keeps to 1 ms a frame
+  between fights; no item data is asked for from the server either. With the window open it works as before.
+- Quest glow and quest marks show nothing in a dungeon, but read the whole quest log again at every kill. They sleep until you leave.
+- Other players' and mobs' casts are no longer looked at, nor their buffs while you fight, nor your group's quest progress in a dungeon.
+- The dungeon run window prices a pull's loot once, after the fight, not at every item and coin.
+- Swapping weapons in a dungeon no longer ranks all gear anew each time. Pickpocket marks are looked at less often in a fight.
+- A new home for your hearthstone is noticed again after using it.
+
+2.98.4 - Buff report
+- "/gl buff report" shows what the game did with your last eight presses of the buff button, ready to copy (no player names in it).
+  It's at the end of /gl cpu too.
+- Ranking gear held one frame for 12.7 ms at its start; it pauses there now.

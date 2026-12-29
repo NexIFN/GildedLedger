@@ -275,7 +275,7 @@ GL:On("READY", function()
   local t, prune = 0, 0
   ticker:SetScript("OnUpdate", function(_, e)
     t = t + e
-    if t < 0.5 then return end
+    if t < 0.5 or t < 2 and InCombatLockdown and InCombatLockdown() then return end -- (no pockets to pick in a fight)
     prune = prune + t; t = 0
     if not on() then return end
     local ok, err = pcall(all)

@@ -240,8 +240,26 @@ end
 GL.jobs = {}
 local sliceStart, sliceCount, sliceLimit = 0, 0, 4
 local BUDGET = { smooth = 2, balanced = 4, fast = 10 }
+-- (2.98.3) inside a dungeon, raid or battleground, with our window closed: background work keeps to 1 ms a frame between
+-- fights and waits altogether during them, and no item data is asked for. Asked about once a second at most.
+local insideAt, inside = -9, false
+function GL.Inside()
+  local now = GetTime and GetTime() or 0
+  if now - insideAt >= 1 or now < insideAt then
+    insideAt = now
+    local ok, yes, kind = pcall(IsInInstance or function() end)
+    inside = ok and yes and (kind == "party" or kind == "raid" or kind == "pvp") or false
+  end
+  return inside
+end
+function GL.Quiet()
+  local w = GL.UI and GL.UI.frame
+  return GL.Inside() and not (w and w:IsShown())
+end
+local function paused() return InCombatLockdown and InCombatLockdown() and GL.Quiet() end
 function GL.Budget()
   local ms = BUDGET[GL.settings and GL.settings.perf or "balanced"] or 4
+  if GL.Quiet() then ms = math.min(ms, 1) end
   if InCombatLockdown and InCombatLockdown() then ms = math.min(ms, 1) end
   local fps = GetFramerate and GetFramerate()
   if fps and fps > 0 and fps < 30 then ms = ms / 2 end
@@ -384,6 +402,7 @@ end
 -- once per frame: give the running jobs turns until this frame's budget is used up
 local turn = 0
 local function drive()
+  if paused() then C_Timer.After(0.5, drive) return end -- (a fight in a dungeon: it goes on afterwards)
   local budget = GL.Budget()
   local start = debugprofilestop and debugprofilestop() or 0
   for i = #active, 1, -1 do
@@ -425,7 +444,7 @@ function GL.Run(name, fn, canWait)
   -- (canWait: nor when other jobs already used up this frame - the end of a scan starts three at once)
   local now = GetTime and GetTime() or 0
   if firstAt ~= now then firstAt, firstMs = now, 0 end
-  if not coroutine.running() and not (canWait and firstMs >= GL.Budget()) then
+  if not coroutine.running() and not paused() and not (canWait and firstMs >= GL.Budget()) then
     local t0 = debugprofilestop and debugprofilestop()
     resume(job, focused(name) and GL.FocusBudget() or GL.Budget())
     if t0 then firstMs = firstMs + debugprofilestop() - t0 end
@@ -443,6 +462,7 @@ local pumping
 local RATE = { smooth = 10, balanced = 20, fast = 100 }
 local function pump()
   if InCombatLockdown and InCombatLockdown() then C_Timer.After(1, pump); return end
+  if GL.Quiet() then C_Timer.After(3, pump); return end
   for _ = 1, RATE[GL.settings and GL.settings.perf or "balanced"] or 20 do
     local id = table.remove(GL.loadFirst) or table.remove(GL.loadQueue)
     if not id then pumping = false; return end
@@ -782,7 +802,18 @@ function GL.MailWindow(open)
 end
 -- other files ask for the game events they need
 function GL.Register(...) for i = 1, select("#", ...) do pcall(events.RegisterEvent, events, (select(i, ...))) end end
+-- (2.98.3) what everyone around does comes by the hundred each second in a big fight, and nothing here needs it: other
+-- players' and mobs' casts, their buffs while you fight, and in a dungeon your group's quest progress
+local OTHERS = { UNIT_SPELLCAST_SUCCEEDED = true, UNIT_SPELLCAST_SENT = true, UNIT_SPELLCAST_START = true, UNIT_SPELLCAST_INTERRUPTED = true,
+  UNIT_SPELLCAST_FAILED = true, UNIT_SPELLCAST_CHANNEL_START = true, UNIT_SPELLCAST_CHANNEL_STOP = true }
+local function skip(event, unit)
+  if unit == "player" then return false end
+  if OTHERS[event] then return true end
+  if event == "UNIT_AURA" then return InCombatLockdown and InCombatLockdown() or false end
+  return event == "UNIT_QUEST_LOG_CHANGED" and GL.Inside()
+end
 events:SetScript("OnEvent", function(_, event, ...)
+  if (OTHERS[event] or event == "UNIT_AURA" or event == "UNIT_QUEST_LOG_CHANGED") and skip(event, (...)) then return end
   if event == "ADDON_LOADED" then
     if ... ~= ADDON then if GL.db then GL:Fire("ADDON_LOADED_ANY", ...) end return end
     GL:InitDB()
@@ -867,6 +898,10 @@ function GL.CpuText()
       add(("  %5.1f ms  %s: %s -> %s"):format(s.ms, slow[i].name, s.from, s.to))
     end
   end
+  if GL.Buffer and GL.Buffer.Report then
+    local ok, lines = pcall(GL.Buffer.Report)
+    if ok and #lines > 0 then add(""); for _, l in ipairs(lines) do add(l) end end
+  end
   return table.concat(out, "\n")
 end
 function GL.CpuReport()
@@ -900,6 +935,7 @@ SlashCmdList.GILDEDLEDGER = function(msg)
   elseif msg == "wish" or msg == "wishlist" or msg:match("^wish ") then GL.Wish.Slash(msg:match("^wish%s+(.*)$"))
   elseif msg == "bislist" or msg == "bis list" or msg == "bis lists" or msg == "preraid" then GL.UI:Show("bislists")
   elseif msg == "rolls" or msg == "roll" or msg:match("^rolls? ") then GL.LootRoll.Slash(msg:match("^rolls?%s+(.*)$"))
+  elseif msg == "buff report" or msg == "buffs report" then GL.Buffer.ShowReport()
   elseif msg == "buff list" or msg == "buffs list" then GL.Buffer:Toggle()
   elseif msg == "gather" or msg == "gathering" then GL.UI:Show("gathering")
   elseif msg == "glow" then GL.NodeGlowUI.Toggle()

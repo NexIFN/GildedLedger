@@ -222,17 +222,18 @@ function QG.Toggle(v)
 end
 
 GL.Register("NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "QUEST_LOG_UPDATE", "UNIT_QUEST_LOG_CHANGED", "UNIT_FLAGS")
-GL:On("NAME_PLATE_UNIT_ADDED", function(unit) if mobsOn() then QG.UpdateMob(unit) end end)
-GL:On("NAME_PLATE_UNIT_REMOVED", function(unit) hideOn(plateOf(unit)); QG.shown[unit] = nil end)
+GL:On("NAME_PLATE_UNIT_ADDED", function(unit) if mobsOn() and not GL.Inside() then QG.UpdateMob(unit) end end)
+GL:On("NAME_PLATE_UNIT_REMOVED", function(unit) if on() then hideOn(plateOf(unit)); QG.shown[unit] = nil end end)
 -- a mob that died loses its glow (its corpse may get one through soft targeting)
 GL:On("UNIT_FLAGS", function(unit) if QG.shown[unit] then QG.UpdateMob(unit) end end)
 local pending
 local function soon()
-  if not on() or pending then return end
+  if not on() or pending or GL.Inside() then return end -- (nothing glows for quests in a dungeon: read again on the way out)
   pending = true
   C_Timer.After(0.4, function() pending = false; QG.Refresh() end)
 end
 GL:On("QUEST_LOG_UPDATE", soon)
+GL:On("PLAYER_ENTERING_WORLD", function() C_Timer.After(2, soon) end)
 GL:On("UNIT_QUEST_LOG_CHANGED", soon)
 GL:On("READY", function()
   if on() then C_Timer.After(2, QG.Refresh) end

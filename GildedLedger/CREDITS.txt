@@ -323,3 +323,9 @@ ErorNya (GPL-3.0) and GlassHouse (MIT); the code is our own.
 
 2.98.2
 - That nameplate units can't be cast on in WoW Forever: tested by easycontractstc (AbilityBarAddOnWow). Fact only, no code.
+
+2.98.3
+- No new sources.
+
+2.98.4
+- No new sources.
