@@ -1,4 +1,4 @@
-GILDED LEDGER 2.98.4 - for World of Warcraft: Forever (interface 16001, 16002)
+GILDED LEDGER 2.99.0 - for World of Warcraft: Forever (interface 16001, 16002)
 Copyright (C) 2026 Flint. Free software under the GPL-3.0-or-later (LICENSE.txt). Sources and thanks: CREDITS.txt.
 
 INSTALL
@@ -1889,3 +1889,13 @@ Dungeons and gear
 - "/gl buff report" shows what the game did with your last eight presses of the buff button, ready to copy (no player names in it).
   It's at the end of /gl cpu too.
 - Ranking gear held one frame for 12.7 ms at its start; it pauses there now.
+
+2.99.0 - Flips you can trust
+- Resale deals go by a more careful price. An item that has been getting cheaper, or that somebody pushed up for a day or two, was still
+  measured against its old price. In simulated auction houses with known buyers, far more of the suggested deals now sell at a profit.
+- Items whose price is falling: the price is carried on to when yours would sell, fewer are suggested, and they're never "High".
+- When half of what's listed is cheaper than the usual price, that is what it sells for now.
+- What you buy to resell is remembered for two days, so the same item isn't suggested again and again until you sit on a pile.
+- A new auction house says how many more scans resale deals need.
+- Pages redraw less while you buy one thing after another, Home works out its list once instead of twice, and long craft lists are
+  sorted a bit per frame.

@@ -211,7 +211,7 @@ GL:On("GAME_RULES_CHANGED", function() GL.ReadRuleset(); GL.idIndex = nil; GL.Mo
 function GL:Market()
   local key = GL.MarketKey()
   local m = self.db.markets[key]
-  if not m then m = { items = {}, history = {}, scanned = 0 }; self.db.markets[key] = m end
+  if not m then m = { items = {}, history = {}, scanned = 0, scans = 0 }; self.db.markets[key] = m end
   return m
 end
 

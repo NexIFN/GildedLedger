@@ -174,7 +174,7 @@ function Buy:Render(typing)
   elseif st == "failed" then label, enabled, status = "Try again", true, "The auction house did not answer (it was asked 4 times)."
   elseif st == "blocked" then status = "The game would not let an addon buy this. Use Show in AH to buy it from the normal window."
   elseif st == "ready" then
-    if not d then status = s.cap and "Nothing is listed at your price right now." or s.kind == "Materials" and "Nothing is listed right now." or "This deal is gone: nothing listed is cheap enough any more."
+    if not d then status = s.cap and "Nothing is listed at your price right now." or s.kind == "Materials" and "Nothing is listed right now." or s.kind == "Resale" and GL.Flips.Holding(s.key) > 0 and ("You bought %d of these to resell: sell them first, more would sit around."):format(GL.Flips.Holding(s.key)) or "This deal is gone: nothing listed is cheap enough any more."
     elseif pay and pay > gold() then status = "You don't have enough gold. Lower the quantity."
     else
       label, enabled = ("Buy %d for %s"):format(n, GL.Money(pay)), true
@@ -394,7 +394,7 @@ function Buy:Results(tiers, link, stale)
     end
     self.live = units > 0 and { kind = "Materials", units = units, maxUnit = price } or nil
   else
-    self.live = GL.Flips:Evaluate(s.kind, tiers, sell, s.ref, s.samples, s.perDay)
+    self.live = GL.Flips:Evaluate(s.kind, tiers, sell, s.ref, s.samples, s.perDay, s.falling, s.key)
   end
   local market = GL:Market()
   local e = market.items[s.key]
@@ -477,6 +477,7 @@ function Buy:Success()
     local e = GL:Market().items[self.sel.key]
     if e then e.depth, e.min = left, left[1] and left[1][1] or e.min end
   end
+  if self.sel.kind == "Resale" then GL.Flips.Hold(self.sel.key, self.count) end
   if self.sel.kind == "Materials" then self.sel.need = math.max(self.sel.need - self.count, 0) end
   if GL.Lists then GL.Lists:Bought(self.sel.itemID, self.count) end
   if GL.Ledger then GL.Ledger:Bought(self.sel.itemID, self.sel.name, self.count, self.total, self.sel.kind) end

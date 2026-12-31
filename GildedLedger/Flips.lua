@@ -28,11 +28,60 @@ local function vendorFlip(tiers, sell)
   end
 end
 
+-- What it can be sold for again (2.99.0). The middle of earlier scans alone lost gold on two kinds of item: one whose price
+-- has been falling (the middle is from better days), and one somebody pushed up for a day (half the scans saw that price).
+--   the lower part of earlier scans (Flips.LOW of the way up), not the middle: simulated markets with known buyers
+--   made money on 57 of 100 deals with the middle, 81 with this
+--   a price that keeps falling: carried on for the days until yours would sell
+--   today's sellers (in resaleFlip): when half of what's listed is cheaper than that, nobody will pay more
+-- h: { time, lowest, listed, ... } oldest first, today's scan last. Returns the price, how many earlier scans, falling or not.
+Flips.LOW, Flips.AHEAD, Flips.FALL, Flips.LESS, Flips.CROWD = 0.25, 2, 0.02, 0.25, 4
+function Flips.Usual(h)
+  local n = math.floor(#h / 3) - 1
+  if n < 1 then return nil, 0 end
+  local list = {}
+  for i = 1, n do list[i] = h[i * 3 - 1] end
+  table.sort(list)
+  local ref = list[math.max(1, math.ceil(n * Flips.LOW))]
+  local falling = false
+  if n >= 4 then
+    -- the middle of all the slopes between scans up to five days back: one odd scan doesn't bend it
+    local slopes, last = {}, h[n * 3 - 2]
+    for i = 1, n do
+      for j = i + 1, n do
+        local days = (h[j * 3 - 2] - h[i * 3 - 2]) / 86400
+        if days >= 0.5 and last - h[i * 3 - 2] <= 5 * 86400 then slopes[#slopes + 1] = math.log(h[j * 3 - 1] / h[i * 3 - 1]) / days end
+      end
+    end
+    if #slopes >= 3 then
+      table.sort(slopes)
+      local slope = slopes[math.ceil(#slopes / 2)]
+      if slope < -Flips.FALL then
+        falling = true
+        local recent = { h[n * 3 - 1], h[n * 3 - 4], h[n * 3 - 7] }
+        table.sort(recent)
+        ref = math.min(ref, recent[2] * math.exp(math.max(slope, -0.5) * Flips.AHEAD))
+      end
+    end
+  end
+  return math.max(1, math.floor(ref)), n, falling
+end
+
 -- Buy the few that are too cheap, sell them for the usual price.
 -- perDay: how many sell a day; nil when only TSM knows the item (then just a few)
-local function resaleFlip(tiers, ref, samples, cut, perDay)
+local function resaleFlip(tiers, ref, samples, cut, perDay, falling, had)
   if not ref or samples < 3 or perDay and perDay <= 0 then return nil end
-  local most = perDay and math.min(MAX_UNITS, math.max(1, math.floor(perDay * SHARE * DAYS + 0.5))) or 3
+  local most = perDay and math.min(MAX_UNITS, math.max(1, math.floor(perDay * SHARE * DAYS * (falling and Flips.LESS or 1) + 0.5))) or 3 -- (fewer of something that keeps getting cheaper)
+  most = most - (had or 0) -- (what you bought to resell is still to be sold)
+  if most <= 0 then return nil end
+  if #tiers > 1 then
+    local total, sum = 0, 0
+    for _, t in ipairs(tiers) do total = total + t[2] end
+    for _, t in ipairs(tiers) do
+      sum = sum + t[2]
+      if sum * 2 >= total then if total >= Flips.CROWD then ref = math.min(ref, t[1]) end break end
+    end
+  end
   local best, units, cost = nil, 0, 0
   for k, t in ipairs(tiers) do
     units, cost = units + t[2], cost + t[1] * t[2]
@@ -46,7 +95,7 @@ local function resaleFlip(tiers, ref, samples, cut, perDay)
   end
   if best then
     best.days = perDay and best.units / (perDay * SHARE) or nil
-    best.conf = (not best.days or best.days > 3) and "Low" or (best.days <= 1 and samples >= 5) and "High" or "Medium"
+    best.conf = (not best.days or best.days > 3) and "Low" or (best.days <= 1 and samples >= 5 and not falling) and "High" or "Medium"
   end
   return best
 end
@@ -59,10 +108,30 @@ function Flips.When(deal)
   return "Weeks"
 end
 
-function Flips:Evaluate(kind, tiers, sell, ref, samples, perDay)
+-- What you bought of an item to resell in the last two days: a deal is for about two days of sales, and right after buying
+-- one the next listings up used to be offered as another, again and again.
+local HOLD = DAYS * 86400
+function Flips.Holding(key)
+  local all = key and GL.db and GL.db.flipHeld and GL.db.flipHeld[GL.MarketKey()]
+  local h = all and all[key]
+  if not h then return 0 end
+  if time() - h[1] > HOLD then all[key] = nil return 0 end
+  return h[2]
+end
+function Flips.Hold(key, n)
+  if not key or (n or 0) <= 0 then return end
+  GL.db.flipHeld = GL.db.flipHeld or {}
+  local mk = GL.MarketKey()
+  local all = GL.db.flipHeld[mk] or {}
+  GL.db.flipHeld[mk] = all
+  for k, h in pairs(all) do if time() - h[1] > HOLD then all[k] = nil end end
+  all[key] = { time(), Flips.Holding(key) + n }
+end
+
+function Flips:Evaluate(kind, tiers, sell, ref, samples, perDay, falling, key)
   if kind == "Disenchant" then return ref and GL.Disenchant.Flip(tiers, ref) or nil end
   if kind == "Vendor" then return sell and sell > 0 and vendorFlip(tiers, sell) or nil end
-  return resaleFlip(tiers, ref, samples or 0, GL.Cut() / 100, perDay)
+  return resaleFlip(tiers, ref, samples or 0, GL.Cut() / 100, perDay, falling, Flips.Holding(key))
 end
 
 local function keyInfo(itemKey)
@@ -116,15 +185,9 @@ function Flips:Deals(key, e)
   local cut = GL.Cut() / 100
   local tiers = e.depth or { { e.min, 1 } }
   -- compare against earlier scans only, not the one we are looking at
-  local ref, samples, refFrom
+  local ref, samples, refFrom, falling
   if h and (e.depth or far) then
-    ref, samples = GL.Median(h, true)
-    -- fallen for good? the last three scans' middle price counts when it's lower
-    local n = #h
-    if samples and samples >= 3 then
-      local a, b, c = h[n - 4], h[n - 7], h[n - 10]
-      ref = math.min(ref, math.max(math.min(a, b), math.min(math.max(a, b), c)))
-    end
+    ref, samples, falling = Flips.Usual(h)
   end
   if e.depth and (samples or 0) < 3 then
     local tsm = GL.MarketValue(e.itemID)
@@ -136,7 +199,7 @@ function Flips:Deals(key, e)
     stats = GL.MarketInfo:Stats(key)
     local perDay = stats and stats.perDay
     if refFrom ~= "TSM" then perDay = perDay or 0 elseif perDay == 0 then perDay = nil end -- (too few scans to tell)
-    if e.depth then r = resaleFlip(tiers, ref, samples, cut, perDay)
+    if e.depth then r = resaleFlip(tiers, ref, samples, cut, perDay, falling, Flips.Holding(key))
     elseif (perDay or 0) <= 0 then far = nil end
   end
   -- far under its usual price, but its listings haven't been looked at yet: shown as a maybe, for the cheapest one
@@ -154,7 +217,7 @@ function Flips:Deals(key, e)
     if deal and deal.profit >= GL.settings.minProfit then
       deal.rate, deal.perDay = GL.MarketInfo.RateText(stats), stats and stats.perDay
       if refFrom == "TSM" and deal.perDay == 0 then deal.perDay = nil end
-      deal.key, deal.itemID, deal.sell, deal.ref, deal.samples, deal.refFrom = key, e.itemID, sell, ref, samples or 0, refFrom
+      deal.key, deal.itemID, deal.sell, deal.ref, deal.samples, deal.refFrom, deal.falling = key, e.itemID, sell, ref, samples or 0, refFrom, falling
       deal.roi = deal.cost > 0 and deal.profit / deal.cost or 0
       -- the rest (exact name, item level, quality) when the row is shown: Flips.Detail. Asking the game for every deal's
       -- name brought thousands of answers, and each batch redrew the list

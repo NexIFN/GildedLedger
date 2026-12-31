@@ -329,3 +329,6 @@ ErorNya (GPL-3.0) and GlassHouse (MIT); the code is our own.
 
 2.98.4
 - No new sources.
+
+2.99.0
+- No new sources.

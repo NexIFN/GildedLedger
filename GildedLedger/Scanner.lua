@@ -472,6 +472,9 @@ function Scanner:Next()
     end
     self:Stop(("Scan complete: %d items, %d checked in detail."):format(self.count, self.total))
     -- (the ones already known - single listings, unchanged since their last check - needed no search)
+    -- how many scans apart by an hour or more this auction house has had (resale deals need a few)
+    local m = GL:Market()
+    if m.scans and time() - (m.countedAt or 0) >= 3600 then m.scans, m.countedAt = m.scans + 1, time() end
     return GL:Fire("SCAN_DONE")
   end
   if not e and not self.targeted then return self:Next() end

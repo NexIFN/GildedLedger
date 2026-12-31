@@ -407,7 +407,9 @@ function UI:RefreshFlips(keep)
   end
   local market = GL:Market()
   local age = market.scanned > 0 and ("scanned %d min ago"):format((time() - market.scanned) / 60) or "never scanned"
-  page.foot:SetText(("%d deals, %s"):format(#rows, age))
+  local more = market.scans and market.scanned > 0 and 4 - market.scans or 0
+  page.foot:SetText(("%d deals, %s%s"):format(#rows, age, more > 0 and (".  |cffffd36aResale deals start after %d more scan%s, an hour or more apart.|r"):format(more, more == 1 and "" or "s") or ""))
+  page.foot:SetWidth(290); page.foot:SetWordWrap(true)
   page.cut.label:SetText("AH cut: " .. GL.Cut() .. "%" .. (GL.blackwater and " (Blackwater)" or ""))
   page.min:SetText(GL.settings.minProfit > 0 and tostring(math.floor(GL.settings.minProfit / 100)) or "")
   page.scan.label:SetText(GL.Scanner.state == "idle" and "Scan auctions" or "Stop scan")
@@ -1454,12 +1456,12 @@ GL:On("SCAN_STATUS", function(msg, progress)
 end)
 -- Never redraw more than once every few seconds on our own; during a scan only the flip list updates.
 local queued, last = false, -100
-local function soon()
+local function soon(gap)
   if queued or not (UI.frame and UI.frame:IsShown()) then return end
   local scanning = GL.Scanner.state ~= "idle"
   if scanning and UI.current ~= "flips" and UI.current ~= "dis" then return end
   queued = true
-  C_Timer.After(math.max(0.2, last + (scanning and 20 or 1) - GetTime()), function()
+  C_Timer.After(math.max(0.2, last + (scanning and 20 or gap or 1) - GetTime()), function()
     queued, last = false, GetTime()
     if UI.frame:IsShown() then UI:RefreshCurrent() end
   end)
@@ -1467,7 +1469,7 @@ end
 GL:On("THEME_CHANGED", function(theme) if UI.bannerFade then UI.bannerFade:SetShown(not (theme and theme.scene)) end end)
 GL:On("DATA_CHANGED", function(what)
   if (what == "scan" or what == "one") and UI.current == "flips" then return end -- (the deal list says itself when it changed)
-  soon()
+  soon(what == "one" and 3) -- (one price changed: buying one thing after another redrew the whole page each second)
 end)
 -- New deals don't move the rows under your mouse: with it on the list they wait until you take it off (2.78.0).
 local waiting

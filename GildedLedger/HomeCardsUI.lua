@@ -64,14 +64,23 @@ local function goldWeek(c)
   return w, days
 end
 
+-- "Do next" is asked for by the card and by its open panel: worked out once for both
+local todoList
+local function todoNow()
+  if not todoList then
+    todoList = GL.Agenda and GL.Agenda.List() or {}
+    C_Timer.After(0, function() todoList = nil end)
+  end
+  return todoList
+end
 HC.CARDS = {
   { key = "next", title = "Do next", color = "gold",
     face = function()
-      local todo = GL.Agenda and GL.Agenda.List() or {}
+      local todo = todoNow()
       return tostring(#todo), #todo == 0 and "nothing waiting" or (todo[1].text or ""), #todo > 0 and "open" or ""
     end,
     open = function()
-      local todo = GL.Agenda and GL.Agenda.List() or {}
+      local todo = todoNow()
       local rows = {}
       for _, e in ipairs(todo) do rows[#rows + 1] = { icon = e.icon, name = e.text, sub = e.sub, act = e.go and "Go", go = e.go } end
       return { path = "Home > Do next", title = "Do next", sub = #todo == 0 and "Nothing waiting." or (#todo == 1 and "1 thing" or ("%d things, the most useful first"):format(#todo)), rows = rows,
@@ -453,5 +462,6 @@ UI.BuildHome = UI.BuildHomeCards
 function UI:RefreshHome()
   local page = self.pages and self.pages.home
   if not page or not self.frame:IsShown() or not page:IsShown() then return end
+  todoList = nil
   return HC.Refresh(page)
 end

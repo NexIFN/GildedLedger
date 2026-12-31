@@ -314,7 +314,7 @@ function Profit:Query(opts)
     end
   end
   local field, desc = opts.sort or "profit", opts.desc ~= false
-  table.sort(out, function(a, b)
+  GL.Sort(out, function(a, b)
     local x, y = a[field], b[field]
     if field == "name" then x, y = x:lower(), y:lower() end
     if x == y then -- rows missing this value: the better-known ones first
