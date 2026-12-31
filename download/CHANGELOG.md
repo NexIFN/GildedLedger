@@ -1,5 +1,7 @@
-# 2.99.0
-- resale flips are a lot more careful, items that are dropping in price or got hyped for a day dont show up as fake deals anymore
-- it remembers what you bought to flip so it wont tell you to keep buying the same thing
-- tells you how many more scans you need before resale deals start
-- less redrawing while youre buying stuff, home page opens faster
+# 2.100.1
+- new macros page under tools, 120 ready made macros for every class plus some everyone can use
+- each one tells you what it does and what spells you need
+- hit make macro and it goes right on your mouse, drop it on your bar and youre done
+- or hit copy and paste it wherever you want
+- you can edit the text first, and it never touches macros you already have
+- the whats new window after an update looks way better now, with icons and cards you can click

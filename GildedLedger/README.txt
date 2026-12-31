@@ -1,4 +1,4 @@
-GILDED LEDGER 2.99.0 - for World of Warcraft: Forever (interface 16001, 16002)
+GILDED LEDGER 2.100.1 - for World of Warcraft: Forever (interface 16001, 16002)
 Copyright (C) 2026 Flint. Free software under the GPL-3.0-or-later (LICENSE.txt). Sources and thanks: CREDITS.txt.
 
 INSTALL
@@ -1899,3 +1899,14 @@ Dungeons and gear
 - A new auction house says how many more scans resale deals need.
 - Pages redraw less while you buy one thing after another, Home works out its list once instead of twice, and long craft lists are
   sorted a bit per frame.
+
+2.100.0 - Macros
+- New page Tools > Macros (/gl macros): 120 ready macros, ten or more for every class and ten for everyone. Each says what it does, which
+  spells it uses and what you still have to learn.
+- "Make macro" makes it and puts it on your mouse, ready to drop on an action bar. "Copy" selects the text for Ctrl+C.
+- The text can be changed before you make it. Macros you already have are never changed; the same one is never made twice.
+- For this character only, or for all of them.
+
+2.100.1 - A better What's New window
+- The window after an update has your theme's picture on top and a card for every change, with an icon and a short explanation. Click a
+  card marked Open to go straight to that page. Escape closes it, and it can be switched off right there.
