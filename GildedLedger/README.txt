@@ -1,4 +1,4 @@
-GILDED LEDGER 2.101.0 - for World of Warcraft: Forever (interface 16001, 16002)
+GILDED LEDGER 2.101.1 - for World of Warcraft: Forever (interface 16001, 16002)
 Copyright (C) 2026 Flint. Free software under the GPL-3.0-or-later (LICENSE.txt). Sources and thanks: CREDITS.txt.
 
 INSTALL
@@ -1918,3 +1918,9 @@ Dungeons and gear
 - Where gear comes from was read again for WoW Forever: 10,300 pieces have a source now (8,400 before), old raid gear that isn't in the game
   is gone, and about 570 new pieces were added. The Best in slot page uses the same data.
 - "Of the Monkey" style gear is ranked by its real rolls. A second weapon counts less than it did, as simulations of WoW Forever show.
+
+2.101.1 - Buying with Merchant's Favor
+- The shop window sells things for Merchant's Favor, Tarnished Undermine Reals, marks and other tokens itself: it shows the cost and what you
+  have, and asks for a second click before spending them. No need to change to the game's window any more.
+- "Game window" shows the game's shop again. The game could place it far off the screen while ours was open. A "Gilded Ledger window"
+  button above it takes you back.

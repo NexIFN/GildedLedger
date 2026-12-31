@@ -51,12 +51,47 @@ function V.Calls(index, lots)
   while left > 0 do local n = math.min(left, most); calls[#calls + 1] = { index, n }; left = left - n end
   return calls
 end
--- how many lots can be bought now: money, stock
+-- (2.101.1) what a slot costs besides gold: { { icon, amount, name, have } ... }: Merchant's Favor, Reals, marks and such
+function V.Costs(index)
+  local out = {}
+  if not (GetMerchantItemCostInfo and GetMerchantItemCostItem) then return out end
+  if (GetMerchantItemCostInfo(index) or 0) < 1 then return out end
+  for k = 1, rawget(_G, "MAX_ITEM_COST") or 3 do
+    local tex, amount, link, name = GetMerchantItemCostItem(index, k)
+    if tex and (amount or 0) > 0 then
+      local have
+      local cur = tonumber(tostring(link or ""):match("currency:(%d+)"))
+      if cur and C_CurrencyInfo and C_CurrencyInfo.GetCurrencyInfo then
+        local ci = C_CurrencyInfo.GetCurrencyInfo(cur)
+        have = ci and ci.quantity; name = name or ci and ci.name
+      elseif name and GL.Collect and name == GL.Collect.FAVOR then have = GL.Collect.FavorBalance()
+      elseif link and not name then
+        have = C_Item and C_Item.GetItemCount and C_Item.GetItemCount(link, false, false, true)
+        name = tostring(link):match("%[(.-)%]")
+      end
+      out[#out + 1] = { icon = tex, amount = amount, name = name or "tokens", have = type(have) == "number" and have or nil }
+    end
+  end
+  return out
+end
+local function costText(costs, lots, plain)
+  local t = {}
+  for _, c in ipairs(costs) do
+    local short = c.have and c.have < c.amount * lots
+    t[#t + 1] = plain and ("%d %s"):format(c.amount * lots, c.name) or ("|T%s:12:12|t %s%d|r %s"):format(tostring(c.icon), short and "|cfff26d5c" or "|cffffd36a", c.amount * lots, c.name)
+  end
+  return table.concat(t, plain and " and " or "  ")
+end
+V.CostText = costText
+-- how many lots can be bought now: money, stock, tokens
 function V.Affordable(index, lots)
   local info = GL.MerchantInfo(index)
   if not info then return 0 end
   if (info.numAvailable or -1) >= 0 then lots = math.min(lots, info.numAvailable) end
   if (info.price or 0) > 0 then lots = math.min(lots, math.floor((GetMoney and GetMoney() or 0) / info.price)) end
+  if info.hasExtendedCost then
+    for _, c in ipairs(V.Costs(index)) do if c.have then lots = math.min(lots, math.floor(c.have / c.amount)) end end
+  end
   return math.max(lots, 0)
 end
 -- buy `lots` of merchant slot `index`, paced; note says why (the ledger shows it)
@@ -66,7 +101,7 @@ function V.Buy(index, lots, note)
   if not info or lots < 1 then return 0 end
   local can = V.Affordable(index, lots)
   if can < lots then
-    GL:Print(can == 0 and ("Can't buy that: %s."):format((info.numAvailable or -1) == 0 and "sold out" or "not enough money")
+    GL:Print(can == 0 and ("Can't buy that: %s."):format((info.numAvailable or -1) == 0 and "sold out" or info.hasExtendedCost and "you're short of what it costs" or "not enough money")
       or ("Buying %d (all you can %s)."):format(can, (info.numAvailable or -1) >= 0 and can == info.numAvailable and "- that's the vendor's stock" or "afford"))
     lots = can
   end
@@ -74,6 +109,8 @@ function V.Buy(index, lots, note)
   local id = GetMerchantItemID and GetMerchantItemID(index)
   local per = math.max(info.stackCount or 1, 1)
   local calls = V.Calls(index, lots)
+  -- for tokens: one at a time and without a number, just as the game's own window does it
+  if info.hasExtendedCost then calls = {}; for i = 1, lots do calls[i] = { index } end end
   for _, c in ipairs(calls) do V.queue[#V.queue + 1] = c end
   if GL.Ledger and id then GL.Ledger:Add("vendor", id, nil, lots * per, lots * (info.price or 0), note or "vendor") end
   V.Pump()
@@ -115,8 +152,25 @@ local function nativeShow()
   local m = rawget(_G, "MerchantFrame")
   local was = V.nativeHidden
   if not (m and was and was.frame == m) then V.nativeHidden = nil; return end
-  m:SetAlpha(was.alpha or 1); m:SetScale(was.scale or 1)
+  -- (never back to "invisible": something else may have been fading or sizing it when we came)
+  m:SetAlpha((was.alpha or 0) > 0.1 and was.alpha or 1); m:SetScale((was.scale or 0) > 0.1 and was.scale or 1)
   V.nativeHidden = nil
+end
+-- (2.101.1) The game places its windows by dividing by their size. Ours made it tiny, so when the game placed it meanwhile
+-- (a bag or another window opening is enough) it landed a hundred times too far away: there, but far off the screen.
+-- So it is put where our window was, unless you've dragged it to a place of its own.
+local function nativePlace(left, top)
+  local m = rawget(_G, "MerchantFrame")
+  if not m then return end
+  if not m:IsShown() and V.merchant and rawget(_G, "ShowUIPanel") then pcall(ShowUIPanel, m) end
+  local own = GL.settings.qMoveWindows and GL.db.windows and GL.db.windows.MerchantFrame
+  if own and own.left then left, top = own.left, own.top
+  elseif left and top and V.frame then -- (our window's own size against the game's)
+    local k = (V.frame:GetEffectiveScale() or 1) / math.max(m:GetEffectiveScale() or 1, 0.1)
+    left, top = left * k, top * k
+  end
+  if type(left) ~= "number" or type(top) ~= "number" then left, top = 16, (UIParent:GetHeight() or 768) - 116 end
+  m:ClearAllPoints(); m:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
 end
 V.NativeHide, V.NativeShow = nativeHide, nativeShow
 
@@ -134,7 +188,7 @@ function V.Items()
       local q2 = quality(link)
       out[#out + 1] = { index = i, id = id, link = link, name = name or "?", texture = info.texture, price = info.price or 0,
         per = math.max(info.stackCount or 1, 1), stock = info.numAvailable or -1, usable = info.isUsable ~= false,
-        extended = info.hasExtendedCost, quality = q2, have = id and GL.Owned(id) or 0 }
+        extended = info.hasExtendedCost, costs = info.hasExtendedCost and V.Costs(i) or nil, quality = q2, have = id and GL.Owned(id) or 0 }
     end
   end
   return out
@@ -175,7 +229,7 @@ local function rowButtons(r)
       local lots = self == r.b1 and 1 or self == r.b5 and 5 or amountOf(r)
       if lots < 1 then return end
       GameTooltip:SetOwner(self, "ANCHOR_TOP")
-      GameTooltip:AddLine(("Buy %d (%s)"):format(lots * r.d.per, money(lots * r.d.price)), 1, 1, 1)
+      GameTooltip:AddLine(("Buy %d (%s)"):format(lots * r.d.per, r.d.extended and costText(r.d.costs or {}, lots, true) or money(lots * r.d.price)), 1, 1, 1)
       if r.d.per > 1 then GameTooltip:AddLine(("%d x %d at a time"):format(lots, r.d.per), 0.7, 0.62, 0.49) end
       GameTooltip:Show()
     end)
@@ -186,8 +240,23 @@ end
 
 function V.Click(d, lots)
   if d.buyback then if BuybackItem then BuybackItem(d.index) end; return end
-  -- marks, tokens and such: the game asks before spending them, so that happens in its own window
-  if d.extended then GL:Print(d.name .. " costs more than gold: buy it in the game's window, which asks first."); V.UseGame(); return end
+  -- Favor, Reals, marks and such: a second click, like the game's own question before it spends them
+  if d.extended then
+    local can = V.Affordable(d.index, lots)
+    if can < 1 then V.sure = nil; GL:Print(("You can't buy %s now: it costs %s."):format(d.name, costText(d.costs or {}, 1, true))); return end
+    lots = math.min(lots, can)
+    local sure = V.sure
+    if not (sure and sure.index == d.index and sure.id == d.id and sure.lots == lots and GetTime() - sure.at < 6) then
+      V.sure = { index = d.index, id = d.id, lots = lots, at = GetTime() }
+      GL:Print(("%s%s costs %s%s. Click again to buy."):format(lots > 1 and (lots .. "x ") or "", d.name, costText(d.costs or {}, lots, true), (d.price or 0) > 0 and (" and " .. money(d.price * lots)) or ""))
+      V.Refresh(); C_Timer.After(6.1, function() V.Refresh() end)
+      return
+    end
+    V.sure = nil
+    V.Buy(d.index, lots)
+    V.Refresh(); C_Timer.After(0.6, function() V.Refresh() end)
+    return
+  end
   -- a very expensive purchase asks for a second click (the game's own limit: 150g)
   local cost = lots * (d.price or 0)
   if cost >= (rawget(_G, "MERCHANT_HIGH_PRICE_COST") or 1500000) then
@@ -214,7 +283,7 @@ function V.PaintRow(r)
   local bits = {}
   if d.buyback then bits[#bits + 1] = money(d.price) .. (d.per > 1 and (" for " .. d.per) or "")
   else
-    bits[#bits + 1] = d.extended and "special cost (see the game window)" or ((d.price > 0 and money(d.price) or "free") .. (d.per > 1 and (" for " .. d.per) or " each"))
+    bits[#bits + 1] = d.extended and (costText(d.costs or {}, 1) .. (d.price > 0 and ("  " .. money(d.price)) or "") .. (d.per > 1 and (" for " .. d.per) or "")) or ((d.price > 0 and money(d.price) or "free") .. (d.per > 1 and (" for " .. d.per) or " each"))
     if d.stock >= 0 then bits[#bits + 1] = ("|cffffba47%d left|r"):format(d.stock) end
     if (d.have or 0) > 0 then bits[#bits + 1] = ("you have %d"):format(d.have) end
     if d.usable == false then bits[#bits + 1] = "|cfff26d5ccan't use|r" end
@@ -225,10 +294,12 @@ function V.PaintRow(r)
   for _, b in ipairs({ r.b1, r.b5, r.amount, r.go }) do b:SetShown(buy) end
   r.back:SetShown(not buy)
   if buy then
-    local function ok(lots) return d.stock ~= 0 and (d.price == 0 or wallet >= d.price * math.min(lots, d.stock >= 0 and d.stock or lots)) end
+    local sure = V.sure
+    local asking = sure and d.extended and sure.index == d.index and sure.id == d.id and GetTime() - sure.at < 6
+    if asking then r.sub:SetText("|cffffd36aClick again to spend " .. costText(d.costs or {}, sure.lots, true) .. "|r") end
+    local function ok(lots) if d.extended then return d.stock ~= 0 and V.Affordable(d.index, lots) >= lots end; return d.stock ~= 0 and (d.price == 0 or wallet >= d.price * math.min(lots, d.stock >= 0 and d.stock or lots)) end
     local function dim(b, yes) b:SetAlpha(yes and 1 or 0.4) end
-    dim(r.b1, ok(1)); dim(r.b5, ok(5) and not d.extended); dim(r.go, amountOf(r) > 0 and ok(amountOf(r)) and not d.extended)
-    r.b5:SetEnabled(not d.extended); r.go:SetEnabled(not d.extended); r.amount:SetEnabled(not d.extended)
+    dim(r.b1, ok(1)); dim(r.b5, ok(5)); dim(r.go, amountOf(r) > 0 and ok(amountOf(r)))
   else
     r.back:SetAlpha(wallet >= d.price and 1 or 0.4)
   end
@@ -331,7 +402,15 @@ function V.Refresh()
   for i, r in ipairs(p.rows) do r.d = list[V.offset + i]; V.PaintRow(r) end
   p.empty:SetText(#list == 0 and (V.tab == "back" and "Nothing to buy back." or (V.search and V.search ~= "" and "Nothing matches." or "Nothing for sale.")) or "")
   p.page:SetText(#list > V.ROWS and ("%d-%d of %d  (scroll)"):format(V.offset + 1, math.min(V.offset + V.ROWS, #list), #list) or "")
-  p.wallet:SetText(money(GetMoney and GetMoney() or 0))
+  -- your gold, and what you have of anything else this vendor takes
+  local purse, seen = {}, {}
+  for _, d in ipairs(V.tab == "buy" and list or {}) do
+    for _, c in ipairs(d.costs or {}) do
+      if c.have and not seen[c.name] and #purse < 2 then seen[c.name] = true; purse[#purse + 1] = ("|T%s:12:12|t %d %s"):format(tostring(c.icon), c.have, c.name) end
+    end
+  end
+  purse[#purse + 1] = money(GetMoney and GetMoney() or 0)
+  p.wallet:SetText(table.concat(purse, "    "))
   local cost = CanMerchantRepair and CanMerchantRepair() and GetRepairAllCost and GetRepairAllCost() or 0
   p.repair:SetShown((cost or 0) > 0)
   p.repair.label:SetText("Repair " .. money(cost))
@@ -345,7 +424,9 @@ function V.Open()
   local p = V.Build()
   V.open = true; V.offset = 0; V.tab = "buy"; V.search = nil
   p.search:SetText("")
+  V.sure = nil
   nativeHide()
+  if V.again then V.again:Hide() end
   p:Show(); V.Refresh()
   return true
 end
@@ -355,21 +436,32 @@ function V.Close()
 end
 -- this visit only: the game's own window
 function V.UseGame()
+  local left, top
+  if V.frame then left, top = V.frame:GetLeft(), V.frame:GetTop() end
   V.switching = true
   if V.frame then V.frame:Hide() end
   V.switching = false
-  nativeShow()
+  nativeShow(); nativePlace(left, top)
+  -- and a way back
+  local m = rawget(_G, "MerchantFrame")
+  if not m then return end
+  if not V.again then
+    V.again = button(UIParent, "Gilded Ledger window", 150, 22, function() if V.merchant then V.Open() end end)
+    V.again:SetFrameStrata("HIGH"); V.again:SetClampedToScreen(true)
+  end
+  V.again:ClearAllPoints(); V.again:SetPoint("BOTTOMLEFT", m, "TOPLEFT", 60, 4); V.again:Show()
 end
 function V.Closed()
   V.open = false
   wipe(V.queue)
+  if V.again then V.again:Hide() end
   nativeShow()
   if V.frame and V.frame:IsShown() then V.closing = true; V.frame:Hide(); V.closing = false end
 end
 
-GL.Register("MERCHANT_UPDATE", "PLAYER_MONEY", "BAG_UPDATE_DELAYED", "UPDATE_INVENTORY_DURABILITY")
+GL.Register("CURRENCY_DISPLAY_UPDATE", "MERCHANT_UPDATE", "PLAYER_MONEY", "BAG_UPDATE_DELAYED", "UPDATE_INVENTORY_DURABILITY")
 GL:On("MERCHANT_SHOW", function() V.merchant = true; V.Open() end)
 GL:On("MERCHANT_CLOSED", function() V.merchant = false; V.Closed() end)
-for _, e in ipairs({ "MERCHANT_UPDATE", "PLAYER_MONEY", "BAG_UPDATE_DELAYED", "UPDATE_INVENTORY_DURABILITY" }) do
+for _, e in ipairs({ "CURRENCY_DISPLAY_UPDATE", "MERCHANT_UPDATE", "PLAYER_MONEY", "BAG_UPDATE_DELAYED", "UPDATE_INVENTORY_DURABILITY" }) do
   GL:On(e, function() if V.open then V.Refresh() end end)
 end
