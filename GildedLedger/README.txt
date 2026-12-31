@@ -1,4 +1,4 @@
-GILDED LEDGER 2.100.1 - for World of Warcraft: Forever (interface 16001, 16002)
+GILDED LEDGER 2.101.0 - for World of Warcraft: Forever (interface 16001, 16002)
 Copyright (C) 2026 Flint. Free software under the GPL-3.0-or-later (LICENSE.txt). Sources and thanks: CREDITS.txt.
 
 INSTALL
@@ -1910,3 +1910,11 @@ Dungeons and gear
 2.100.1 - A better What's New window
 - The window after an update has your theme's picture on top and a card for every change, with an icon and a short explanation. Click a
   card marked Open to go straight to that page. Escape closes it, and it can be switched off right there.
+
+2.101.0 - Gear by level
+- New page Gear > Gear by level (/gl levelgear): pick any class, spec and level from 1 to 60 and see the best piece for every slot, how to
+  get it (quest giver, chain, boss, drop chance, vendor, reputation, recipe), the next best pieces, and an arrow to the place.
+- World drops, trash drops and very rare drops are kept apart as tips; PvP gear and raids can be counted in.
+- Where gear comes from was read again for WoW Forever: 10,300 pieces have a source now (8,400 before), old raid gear that isn't in the game
+  is gone, and about 570 new pieces were added. The Best in slot page uses the same data.
+- "Of the Monkey" style gear is ranked by its real rolls. A second weapon counts less than it did, as simulations of WoW Forever show.

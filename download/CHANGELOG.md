@@ -1,7 +1,5 @@
-# 2.100.1
-- new macros page under tools, 120 ready made macros for every class plus some everyone can use
-- each one tells you what it does and what spells you need
-- hit make macro and it goes right on your mouse, drop it on your bar and youre done
-- or hit copy and paste it wherever you want
-- you can edit the text first, and it never touches macros you already have
-- the whats new window after an update looks way better now, with icons and cards you can click
+# 2.101.0
+- new gear by level page, pick any class spec and level and it shows the best gear for every slot and exactly how to get it
+- shows quest givers, chains, bosses, drop chances, vendors, reps and crafts, plus an arrow to the spot
+- 1,900 more items now say where they come from, and old raid gear thats not in the game is gone
+- random gear like of the monkey is ranked by its real stats now

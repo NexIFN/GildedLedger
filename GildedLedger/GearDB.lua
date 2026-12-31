@@ -62,6 +62,13 @@ function DB.Get(id)
   return rec
 end
 function DB.Forget() cache = {} end
+-- one item read without keeping it (for lists that go through all of them)
+function DB.Read(id)
+  local had = cache[id]
+  local rec = DB.Get(id)
+  if had == nil then cache[id] = nil end
+  return rec
+end
 
 -- may this character wear it? (the class and race the item is limited to)
 local function bit(mask, n, all)
@@ -101,6 +108,53 @@ function DB.ByReq()
 end
 
 -- ---------------------------------------------------------------- where it comes from
+-- 2.101.0: read again for WoW Forever, with the level you can get it from and a place on the map (see Data\\ItemDB.lua)
+local STAND = { "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted" }
+local function num(v) return tonumber(v) end
+local function some(v) return v ~= nil and v ~= "" and v or nil end
+-- all: also crafts, for lists that don't add the recipes themselves
+function DB.ForeverSources(rec, faction, all)
+  local out = {}
+  local fac = faction == "Alliance" and "A" or faction == "Horde" and "H" or nil
+  local function ok(f) return f == "B" or not fac or f == fac end
+  local questie = GL.GearSources and GL.GearSources:Available()
+  for _, part in ipairs(split(rec.sinfo, ";")) do
+    local f = split(part, "~")
+    local k, s = f[1], nil
+    if k == "q" and ok(f[3]) and f[7] ~= "Y" then
+      s = { kind = "Quest", who = f[5], qid = num(f[2]), quest = questie and num(f[2]) or nil, from = num(f[4]), zone = some(f[6]),
+        questDungeon = (f[7] == "D" or f[7] == "R") and f[6] or nil, raid = f[7] == "R" or nil, needsProf = f[7] == "P" or nil, cmask = num(f[8]), giver = some(f[9]), place = some(f[10]),
+        chain = num(f[11]), first = some(f[12]) }
+    elseif k == "d" and (not fac or f[9] ~= fac) then -- (one friendly to your side can't be killed for it)
+      local fl = f[6]
+      local inside = (fl == "D" or fl == "R") and f[3] or nil
+      s = { kind = "Drop", who = some(f[2]) or ("creatures in " .. (some(f[3]) or "one zone")), npcName = some(f[2]), npc = num(f[7]), zone = some(f[3]),
+        dungeon = inside, raid = fl == "R" or nil, elite = fl == "E" or nil, rare = fl == "A" or nil, from = num(f[4]),
+        chance = (num(f[5]) or 0) > 0 and num(f[5]) or nil, boss = inside and some(f[2]) and true or nil, place = some(f[8]) }
+    elseif k == "w" then s = { kind = "Drop", world = true, who = "creatures all over (world drop)" }
+    elseif k == "v" and ok(f[4]) then s = { kind = "Vendor", who = f[2], npcName = f[2], zone = some(f[3]), npc = num(f[5]), place = some(f[6]), pvp = f[7] == "1" or nil }
+    elseif k == "r" and ok(f[4]) then s = { kind = "Reputation", who = f[2], stand = STAND[num(f[3]) or 0] or "?", pvp = (f[2] == "The Defilers" or f[2] == "The League of Arathor") or nil,
+        raid = f[2] == "The Watchers" and (num(f[3]) or 0) >= 6 or nil } -- (earned in the Barrow Deeps)
+    elseif k == "p" and ok(f[2]) then s = { kind = "PvP", who = f[3] == "1" and "PvP rank" or "PvP", rank = f[3] == "1" or nil }
+    elseif k == "c" and all then s = { kind = "Crafted", prof = f[2], skill = num(f[3]) or 0, own = f[4] == "1" or nil } end
+    if s then s.db = true; out[#out + 1] = s end
+  end
+  return out
+end
+-- a source's place as a point for the arrow and the map; a dungeon's is its entrance
+function DB.Point(s)
+  local Nav = GL.Nav
+  if not (s and Nav and Nav.MapByName) then return nil end
+  local info = GL.DUNGEON_INFO and s.dungeon and GL.DUNGEON_INFO[s.dungeon]
+  if info and info.mapX then
+    local map = Nav.MapByName(info.mapZone)
+    return map and { map = map, x = info.mapX / 100, y = info.mapY / 100, label = s.dungeon } or nil
+  end
+  local zone, x, y = tostring(s.place or ""):match("^(.-)@([%d%.]+),([%d%.]+)$")
+  local map = zone and Nav.MapByName(zone)
+  return map and { map = map, x = tonumber(x) / 100, y = tonumber(y) / 100, label = s.giver or s.npcName } or nil
+end
+
 local function areaName(id)
   id = tonumber(id)
   if not id or id == 0 then return nil end
@@ -115,6 +169,7 @@ DB.AreaName = areaName
 function DB.Sources(rec, faction)
   local out = {}
   if not rec then return out end
+  if rec.src == "m" then return DB.ForeverSources(rec, faction) end
   local fac = faction == "Alliance" and "A" or faction == "Horde" and "H" or nil
   local function ok(f) return f == "B" or not fac or f == fac end
   local questie = GL.GearSources and GL.GearSources:Available()
@@ -256,9 +311,34 @@ end
 -- two main stats this role wants most (the kind of roll you'd keep), at 80% for the odds of getting it
 local BUDGET = { INVTYPE_HEAD = 0.4, INVTYPE_CHEST = 0.4, INVTYPE_ROBE = 0.4, INVTYPE_LEGS = 0.4, INVTYPE_2HWEAPON = 0.4,
   INVTYPE_SHOULDER = 0.3, INVTYPE_HAND = 0.3, INVTYPE_WAIST = 0.3, INVTYPE_FEET = 0.3 }
+-- 2.101.0: the real rolls of an item (Data\\Suffixes.lua): the best one for these weights, its name and its stats
+local sufStats = {}
+function Gear.BestRoll(id, W)
+  local pts, group = tostring(GL.SUFFIX_ITEM and GL.SUFFIX_ITEM[id] or ""):match("^(%d+) (%d+)$")
+  local list = group and GL.SUFFIX_GROUP[tonumber(group)]
+  if not (list and W) then return nil end
+  local best, name, stats
+  local sum, n = 0, 0
+  for sid in list:gmatch("%d+") do
+    local s = sufStats[sid]
+    if not s then
+      local n, raw = GL.SUFFIX[tonumber(sid)]:match("^(.-)|(.*)$")
+      s = { n, {} }
+      for k, v in raw:gmatch("(%w+)=(%d+)") do s[2][k] = tonumber(v) end
+      sufStats[sid] = s
+    end
+    local sc = 0
+    for k, v in pairs(s[2]) do sc = sc + Gear.KeyScore(W, k, math.floor(pts * v / 10000)) end
+    sum, n = sum + sc, n + 1
+    if not best or sc > best then best, name, stats = sc, s[1], s[2] end
+  end
+  return best, name, stats, tonumber(pts), n > 0 and sum / n or 0 -- (last: what a roll gives on average)
+end
 function Gear.RandomGuess(rec, weights, level)
   local W = Gear.WeightsFor(weights, level)
   if not (rec and W) then return 0 end
+  local real = Gear.BestRoll(rec.id, W)
+  if real then return real * 0.8 end
   local points = rec.ilvl * (BUDGET[rec.inv] or 0.22) * (rec.quality >= 3 and 1.2 or 1)
   local best = {}
   for _, k in ipairs({ "str", "agi", "sta", "int", "spi" }) do best[#best + 1] = W[k] or 0 end

@@ -132,6 +132,7 @@ local CLASSES = { -- weapons, best armor type (1 cloth, 2 leather, 3 mail, 4 pla
 }
 
 function Gear.PlayerClass() local _, c = UnitClass("player"); return CLASSES[c] and c or "WARRIOR" end
+function Gear.Rule(class) return CLASSES[class] end
 function Gear.Weapons(class) local r = CLASSES[class]; return r and r[1] or {} end
 
 -- what kind of item an id is never changes: asked once per id
@@ -166,6 +167,7 @@ function Gear.CanUse(class, level, id)
   if itemClass == 2 then return rule[1][sub] == true end
   if itemClass == 4 then
     if sub == 6 then return rule[4] == true end
+    if sub == 7 or sub == 8 or sub == 9 then return class == (sub == 7 and "PALADIN" or sub == 8 and "DRUID" or "SHAMAN") end -- (relics)
     if loc == "INVTYPE_CLOAK" or sub == 0 or sub > 4 then return true end
     return sub <= (level >= 40 and rule[3] or rule[2])
   end
@@ -211,7 +213,8 @@ local RANGEDSUB = { [2] = true, [3] = true, [16] = true, [18] = true }
 function Gear.DpsWeight(W, sub, offhand)
   if sub == 19 then return W.dpswand or W.dps or 0 end
   if RANGEDSUB[sub] then return W.dpsranged or W.dps or 0 end
-  if offhand then return W.dpsoh or 0 end
+  -- (2.101.0: at most 0.4 of the main hand. WoWSims' numbers for WoW Forever are 0.2 to 0.4; it was up to 0.8)
+  if offhand then return math.min(W.dpsoh or 0, 0.4 * (W.dpsmelee or W.dps or 0)) end
   return W.dpsmelee or W.dps or 0
 end
 -- a weapon's damage per second and kind, from the game or the database
@@ -378,7 +381,7 @@ function Gear:Candidates()
   return out
 end
 
-local ORDER = { Quest = 1, Drop = 2, Vendor = 3, Auction = 4, Crafted = 5 }
+local ORDER = { Quest = 1, Drop = 2, Vendor = 3, Auction = 4, Crafted = 5, Reputation = 6, PvP = 7 }
 
 -- A small picture for each way to get an item, shown on its row
 local CRAFT_ICON = { Blacksmithing = "Trade_BlackSmithing", Tailoring = "Trade_Tailoring", Leatherworking = "INV_Misc_ArmorKit_17",
@@ -391,6 +394,8 @@ function Gear.SourceIcon(s)
     local prof = s.recipe and s.recipe.prof
     return "craft", "Interface\\Icons\\" .. (CRAFT_ICON[prof] or "Trade_BlackSmithing"), (prof or "Crafted") .. " craft"
   end
+  if s.kind == "Reputation" then return "rep", "Interface\\Icons\\INV_Shirt_GuildTabard_01", "Reputation reward" end
+  if s.kind == "PvP" then return "pvp", "Interface\\Icons\\INV_BannerPVP_02", "PvP reward" end
   if s.world then return "world", "Interface\\Icons\\INV_Misc_Bag_10", "World drop" end
   if Gear.DungeonDrop(s) then return "dungeon", "Interface\\Icons\\INV_Misc_Head_Dragon_01", "Dungeon boss drop" end
   return "drop", "Interface\\Icons\\INV_Misc_Pelt_Wolf_01", "Drops from a creature"
@@ -399,10 +404,13 @@ Gear.ORDER = ORDER
 
 function Gear.Describe(s)
   if s.kind == "Auction" then return "Auction house, from " .. GL.Money(s.price, true) end
+  if s.kind == "Crafted" and not s.recipe then return s.prof .. (s.skill > 0 and (" " .. s.skill) or "") .. " craft" .. (s.own and " (only the crafter can wear it)" or "") end
+  if s.kind == "Reputation" then return s.stand .. " with " .. s.who end
+  if s.kind == "PvP" then return s.rank and "PvP rank reward" or "PvP reward" end
   if s.kind == "Crafted" then return s.recipe.prof .. (s.recipe.skill > 0 and (" " .. s.recipe.skill) or "") .. " craft" end
-  local zone = (s.zone and s.zone ~= "") and (", " .. s.zone) or ""
+  local zone = (s.zone and s.zone ~= "" and not tostring(s.who):find(s.zone, 1, true)) and (", " .. s.zone) or ""
   if s.kind == "Quest" then return "Quest: " .. s.who .. zone end
-  if s.kind == "Vendor" then return "Sold by " .. s.who .. zone .. (s.price and s.price > 0 and (" for " .. GL.Money(s.price, true)) or "") end
+  if s.kind == "Vendor" then return (s.pvp and "PvP vendor " or "Sold by ") .. s.who .. zone .. (s.price and s.price > 0 and (" for " .. GL.Money(s.price, true)) or s.who == "Pix Xizzix" and " for Reals" or "") end
   if s.world then return "World drop: rare, from many creatures" end
   return "Dropped by " .. s.who .. zone
 end
@@ -413,7 +421,7 @@ function Gear.Cost(sources)
   for _, s in ipairs(sources) do
     local c
     if s.kind == "Auction" or s.kind == "Vendor" then c = s.price
-    elseif s.kind == "Crafted" then c = GL.Profit:Cost(s.recipe) end
+    elseif s.kind == "Crafted" and s.recipe then c = GL.Profit:Cost(s.recipe) end
     if c and (not best or c < best) then best = c end
   end
   return best

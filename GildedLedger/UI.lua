@@ -982,14 +982,14 @@ UI.SECTIONS = {
   -- (2.87.0: Crafting and Professions are one tab; the fifth entry puts a small heading above that page in the menu)
   { "profs", "Professions", "craft", { "level", "profit", "list", "cooldowns", "favor", "camping", "gathering", "fishing", "lockpicking" },
     { profit = "Crafting", gathering = "Gathering" } },
-  { "gearsec", "Gear", "gear", { "gear", "bislists", "wishlist", "talents", "training", "enchants", "pets", "armory" } },
+  { "gearsec", "Gear", "gear", { "gear", "levelgear", "bislists", "wishlist", "talents", "training", "enchants", "pets", "armory" } },
   { "dungeonsec", "Dungeons", "dungeon", { "dungeons", "attune", "groups" } }, -- (2.75.0: a tab of its own; it was under World)
   { "world", "World", "hunt", { "zones", "classquests", "mounts", "library", "reals", "boats" } },
   { "toolsec", "Tools", "tools", { "tools", "macros" } }, -- (2.56.0: its own tab; it was under Home)
 }
 UI.SUBLABEL = { flips = "Flips", sell = "Sell", dis = "Disenchant", watch = "Price watch", trade = "Trade board", profit = "Crafting profit", list = "Shopping list",
   cooldowns = "Cooldowns", favor = "Merchant's Favor", level = "Leveling", gathering = "Gathering", fishing = "Fishing", camping = "Camping", gear = "Best in slot", talents = "Talents",
-  dungeons = "Dungeons", attune = "Attunements", boats = "Boats", training = "Training", enchants = "Enchants", pets = "Hunter pets", armory = "Armory", bislists = "BiS lists", wishlist = "Wish list", library = "Library books", reals = "Undermine Reals", zones = "Zones", goldguide = "Gold guide", tools = "Tools", macros = "Macros", classquests = "Class quests", lockpicking = "Lockpicking", mounts = "Mounts", groups = "Group finder" }
+  dungeons = "Dungeons", attune = "Attunements", boats = "Boats", training = "Training", enchants = "Enchants", pets = "Hunter pets", armory = "Armory", bislists = "BiS lists", wishlist = "Wish list", library = "Library books", reals = "Undermine Reals", zones = "Zones", goldguide = "Gold guide", tools = "Tools", macros = "Macros", levelgear = "Gear by level", classquests = "Class quests", lockpicking = "Lockpicking", mounts = "Mounts", groups = "Group finder" }
 -- each page's picture in the menu, and where a tab with a single page can take you next
 UI.PAGE_ICON = { home = "INV_Misc_Rune_01", flips = "INV_Misc_Coin_02", sell = "INV_Misc_Coin_16", dis = "INV_Enchant_Disenchant", watch = "INV_Misc_Spyglass_03", trade = "INV_Misc_GroupLooking",
   profit = "INV_Misc_Gear_01", list = "INV_Misc_Note_02", cooldowns = "INV_Misc_PocketWatch_01", favor = "INV_Crate_01", level = "INV_Misc_Book_08",
@@ -997,7 +997,7 @@ UI.PAGE_ICON = { home = "INV_Misc_Rune_01", flips = "INV_Misc_Coin_02", sell = "
   goldguide = "INV_Misc_Bag_10_Blue", gear = "INV_Chest_Plate06", talents = "Ability_Marksmanship", training = "INV_Misc_Book_09", enchants = "Trade_Engraving",
   pets = "Ability_Hunter_BeastTaming", bislists = "INV_Crown_01", wishlist = "INV_Misc_Gem_Topaz_01", armory = "INV_Shield_06", dungeons = "INV_Misc_Head_Dragon_01", groups = "INV_Letter_15", classquests = "INV_Scroll_03",
   mounts = "Ability_Mount_RidingHorse", attune = "INV_Misc_Key_10", library = "INV_Misc_Book_05", zones = "INV_Misc_Spyglass_02", reals = "INV_Misc_Coin_01", boats = "INV_Misc_Anchor",
-  alts = "INV_Misc_Head_Human_01", tools = "INV_Misc_Wrench_01", macros = "INV_Misc_Note_01" }
+  alts = "INV_Misc_Head_Human_01", tools = "INV_Misc_Wrench_01", macros = "INV_Misc_Note_01", levelgear = "INV_Chest_Plate06" }
 UI.NEXT = { dungeonsec = { "gear", "classquests", "list" }, home = { "gear", "level", "flips", "list", "dungeons" }, toolsec = { "gathering", "list", "goldguide" } }
 function UI.SectionOf(key)
   for _, s in ipairs(UI.SECTIONS) do for _, k in ipairs(s[4]) do if k == key then return s end end end

@@ -202,13 +202,19 @@ function Guide:Steps(item, s)
     if #chain > 1 then steps.chain = #chain end
     if not current then steps[#steps + 1] = { text = "Reward collected: " .. item.name, done = true } end
   elseif s.kind == "Quest" then
-    steps[#steps + 1] = { text = "Do the quest " .. (s.who or "") .. (s.giver and (" from " .. s.giver) or ""),
-      sub = s.zone and s.zone ~= "" and ("in " .. s.zone) or nil }
+    local p = GL.ItemDB and GL.ItemDB.Point(s)
+    if s.first then
+      steps[#steps + 1] = { text = "Start the chain: " .. s.first .. (s.giver and (" from " .. s.giver) or ""), sub = p and ("in " .. (Nav.MapName(p) or "?")) or nil, points = p and { p } or nil }
+      steps[#steps + 1] = { text = ("Follow it to %s (quest %d)"):format(s.who or "?", s.chain or 2), sub = s.zone and ("in " .. s.zone) or nil }
+    else
+      steps[#steps + 1] = { text = "Do the quest " .. (s.who or "") .. (s.giver and (" from " .. s.giver) or ""),
+        sub = p and ("in " .. (Nav.MapName(p) or "?")) or s.zone and s.zone ~= "" and ("in " .. s.zone) or nil, points = p and { p } or nil }
+    end
   elseif s.kind == "Drop" and s.world then
     local lv = GL.GearSources.items and GL.GearSources.items[item.id] and GL.GearSources.items[item.id].hint
     steps[#steps + 1] = { text = "Rare world drop" .. (lv and (" from creatures around level " .. lv) or ""),
       sub = "Any creature of that level can drop it. The auction house is usually quicker." }
-  elseif s.kind == "Drop" and s.npc then
+  elseif s.kind == "Drop" and s.npc and GL.GearSources:Available() then
     local name = npcName(s.npc)
     local pts = Nav.Points("npc", s.npc, name)
     local n = GL.GearSources.Npc(s.npc)
@@ -225,14 +231,27 @@ function Guide:Steps(item, s)
         points = pts }
     end
   elseif s.kind == "Drop" then
-    steps[#steps + 1] = { text = "Loot it from " .. (s.who or "creatures"), sub = s.zone and s.zone ~= "" and ("in " .. s.zone) or nil }
+    local p = GL.ItemDB and GL.ItemDB.Point(s)
+    if s.dungeon and p then
+      steps[#steps + 1] = { text = "Go to " .. s.dungeon, sub = "Entrance in " .. (Nav.MapName(p) or "?"), done = inDungeon(s.dungeon), points = { p } }
+      steps[#steps + 1] = { text = "Defeat " .. (s.who or "the boss") .. " inside", sub = s.chance and ("It drops about %d%% of the time."):format(math.max(1, math.floor(s.chance + 0.5))) or "It may take a few runs: drops are random." }
+    else
+      steps[#steps + 1] = { text = "Loot it from " .. (s.who or "creatures"), sub = s.zone and s.zone ~= "" and ("in " .. s.zone) or nil, points = p and { p } or nil }
+    end
+  elseif s.kind == "Reputation" then
+    steps[#steps + 1] = { text = ("Become %s with %s"):format(s.stand, s.who), sub = "Then buy it from their quartermaster." }
+  elseif s.kind == "PvP" then
+    steps[#steps + 1] = { text = s.rank and "Reach the PvP rank it needs" or "Earn it in battlegrounds", sub = "Then get it from a PvP vendor." }
   elseif s.kind == "Vendor" then
     local pts = s.npc and Nav.Points("npc", s.npc, s.who) or {}
+    if #pts == 0 and GL.ItemDB then pts = { GL.ItemDB.Point(s) } end
     steps[#steps + 1] = { text = "Buy from " .. (s.who or "a vendor") .. (s.price and s.price > 0 and (" for " .. GL.Money(s.price, true)) or ""),
       sub = zoneOf(pts) and ("in " .. zoneOf(pts)) or (s.zone and s.zone ~= "" and ("in " .. s.zone)) or nil, points = pts }
   elseif s.kind == "Auction" then
     steps[#steps + 1] = { text = "Buy it at the auction house" .. (s.price and (" (from " .. GL.Money(s.price, true) .. " at the last scan)") or ""),
       sub = "Open the auction house and use Find in AH." }
+  elseif s.kind == "Crafted" and not s.recipe then
+    steps[#steps + 1] = { text = ("Have it crafted: %s%s"):format(s.prof or "?", (s.skill or 0) > 0 and (" " .. s.skill) or ""), sub = "Ask a crafter in trade chat, or look on the auction house." }
   elseif s.kind == "Crafted" and s.recipe then
     local r = s.recipe
     local cost = GL.Profit:Cost(r)

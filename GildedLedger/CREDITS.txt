@@ -336,3 +336,8 @@ ErorNya (GPL-3.0) and GlassHouse (MIT); the code is our own.
 2.100.0
 - Macros written for this addon. What works in WoW Forever's macros (focus, mouseover and cursor conditions, 255 letters, renamed spells) was
   looked up at warcraftmaps.com, mmonster.co and senseos.gg. Facts only, no macro texts taken.
+
+2.101.0
+- Where gear comes from and the rolls of random gear: WoWSims for WoW Forever (MIT, https://github.com/wowsims/forever).
+- Quest levels, chains, quest givers and places: QuestieDB Forever (GPL-3.0).
+- The picks were compared with buildsforge.com's rogue leveling guide. Facts only.
