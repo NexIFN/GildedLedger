@@ -1,4 +1,4 @@
-GILDED LEDGER 2.102.0 - for World of Warcraft: Forever (interface 16001, 16002)
+GILDED LEDGER 2.102.1 - for World of Warcraft: Forever (interface 16001, 16002)
 Copyright (C) 2026 Flint. Free software under the GPL-3.0-or-later (LICENSE.txt). Sources and thanks: CREDITS.txt.
 
 INSTALL
@@ -1934,3 +1934,8 @@ Dungeons and gear
 - Trinkets still use Gilded Ledger's own score: Pawn doesn't rate them.
 - Settings > Looting > "Judge gear with Pawn" turns it off.
 - The test roll now picks a piece for your class and level, so there's something to compare.
+
+2.102.1 - The game's own shop, whole again
+- Switching from Gilded Ledger's shop to the game's own window left out the prices and stretched the "Merchant" tab across the screen. Both are right again.
+- The game's window was made tiny while ours was open, and the game measured its words at that size. It now keeps its size and waits off the screen instead.
+- Gear finder: opening a piece that comes from reputation or PvP gave an error instead of its details.

@@ -1,6 +1,5 @@
-# 2.102.0
+# 2.102.1
 
-- new need / greed window: what you wear vs what dropped, how much better it is, and every stat side by side
-- the suggested button is the big one
-- several rolls at once stay small, one is open at a time
-- got pawn installed? upgrades, tooltips and the gear pages now use your pawn scale
+- switching to the game's own shop window shows prices again
+- the merchant tab at the bottom isnt stretched across the screen anymore
+- gear finder: reputation and pvp pieces open again instead of giving an error

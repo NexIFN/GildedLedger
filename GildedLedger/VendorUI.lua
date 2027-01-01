@@ -142,23 +142,38 @@ GL:On("UI_ERROR_MESSAGE", function(_, msg)
 end)
 
 -- ------------------------------------------------------------------ the game's window: kept open, out of sight
+-- (2.102.1) See-through and off the screen, at its own size. It used to be made tiny, but the game measures its words while
+-- it fills its shop: measured that small they came out enormous, which left no prices and a "Merchant" tab across the screen.
+-- The game puts its windows back in a row whenever another one opens, so while ours is up it's kept off the screen.
+local function away(m)
+  if m.IsClampedToScreen and m:IsClampedToScreen() then V.nativeHidden.clamped = true; m:SetClampedToScreen(false) end
+  m:ClearAllPoints(); m:SetPoint("TOPLEFT", UIParent, "TOPRIGHT", 2000, 0)
+end
+local keeper = CreateFrame("Frame"); keeper:Hide()
+keeper:SetScript("OnUpdate", function()
+  local was = V.nativeHidden
+  if not was then keeper:Hide(); return end
+  local left = was.frame:GetLeft()
+  if left and left * was.frame:GetEffectiveScale() < (UIParent:GetWidth() or 0) * UIParent:GetEffectiveScale() then away(was.frame) end
+  if was.frame:GetAlpha() > 0 then was.frame:SetAlpha(0) end
+end)
+V.keeper = keeper
 local function nativeHide()
   local m = rawget(_G, "MerchantFrame")
   if not m or (V.nativeHidden and V.nativeHidden.frame == m) then return end
-  V.nativeHidden = { frame = m, alpha = m:GetAlpha(), scale = m:GetScale() }
-  m:SetAlpha(0); m:SetScale(0.01)          -- tiny and see-through: its buttons can't be hit
+  V.nativeHidden = { frame = m, alpha = m:GetAlpha() }
+  m:SetAlpha(0); away(m); keeper:Show()
 end
 local function nativeShow()
   local m = rawget(_G, "MerchantFrame")
   local was = V.nativeHidden
-  if not (m and was and was.frame == m) then V.nativeHidden = nil; return end
-  -- (never back to "invisible": something else may have been fading or sizing it when we came)
-  m:SetAlpha((was.alpha or 0) > 0.1 and was.alpha or 1); m:SetScale((was.scale or 0) > 0.1 and was.scale or 1)
-  V.nativeHidden = nil
+  V.nativeHidden = nil; keeper:Hide()
+  if not (m and was and was.frame == m) then return end
+  -- (never back to "invisible": something else may have been fading it when we came)
+  m:SetAlpha((was.alpha or 0) > 0.1 and was.alpha or 1)
+  if was.clamped then m:SetClampedToScreen(true) end
 end
--- (2.101.1) The game places its windows by dividing by their size. Ours made it tiny, so when the game placed it meanwhile
--- (a bag or another window opening is enough) it landed a hundred times too far away: there, but far off the screen.
--- So it is put where our window was, unless you've dragged it to a place of its own.
+-- Back on the screen: where our window was, unless you've dragged it to a place of its own.
 local function nativePlace(left, top)
   local m = rawget(_G, "MerchantFrame")
   if not m then return end

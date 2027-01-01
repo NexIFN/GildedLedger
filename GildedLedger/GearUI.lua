@@ -565,7 +565,7 @@ function UI:RefreshGearDetail()
     b:SetShown(w ~= nil)
     if w then
       local key, path = Gear.SourceIcon(w)
-      local name = ({ quest = "Quest", vendor = "Vendor", auction = "Auction", craft = "Crafted", world = "World drop", dungeon = "Dungeon", drop = "Drop" })[key]
+      local name = ({ quest = "Quest", vendor = "Vendor", auction = "Auction", craft = "Crafted", world = "World drop", dungeon = "Dungeon", drop = "Drop", rep = "Reputation", pvp = "PvP" })[key] or "Other"
       b.label:SetText("|T" .. path .. ":14:14|t " .. name); b:SetActive(i == state.way)
     end
   end
