@@ -231,7 +231,7 @@ end
 local cache, order = {}, {}
 local function key(class, spec, level, faction)
   local s = GL.settings
-  return table.concat({ class, spec, level, faction, s.lgWorld and "w" or "", s.lgRaid and "r" or "", s.lgPvp and "p" or "" }, ":")
+  return table.concat({ class, spec, level, faction, s.lgWorld and "w" or "", s.lgRaid and "r" or "", s.lgPvp and "p" or "", class == Gear.PlayerClass() and GL.PawnLink and (GL.PawnLink.WeightsFor(class, (LG.Specs(class)[spec] or {})[1]) and GL.PawnLink.sig) or "" }, ":")
 end
 function LG.Get(class, spec, level, faction)
   local k = key(class, spec, level, faction)

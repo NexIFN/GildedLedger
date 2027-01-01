@@ -38,6 +38,15 @@ function U.Compare(link)
   local role, class = U.Role()
   local level = UnitLevel and UnitLevel("player") or 1
   if not role or not Gear.CanUse(class, level, id) then return nil end
+  -- (2.102.0) Pawn's own answer when it has one
+  local pw = GL.PawnLink and GL.PawnLink.Compare(link)
+  if pw then
+    for _, sid in ipairs(slot[2]) do if GetInventoryItemLink and GetInventoryItemLink("player", sid) == link then return nil end end
+    local need = GL.ItemFull and select(5, GL.ItemFull(id))
+    if pw.empty then return pw.new, 0, pw.label, need, nil, pw end
+    local cur = pw.cur and pw.cur > 0 and pw.cur or pw.new
+    return pw.held and cur or cur * (1 + pw.pct), cur, pw.label, need, nil, pw
+  end
   local wt = role[2].gf and { gf = role[2].gf, spec = role[2].spec, level = level } or role[2]
   -- (2.52.0: effects, random rolls and armor fit count, as on the Best in slot page)
   local score = Gear.ItemScore(id, link, wt, level, class)

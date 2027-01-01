@@ -284,7 +284,7 @@ local sufCache = {}
 function Gear.SuffixLink(id, sid) return ("item:%d:0:0:0:0:0:%d:0:0"):format(id, sid) end
 function Gear.SuffixScore(rec, weights, level)
   if not (rec and rec.random) then return nil end
-  local key = rec.id .. ":" .. tostring(weights and (weights.spec or weights[1]) or "") .. ":" .. tostring(level)
+  local key = rec.id .. ":" .. tostring(weights and (weights.spec or weights[1]) or "") .. ":" .. tostring(level) .. (GL.PawnLink and GL.PawnLink.sig or "")
   local c = sufCache[key]
   if c and c.complete then return c.avg, c.best, c.bestSid, true end
   local fn = (C_Item and C_Item.GetItemStats) or GetItemStats

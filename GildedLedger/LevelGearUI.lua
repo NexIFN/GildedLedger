@@ -152,7 +152,7 @@ function UI:RefreshLevelGear(keep)
   for _, c in ipairs(page.checks) do c:Refresh() end
   if not (page.level.HasFocus and page.level:HasFocus()) and page.level:GetText() ~= tostring(st.level) then page.level:SetText(tostring(st.level)) end
   local res = LG.Get(st.class, st.spec, st.level, myFaction())
-  page.sum:SetText(res and ("The best you can get by level %d, and how. Click a piece for details."):format(st.level) or "Going through the gear...")
+  page.sum:SetText(res and ("The best you can get by level %d, and how. Click a piece for details.%s"):format(st.level, st.class == Gear.PlayerClass() and GL.PawnLink and GL.PawnLink.WeightsFor(st.class, specs[st.spec][1]) and "  |cffffd36aScored with Pawn.|r" or "") or "Going through the gear...")
   if not res then return end -- (the last list stays until the new one is there)
   local rows = {}
   for i, name in ipairs(LG.SLOTS) do rows[i] = { i = i, name = name, s = res[i] } end

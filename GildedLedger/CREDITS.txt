@@ -341,3 +341,6 @@ ErorNya (GPL-3.0) and GlassHouse (MIT); the code is our own.
 - Where gear comes from and the rolls of random gear: WoWSims for WoW Forever (MIT, https://github.com/wowsims/forever).
 - Quest levels, chains, quest givers and places: QuestieDB Forever (GPL-3.0).
 - The picks were compared with buildsforge.com's rogue leveling guide. Facts only.
+
+2.102.0
+- PawnLink.lua asks the addon Pawn (Copyright Travis Spomer, CC BY-NC-ND 3.0) for its upgrade percentage and the weights of your own scale, through the functions it offers other addons, and only when you have it installed. None of Pawn's code or numbers are in Gilded Ledger.

@@ -1,4 +1,4 @@
-GILDED LEDGER 2.101.1 - for World of Warcraft: Forever (interface 16001, 16002)
+GILDED LEDGER 2.102.0 - for World of Warcraft: Forever (interface 16001, 16002)
 Copyright (C) 2026 Flint. Free software under the GPL-3.0-or-later (LICENSE.txt). Sources and thanks: CREDITS.txt.
 
 INSTALL
@@ -1924,3 +1924,13 @@ Dungeons and gear
   have, and asks for a second click before spending them. No need to change to the game's window any more.
 - "Game window" shows the game's shop again. The game could place it far off the screen while ours was open. A "Gilded Ledger window"
   button above it takes you back.
+
+2.102.0 - Yours against this
+- The Need / Greed window is new: what you wear on the left, what dropped on the right, how much better it is in the middle, and each stat as two bars.
+- The suggested choice is the big button. Your party's choices show while you decide; once you've chosen, everyone's rolls take the place of the stats.
+- Several rolls at once: one is open, the others wait as slim bars with their own buttons. Click a bar to open it.
+- Something that isn't an upgrade shows what it's worth instead: auction house, disenchanted and vendor.
+- With the addon Pawn installed, its upgrade percentage is used in the roll window, in tooltips and in the Armory, and the stat weights of your scale (your own scales too) on the gear pages for your own spec. Without Pawn nothing changes: Gilded Ledger's own weights.
+- Trinkets still use Gilded Ledger's own score: Pawn doesn't rate them.
+- Settings > Looting > "Judge gear with Pawn" turns it off.
+- The test roll now picks a piece for your class and level, so there's something to compare.

@@ -1,4 +1,6 @@
-# 2.101.1
-- you can now buy stuff with merchants favor, reals and other tokens right in our shop window, it asks once before spending
-- fixed the game window button, the normal shop doesnt go invisible anymore
-- added a button to swap back to our window
+# 2.102.0
+
+- new need / greed window: what you wear vs what dropped, how much better it is, and every stat side by side
+- the suggested button is the big one
+- several rolls at once stay small, one is open at a time
+- got pawn installed? upgrades, tooltips and the gear pages now use your pawn scale

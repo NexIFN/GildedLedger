@@ -94,6 +94,7 @@ function Set.Topics()
       { custom = "restock", title = "restock list", h = 62 },
       "Looting",
       { "qQuickLoot", "Loot everything at once", "When the game auto-loots, takes it all in one go." },
+      { "usePawn", "Judge gear with Pawn", "Uses the Pawn addon's upgrades and stat weights when you have it. Off: Gilded Ledger's own.", after = function() GL.PawnLink.Forget(); if GL.LevelGear then GL.LevelGear.Forget() end end },
       { "lootRolls", "My Need / Greed window", "Says what the item means for you, suggests Need or Greed, and shows everyone's rolls.", btn = { "Show one", away(function() GL.LootRoll.Test() end) } },
       { "wishFlash", "Wish list: light up the screen", "Gold light round the edges when a wished item is up for a roll.", btn = { "Show me", away(function() GL.Wish.Test() end) } },
       { "wishSound", "Wish list: sound", "The raid warning sound, once." },

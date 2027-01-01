@@ -1,8 +1,8 @@
 ## Interface: 16001, 16002
 ## Title: |cffffd36aGilded Ledger|r
 ## Notes: All-in-one for WoW Forever: auction flips, crafting profit, cheapest profession leveling, gear, alts and everyday helpers
-## OptionalDeps: QuestieDB, Questie, TradeSkillMaster, Auctionator, ForeverPrices, ForeverFlip
-## Version: 2.101.1
+## OptionalDeps: QuestieDB, Questie, TradeSkillMaster, Auctionator, ForeverPrices, ForeverFlip, Pawn
+## Version: 2.102.0
 ## Author: Flint
 ## X-License: GPL-3.0-or-later
 ## X-Credits: see CREDITS.txt
@@ -76,6 +76,7 @@ Flights.lua
 CraftTimer.lua
 QoL.lua
 Tooltips.lua
+PawnLink.lua
 Upgrades.lua
 Enchants.lua
 Bis.lua

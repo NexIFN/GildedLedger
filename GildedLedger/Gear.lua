@@ -60,6 +60,8 @@ local gfCache = {}
 function Gear.SpecWeights(class, spec, level)
   local c = GL.GEAR_WEIGHTS and GL.GEAR_WEIGHTS[class]
   if not c then return nil end
+  local own = GL.PawnLink and GL.PawnLink.WeightsFor(class, spec) -- (2.102.0: your Pawn scale, for your own spec)
+  if own then return own end
   level = math.max(1, math.min(60, math.floor(level or 60)))
   local key = class .. ":" .. tostring(spec) .. ":" .. level
   if gfCache[key] then return gfCache[key] end

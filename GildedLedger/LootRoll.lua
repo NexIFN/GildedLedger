@@ -132,10 +132,13 @@ function LR.Advise(d)
   -- gear: an upgrade for your spec?
   local U = GL.Upgrades
   local score, worn, role, req
-  if U and U.Compare and link then score, worn, role, req = U.Compare(link) end -- (not "U and U.Compare(link)": that keeps one value)
+  local pawn, _
+  if U and U.Compare and link then score, worn, role, req, _, pawn = U.Compare(link) end -- (not "U and U.Compare(link)": that keeps one value)
   local level = UnitLevel and UnitLevel("player") or 1
+  a.pawn = pawn
   if score then
     local gain = worn > 0 and (score - worn) / worn or math.huge
+    a.gain, a.role = gain, role
     if gain >= LR.MIN_GAIN then
       local pct = worn > 0 and ("+%d%%"):format(math.floor(gain * 100 + 0.5)) or "empty slot"
       if req and req > level then
@@ -146,7 +149,7 @@ function LR.Advise(d)
         a.why = ("Upgrade for %s: %s"):format(role or "you", pct)
       end
     else
-      a.why = gain > -0.005 and ("About the same as yours for %s"):format(role or "you") or ("Worse than yours for %s"):format(role or "you")
+      a.why = pawn and pawn.held and "Pawn: no upgrade over what you have" or gain > -0.005 and ("About the same as yours for %s"):format(role or "you") or ("Worse than yours for %s"):format(role or "you")
     end
   elseif d.classID == 2 or d.classID == 4 then
     local equip = d.equipLoc and d.equipLoc ~= "" and d.equipLoc ~= "INVTYPE_NON_EQUIP_IGNORE" and d.equipLoc ~= "INVTYPE_NON_EQUIP"
@@ -178,7 +181,11 @@ function LR.Advise(d)
 end
 
 -- ------------------------------------------------------------------ the cards
-local CARD_W, CARD_H = 400, 116
+-- 2.102.0: yours against this. What you wear on the left, what dropped on the right, how much better it is in the middle, and
+-- each stat as two bars. One card is open at a time; more rolls wait as slim bars under it (a click opens one). Once you've
+-- chosen, the stats make room for everyone's rolls.
+local CARD_W, CARD_H, HEAD, SLIM = 480, 200, 96, 54
+LR.STATS = 5
 local anchor
 -- 2.63.0: the cards sit around the middle of the screen. They used to grow up from near the bottom, and a card with
 -- everyone's rolls and the winner on it got tall enough to go off the top. rollPos is now the stack's center,
@@ -220,6 +227,17 @@ local function layout()
 end
 LR.Layout = layout
 
+local MEDIA = "Interface\\AddOns\\GildedLedger\\Media\\"
+local GOOD, BAD, GOLD, CALM = { 0.5, 0.9, 0.6 }, { 1, 0.56, 0.48 }, { 1, 0.83, 0.42 }, { 0.7, 0.66, 0.58 }
+local FILL = { [LR.NEED] = { 0.5, 0.9, 0.6 }, [LR.GREED] = { 1, 0.83, 0.42 }, [LR.DE] = { 0.75, 0.6, 1 }, [LR.PASS] = { 0.74, 0.69, 0.6 } }
+local function flat(p, layer, sub) local t = p:CreateTexture(nil, layer or "ARTWORK", nil, sub or 0); t:SetColorTexture(1, 1, 1, 1); return t end
+local function shortNum(v) return v == math.floor(v) and tostring(v) or ("%.1f"):format(v) end
+
+local function itemTip(owner, side, link, rollID)
+  GameTooltip:SetOwner(owner, side)
+  if rollID and rollID > 0 and GameTooltip.SetLootRollItem then GameTooltip:SetLootRollItem(rollID) else GameTooltip:SetHyperlink(link) end
+  GameTooltip:Show()
+end
 local function newCard()
   local c = box(UIParent, CARD_W, CARD_H, "window")
   c:SetFrameStrata("HIGH"); c:SetClampedToScreen(true)
@@ -232,33 +250,58 @@ local function newCard()
     GL.settings.rollPos = { (x or ux) - ux, (y or uy) - uy, center = true }
     layout()
   end)
-  c.icon = kit.icon(c, 40); c.icon:SetPoint("TOPLEFT", 14, -14)
+  c:SetScript("OnMouseUp", function(self) if self.mode == "slim" and self.d then LR.focus = self.d.rollID; LR.Arrange() end end)
+  -- the two halves
+  c.sideL = flat(c, "ARTWORK", -6); c.sideL:SetPoint("TOPLEFT", 3, -3); c.sideL:SetSize(CARD_W / 2 - 3, HEAD - 3); c.sideL:SetVertexColor(1, 1, 1, 0.05)
+  c.sideR = flat(c, "ARTWORK", -6); c.sideR:SetPoint("TOPRIGHT", -3, -3); c.sideR:SetSize(CARD_W / 2 - 3, HEAD - 3)
+  c.icon = kit.icon(c, 34)
   c.iconHit = CreateFrame("Button", nil, c); c.iconHit:SetAllPoints(c.icon)
-  c.iconHit:SetScript("OnEnter", function(self)
-    local d = c.d
-    if not d then return end
-    GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-    if d.rollID > 0 and GameTooltip.SetLootRollItem then GameTooltip:SetLootRollItem(d.rollID) else GameTooltip:SetHyperlink(d.link) end
-    GameTooltip:Show()
-  end)
+  c.iconHit:SetScript("OnEnter", function(self) local d = c.d; if d then itemTip(self, "ANCHOR_RIGHT", d.link, d.rollID) end end)
   c.iconHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
   c.iconHit:SetScript("OnClick", function() if c.d and IsModifiedClick and IsModifiedClick() and HandleModifiedItemClick then HandleModifiedItemClick(c.d.link) end end)
   c.count = text(c, 11, C.text, "RIGHT"); c.count:SetPoint("BOTTOMRIGHT", c.icon, "BOTTOMRIGHT", -1, 2)
-  c.name = text(c, 13, C.text); c.name:SetPoint("TOPLEFT", 64, -13); c.name:SetWidth(CARD_W - 120)
-  c.sub = text(c, 10, C.muted); c.sub:SetPoint("TOPLEFT", 64, -31); c.sub:SetWidth(CARD_W - 80)
-  c.why = text(c, 11, C.text); c.why:SetPoint("TOPLEFT", 64, -46); c.why:SetWidth(CARD_W - 80)
-  c.time = text(c, 10, C.muted, "RIGHT"); c.time:SetPoint("TOPRIGHT", -14, -14); c.time:SetWidth(50)
+  c.nameTop = text(c, 10, C.muted, "RIGHT"); c.nameTop:SetPoint("TOPRIGHT", -56, -14); c.nameTop:SetWidth(140)
+  c.name = text(c, 13, C.text)
+  c.under = text(c, 10, C.muted, "RIGHT"); c.under:SetPoint("TOPRIGHT", -56, -66); c.under:SetWidth(140)
+  c.old = kit.icon(c, 34); c.old:SetPoint("TOPLEFT", 14, -24)
+  c.oldHit = CreateFrame("Button", nil, c); c.oldHit:SetAllPoints(c.old)
+  c.oldHit:SetScript("OnEnter", function(self) if c.oldLink then itemTip(self, "ANCHOR_LEFT", c.oldLink) end end)
+  c.oldHit:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  c.oldTop = text(c, 10, C.muted); c.oldTop:SetPoint("TOPLEFT", 56, -14); c.oldTop:SetWidth(140)
+  c.oldName = text(c, 13, C.text); c.oldName:SetPoint("TOPLEFT", 56, -28); c.oldName:SetWidth(138); c.oldName:SetWordWrap(true)
+  c.oldUnder = text(c, 10, C.muted); c.oldUnder:SetPoint("TOPLEFT", 56, -66); c.oldUnder:SetWidth(140)
+  -- how much better: the disc in the middle
+  local m = CreateFrame("Frame", nil, c); m:SetSize(78, 78); m:SetPoint("TOP", 0, -10); m:SetFrameLevel(c:GetFrameLevel() + 4); c.disc = m
+  m.back = m:CreateTexture(nil, "BACKGROUND"); m.back:SetAllPoints(); m.back:SetTexture(MEDIA .. "disc.png"); m.back:SetVertexColor(0.05, 0.045, 0.04, 1)
+  m.ring = m:CreateTexture(nil, "BORDER"); m.ring:SetAllPoints(); m.ring:SetTexture(MEDIA .. "disc_ring.png")
+  m.big = text(m, 18, C.text, "CENTER"); m.big:SetPoint("CENTER", 0, 6); m.big:SetWidth(74)
+  m.small = text(m, 10, C.muted, "CENTER"); m.small:SetPoint("CENTER", 0, -12); m.small:SetWidth(70)
+  c.why = text(c, 12, C.text, "CENTER"); c.why:SetWidth(CARD_W - 28)
+  c.sub = text(c, 10, C.muted, "CENTER"); c.sub:SetWidth(CARD_W - 28)
+  c.party = text(c, 11, C.text); c.party:SetWidth(CARD_W - 80); c.party:SetWordWrap(true)
+  c.time = text(c, 11, C.text, "RIGHT"); c.time:SetWidth(50)
+  c.short = text(c, 11, C.muted); c.short:SetPoint("TOPLEFT", 56, -28); c.short:SetWidth(200)
+  -- each stat: yours, its bar, the name, the bar of the new one, its number
+  c.stats = {}
+  for i = 1, LR.STATS do
+    local r = CreateFrame("Frame", nil, c); r:SetSize(CARD_W - 28, 18); r:EnableMouse(false)
+    r.a = text(r, 12, C.muted); r.a:SetPoint("LEFT", 0, 0); r.a:SetWidth(48)
+    r.b = text(r, 12, C.text, "RIGHT"); r.b:SetPoint("RIGHT", 0, 0); r.b:SetWidth(76)
+    r.n = text(r, 12, C.text, "CENTER"); r.n:SetPoint("CENTER"); r.n:SetWidth(130)
+    r.ta = flat(r, "ARTWORK", 0); r.ta:SetSize(84, 7); r.ta:SetPoint("RIGHT", r, "CENTER", -68, 0); r.ta:SetVertexColor(1, 1, 1, 0.07)
+    r.tb = flat(r, "ARTWORK", 0); r.tb:SetSize(84, 7); r.tb:SetPoint("LEFT", r, "CENTER", 68, 0); r.tb:SetVertexColor(1, 1, 1, 0.07)
+    r.fa = flat(r, "ARTWORK", 2); r.fa:SetPoint("RIGHT", r.ta, "RIGHT"); r.fa:SetHeight(7); r.fa:SetVertexColor(0.55, 0.56, 0.6, 0.9)
+    r.fb = flat(r, "ARTWORK", 2); r.fb:SetPoint("LEFT", r.tb, "LEFT"); r.fb:SetHeight(7)
+    c.stats[i] = r
+  end
   -- the time left
-  c.track = c:CreateTexture(nil, "ARTWORK"); c.track:SetPoint("BOTTOMLEFT", 14, 9); c.track:SetSize(CARD_W - 28, 3)
-  c.track:SetColorTexture(1, 1, 1, 0.08)
-  c.bar = c:CreateTexture(nil, "OVERLAY"); c.bar:SetPoint("LEFT", c.track, "LEFT"); c.bar:SetSize(CARD_W - 28, 3)
-  c.bar:SetColorTexture(0.85, 0.68, 0.3, 0.9)
+  c.track = flat(c, "ARTWORK", 1); c.track:SetVertexColor(1, 1, 1, 0.08); c.track:SetSize(CARD_W - 28, 3)
+  c.bar = flat(c, "ARTWORK", 3); c.bar:SetPoint("LEFT", c.track, "LEFT"); c.bar:SetSize(CARD_W - 28, 3); c.bar:SetVertexColor(0.94, 0.76, 0.36, 1)
   c.buttons = {}
-  local x = 64
   for _, t in ipairs({ LR.NEED, LR.GREED, LR.DE, LR.PASS }) do
-    local b = button(c, LABEL[t], t == LR.DE and 92 or 72, 24, function() LR.Roll(c, t) end)
+    local b = button(c, LABEL[t], 100, 36, function() LR.Roll(c, t) end)
     b.rollType = t
-    b:SetPoint("TOPLEFT", x, -66)
+    b.fill = GL.Art.nine(b, "pill", 0.48, 18, "ARTWORK", 4); b.fill:Tint(FILL[t][1], FILL[t][2], FILL[t][3], 1); b.fill:SetShown(false)
     b:HookScript("OnEnter", function(self)
       GameTooltip:SetOwner(self, "ANCHOR_TOP")
       GameTooltip:AddLine(LABEL[t], 1, 0.82, 0)
@@ -268,15 +311,13 @@ local function newCard()
     end)
     b:HookScript("OnLeave", function() GameTooltip:Hide() end)
     c.buttons[t] = b
-    x = x + (t == LR.DE and 96 or 76)
   end
-  c.star = text(c, 10, { 0.45, 0.9, 0.55, 1 }, "CENTER"); c.star:SetText("suggested")
-  -- 2.61.0: everyone's choices and rolls, in two columns under the buttons (or in their place once you've chosen)
+  -- everyone's choices and rolls, once you've chosen
   c.rows = {}
-  c.rollHead = text(c, 12, C.muted); c.rollHead:SetWidth(CARD_W - 80)
+  c.rollHead = text(c, 12, C.muted); c.rollHead:SetWidth(CARD_W - 60)
   c.more = text(c, 10, C.muted)
-  c.close = button(c, "x", 20, 18, function() if c.d then LR.Remove(c.d.rollID) end end)
-  c.close:SetPoint("TOPRIGHT", -8, -30); c.close:Hide()
+  c.close = button(c, "x", 20, 18, function() if c.d then LR.Remove(c.d.rollID) end end); c.close:SetFrameLevel(c:GetFrameLevel() + 6)
+  c.close:SetPoint("TOPRIGHT", -14, -HEAD - 7); c.close:Hide()
   c:SetScript("OnUpdate", function(self, dt)
     self.tick = (self.tick or 0) + dt
     if self.tick < 0.1 then return end
@@ -298,6 +339,204 @@ local function newCard()
   return c
 end
 
+-- what it's compared with: the link of what you wear there (the weaker of two)
+function LR.Worn(d)
+  local pw = d.advice and d.advice.pawn
+  if pw then return pw.old end
+  local role = GL.Upgrades and GL.Upgrades.Role and GL.Upgrades.Role()
+  local low, lowScore
+  for _, s in ipairs(GL.Gear.Slots) do
+    if s[3][d.equipLoc or ""] then
+      for _, sid in ipairs(not low and s[2] or {}) do -- (a one-hander: the main hand, as the score does)
+        local l = GetInventoryItemLink and GetInventoryItemLink("player", sid)
+        if l then
+          local sc = role and #s[2] > 1 and GL.Gear.ItemScore(tonumber(l:match("item:(%d+)")), l, role[2], UnitLevel("player"), GL.Gear.PlayerClass()) or 0
+          if not low or sc < lowScore then low, lowScore = l, sc end
+        end
+      end
+    end
+  end
+  return low
+end
+local function disc(c, col, big, small)
+  c.disc.ring:SetVertexColor(unpack(col)); c.disc.big:SetTextColor(unpack(col))
+  c.disc.big:SetText(big); c.disc.small:SetText(small or "")
+end
+-- the bars: { name, yours, new, text of yours, text of the new one, color }
+local function bars(c, list)
+  local n = math.min(#list, LR.STATS)
+  for i, r in ipairs(c.stats) do
+    local e = i <= n and list[i] or nil
+    r.on = e ~= nil
+    if e then
+      local most = math.max(e[2] or 0, e[3] or 0, 0.001) * 1.15
+      r.n:SetText(e[1]); r.a:SetText(e[4] or ""); r.b:SetText(e[5] or "")
+      r.ta:SetShown(e[4] ~= nil); r.fa:SetShown(e[4] ~= nil and (e[2] or 0) > 0); r.fb:SetShown((e[3] or 0) > 0)
+      r.fa:SetWidth(math.max(1, 84 * (e[2] or 0) / most)); r.fb:SetWidth(math.max(1, 84 * (e[3] or 0) / most))
+      r.fb:SetVertexColor(unpack(e[6] or GOOD))
+    end
+  end
+  c.nstats = n
+end
+
+-- everything that doesn't change with the card's size
+local function fillCard(c)
+  local d, a = c.d, c.d.advice
+  c.icon:SetTexture(d.texture or (GL.ItemIcon and GL.ItemIcon(d.id)) or "Interface\\Icons\\INV_Misc_QuestionMark")
+  local q = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[d.quality or 1]
+  if c.icon.ring and q then c.icon.ring:SetVertexColor(q.r, q.g, q.b) end
+  c.sideR:SetVertexColor(q and q.r or 1, q and q.g or 1, q and q.b or 1, 0.2)
+  c.count:SetText((d.count or 1) > 1 and d.count or "")
+  c.name:SetText(qualityHex(d.quality) .. (d.name or "?") .. "|r")
+  local _, _, _, ilvl, _, _, sub = GL.ItemFull(d.id)
+  c.nameTop:SetText("Dropped"); c.under:SetText((ilvl and ilvl > 1 and ("item level %d"):format(ilvl) or "") .. (d.bop and (ilvl and ilvl > 1 and ", soulbound" or "soulbound") or ""))
+  local kind = { d.bop and "Binds when picked up" or "Binds when equipped / tradable" }
+  if sub and sub ~= "" then kind[#kind + 1] = sub end
+  c.sub:SetText(table.concat(kind, "  -  ") .. (a.worth ~= "" and ("     |cffd8b86a" .. a.worth .. "|r") or ""))
+  local col = a.pick == LR.NEED and "|cff73e68c" or a.pick == LR.PASS and "|cffb39e7d" or "|cffffd36a"
+  c.why:SetText(("%s%s:|r %s%s"):format(col, LABEL[a.pick], a.why or "", a.pawn and not tostring(a.why):find("Pawn", 1, true) and "  |cffb39e7d(Pawn)|r" or ""))
+
+  local gear = a.gain ~= nil
+  local okw, wornLink = pcall(LR.Worn, d) -- (whatever goes wrong comparing, the roll itself must always show)
+  c.oldLink = gear and okw and wornLink or nil
+  local list = {}
+  if gear then
+    local pct = a.gain
+    local pctText = pct == math.huge and "new" or ("%+d%%"):format(math.floor(pct * 100 + 0.5))
+    if a.pawn and a.pawn.held then disc(c, CALM, "no", "upgrade")
+    elseif pct == math.huge then disc(c, GOOD, "New", "empty slot")
+    elseif pct >= 0.005 then disc(c, GOOD, pctText, "better")
+    elseif pct > -0.005 then disc(c, CALM, "Same", "as yours")
+    else disc(c, BAD, pctText, "worse") end
+    c.short:SetText(pct == math.huge and "|cff73e68cEmpty slot|r" or (pct > 0 and "|cff73e68c" or "|cffff8f7a") .. pctText .. "|r for " .. (a.role or "you"))
+    local oldId = c.oldLink and tonumber(c.oldLink:match("item:(%d+)"))
+    if oldId then
+      local on, _, oq, oi = GL.ItemFull(c.oldLink)
+      if not on then on, _, oq, oi = GL.ItemFull(oldId) end
+      c.old:SetTexture(GL.ItemIcon and GL.ItemIcon(oldId) or "Interface\\Icons\\INV_Misc_QuestionMark")
+      local oc = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[oq or 1]
+      if c.old.ring and oc then c.old.ring:SetVertexColor(oc.r, oc.g, oc.b) end
+      local worn = false
+      for sid = 1, 18 do if GetInventoryItemID and GetInventoryItemID("player", sid) == oldId then worn = true end end
+      c.oldTop:SetText((worn or not GetInventoryItemID) and "You wear" or "Your best"); c.oldName:SetText(qualityHex(oq) .. (on or c.oldLink:match("%[(.-)%]") or "your item") .. "|r")
+      c.oldUnder:SetText(oi and oi > 1 and ("item level %d"):format(oi) or "")
+    else c.oldTop:SetText("You wear"); c.oldName:SetText("|cffb39e7dNothing|r"); c.oldUnder:SetText("") end
+    local okc, rows = pcall(GL.Gear.Compare, d.id, d.link, oldId, c.oldLink)
+    for _, r in ipairs(okc and rows or {}) do
+      list[#list + 1] = { r.label, r.old, r.new, shortNum(r.old), shortNum(r.new) .. (r.diff ~= 0 and ("  %s%s%s|r"):format(r.diff > 0 and "|cff73e68c+" or "|cffff8f7a", "", shortNum(math.floor(r.diff * 10 + (r.diff < 0 and -0.5 or 0.5) + (r.diff < 0 and 0.999 or 0)) / 10)) or ""), r.diff >= 0 and GOOD or BAD }
+    end
+  else
+    -- nothing to compare: what it's worth, each way
+    local w = LR.Worth(d.id, d.link, d.quality, d.bop)
+    c.oldLink = nil
+    c.oldTop:SetText("Best way to sell"); c.oldUnder:SetText("")
+    c.oldName:SetText((w.best or 0) > 0 and ("|cffffd36a%s|r"):format(w.how == "ah" and "Auction house" or w.how == "de" and "Disenchant it" or "Vendor") or "|cffb39e7dWorth nothing|r")
+    local recipe = a.why and a.why:find("Recipe", 1, true)
+    if d.wish then disc(c, GOLD, "Wish", "list")
+    elseif recipe and a.pick == LR.NEED then disc(c, GOOD, "Learn", "recipe")
+    elseif (w.best or 0) > 0 then disc(c, GOLD, GL.Money(w.best, true):gsub("%s.*$", "") or "", "to sell")
+    else disc(c, CALM, "-", "") end
+    for _, k in ipairs({ { "ah", "Auction house" }, { "de", "Disenchanted" }, { "vendor", "Vendor" } }) do
+      if w[k[1]] and w[k[1]] > 0 then list[#list + 1] = { k[2], 0, w[k[1]] / w.best, nil, money(w[k[1]]), GOLD } end
+    end
+    c.short:SetText((a.why or "") ~= "" and a.why or a.worth)
+  end
+  if d.wish then c.short:SetText("|cffffd36aOn your wish list|r") end
+  c.old:SetShown(c.oldLink ~= nil); if c.old.ring then c.old.ring:SetShown(c.oldLink ~= nil) end
+  c.hasOld = c.oldLink ~= nil
+  bars(c, list)
+  local allowed = { [LR.NEED] = d.canNeed ~= false, [LR.GREED] = d.canGreed ~= false, [LR.DE] = d.canDE == true, [LR.PASS] = true }
+  local reason = { [LR.NEED] = d.reasonNeed, [LR.GREED] = d.reasonGreed, [LR.DE] = d.reasonDE }
+  for t, b in pairs(c.buttons) do
+    if b.SetEnabled then b:SetEnabled(allowed[t]) end
+    b:SetAlpha(allowed[t] and 1 or 0.4)
+    b.reason = not allowed[t] and (type(reason[t]) == "string" and reason[t] or "Not allowed for this item.") or nil
+    local lit = t == a.pick
+    b.lit = lit; b.label:SetShadowOffset(lit and 0 or 1, lit and 0 or -1)
+    if lit then b.label:SetTextColor(0.06, 0.05, 0.03) else b.label:SetTextColor(unpack(FILL[t])) end
+  end
+end
+
+-- the card's size and what shows: "open", "slim" (waiting under the open one) or "done" (you've chosen: everyone's rolls)
+local function place(c)
+  local d, m = c.d, c.mode
+  local open, slim = m == "open", m == "slim"
+  for _, w in ipairs({ c.sideL, c.sideR, c.disc, c.nameTop, c.under, c.oldTop, c.oldName, c.oldUnder }) do w:SetShown(not slim) end
+  c.old:SetShown(not slim and c.hasOld); if c.old.ring then c.old.ring:SetShown(not slim and c.hasOld) end; c.oldHit:SetShown(not slim and c.hasOld)
+  for _, w in ipairs({ c.why, c.sub, c.party }) do w:SetShown(open) end
+  c.short:SetShown(slim)
+  c.icon:ClearAllPoints(); c.name:ClearAllPoints(); c.time:ClearAllPoints(); c.track:ClearAllPoints()
+  c.name:SetJustifyH(slim and "LEFT" or "RIGHT"); c.name:SetWordWrap(not slim)
+  if slim then
+    c.icon:SetPoint("TOPLEFT", 12, -8); c.name:SetPoint("TOPLEFT", 56, -11); c.name:SetWidth(200)
+    c.time:SetPoint("TOPRIGHT", -10, -20); c.time:SetWidth(30)
+  else
+    c.icon:SetPoint("TOPRIGHT", -14, -24); c.name:SetPoint("TOPRIGHT", -56, -28); c.name:SetWidth(138)
+    c.time:SetWidth(50)
+  end
+  local y = -HEAD - 8
+  if open then
+    c.why:ClearAllPoints(); c.why:SetPoint("TOP", 0, y); y = y - 17
+    c.sub:ClearAllPoints(); c.sub:SetPoint("TOP", 0, y); y = y - 20
+  end
+  for i, r in ipairs(c.stats) do
+    r:SetShown(open and r.on == true)
+    if open and r.on then r:ClearAllPoints(); r:SetPoint("TOPLEFT", 14, y); y = y - 18 end
+  end
+  local order = { LR.NEED, LR.GREED, LR.DE, LR.PASS }
+  local shown, total = {}, 0
+  for _, t in ipairs(order) do
+    local on = (open or slim) and (t ~= LR.DE or d.canDE ~= nil)
+    c.buttons[t]:SetShown(on)
+    c.buttons[t].fill:SetShown(c.buttons[t].lit == true)
+    if on then shown[#shown + 1] = t; total = total + ((open and t == d.advice.pick) and 2 or 1) end
+  end
+  if open then
+    y = y - 6
+    c.party:ClearAllPoints(); c.party:SetPoint("TOPLEFT", 14, y)
+    c.time:SetPoint("TOPRIGHT", -14, y)
+    local ph = c.party:GetText() ~= "" and c.party:GetStringHeight() or 12
+    y = y - math.max(14, type(ph) == "number" and ph or 14) - 7
+    c.track:SetPoint("TOPLEFT", 14, y); y = y - 11
+    local unit = (CARD_W - 28 - (#shown - 1) * 6) / total
+    local x = 14
+    for _, t in ipairs(shown) do
+      local b, w = c.buttons[t], unit * (t == d.advice.pick and 2 or 1)
+      b:SetSize(w, 36); b:ClearAllPoints(); b:SetPoint("TOPLEFT", x, y); b.label:SetText(LABEL[t]); x = x + w + 6
+    end
+    c.h = -y + 36 + 14
+  elseif slim then
+    c.track:SetPoint("BOTTOMLEFT", 14, 4)
+    local x = CARD_W - 46 - #shown * 58
+    for _, t in ipairs(shown) do
+      local b = c.buttons[t]
+      b:SetSize(54, 36); b:ClearAllPoints(); b:SetPoint("TOPLEFT", x, -7); b.label:SetText(t == LR.DE and "Dis." or LABEL[t]); x = x + 58
+    end
+    c.h = SLIM
+  else
+    c.time:SetPoint("TOPRIGHT", -40, y); c.track:SetPoint("BOTTOMLEFT", 14, 6)
+  end
+  if m ~= "done" then
+    c.rollHead:SetShown(m == "open" and false); c.more:Hide(); c.close:Hide()
+    for _, fs in ipairs(c.rows) do fs:Hide(); fs.pick:Hide(); fs.num:Hide() end
+    c:SetHeight(c.h)
+  end
+end
+-- which card is open: the one you clicked, else the first you haven't chosen on
+function LR.Arrange()
+  local open
+  for _, c in ipairs(LR.cards) do if c:IsShown() and c.d and not c.d.chosen and not c.d.doneAt and not c.d.endedAt and c.d.rollID == LR.focus then open = c end end
+  for _, c in ipairs(LR.cards) do
+    if c:IsShown() and c.d and not c.d.chosen and not c.d.doneAt and not c.d.endedAt then
+      open = open or c
+      c.mode = c == open and "open" or "slim"
+    elseif c:IsShown() and c.d then c.mode = "done" end
+  end
+  for _, c in ipairs(LR.cards) do if c:IsShown() and c.d then place(c) end end
+  layout()
+end
+function LR.Fill(c) c.d.advice = LR.Advise(c.d); fillCard(c) end
+
 function LR.Show(d)
   local c
   for _, x in ipairs(LR.cards) do if not x:IsShown() then c = x; break end end
@@ -305,39 +544,17 @@ function LR.Show(d)
   c.d = d
   d.rolls = d.rolls or {}
   if d.wish == nil and GL.Wish then d.wish, d.wishToken = GL.Wish.Match(d.id) end
-  d.advice = LR.Advise(d)
-  local a = d.advice
-  c.icon:SetTexture(d.texture or (GL.ItemIcon and GL.ItemIcon(d.id)) or "Interface\\Icons\\INV_Misc_QuestionMark")
-  local q = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[d.quality or 1]
-  if c.icon.ring and q then c.icon.ring:SetVertexColor(q.r, q.g, q.b) end
-  c.count:SetText((d.count or 1) > 1 and d.count or "")
-  c.name:SetText(qualityHex(d.quality) .. (d.name or "?") .. "|r")
-  local kind = {}
-  kind[#kind + 1] = d.bop and "Binds when picked up" or "Binds when equipped / tradable"
-  local _, _, _, ilvl, _, _, sub = GL.ItemFull(d.id)
-  if sub and sub ~= "" then kind[#kind + 1] = sub end
-  if ilvl and ilvl > 1 then kind[#kind + 1] = "item level " .. ilvl end
-  c.sub:SetText(table.concat(kind, "  -  ") .. (a.worth ~= "" and ("     |cffd8b86a" .. a.worth .. "|r") or ""))
-  local col = a.pick == LR.NEED and "|cff73e68c" or a.pick == LR.PASS and "|cffb39e7d" or "|cffffd36a"
-  c.why:SetText(("%s%s:|r %s"):format(col, LABEL[a.pick], a.why or ""))
-  local allowed = { [LR.NEED] = d.canNeed ~= false, [LR.GREED] = d.canGreed ~= false, [LR.DE] = d.canDE == true, [LR.PASS] = true }
-  local reason = { [LR.NEED] = d.reasonNeed, [LR.GREED] = d.reasonGreed, [LR.DE] = d.reasonDE }
-  for t, b in pairs(c.buttons) do
-    b:SetShown(t ~= LR.DE or d.canDE ~= nil)
-    if b.SetEnabled then b:SetEnabled(allowed[t]) end
-    b:SetAlpha(allowed[t] and 1 or 0.4)
-    b.reason = not allowed[t] and (type(reason[t]) == "string" and reason[t] or "Not allowed for this item.") or nil
-    if b.art and b.art.Set then b.art:Set(t == a.pick and "button_on" or "button") end
-  end
-  -- Pass moves left when there's no Disenchant
-  c.buttons[LR.PASS]:ClearAllPoints()
-  c.buttons[LR.PASS]:SetPoint("TOPLEFT", d.canDE ~= nil and 312 or 216, -66)
-  local sb = c.buttons[a.pick]
-  c.star:ClearAllPoints(); c.star:SetPoint("TOP", sb, "BOTTOM", 0, -1); c.star:SetShown(sb ~= nil)
+  LR.Fill(c)
   if GL.Wish then GL.Wish.Dress(c, d.wish, d.wishToken and "TOKEN FOR YOUR WISH LIST!") end
   c:Show()
   LR.PaintRolls(c)
   if d.wish then GL.Wish.Alert(d.link or d.name) end
+  -- the game may still be loading the item (or what you wear): look again in a moment
+  if (d.classID == 2 or d.classID == 4) and (not d.advice.gain or GL.PawnLink and GL.PawnLink.On() and not d.advice.pawn) then
+    for _, s in ipairs({ 0.6, 2 }) do
+      C_Timer.After(s, function() if c.d == d and not d.chosen and not d.advice.pawn then LR.Fill(c); LR.PaintRolls(c) end end)
+    end
+  end
   return c
 end
 
@@ -394,9 +611,12 @@ function LR.PaintRolls(c)
     return a.who < b.who
   end)
   local chosen = d.chosen ~= nil or d.doneAt ~= nil or d.endedAt ~= nil
-  for _, b in pairs(c.buttons) do if chosen then b:Hide() end end
-  if chosen then c.star:Hide() end
-  local top = chosen and -66 or -104
+  local words = {}
+  for _, r in ipairs(list) do if not r.me then words[#words + 1] = ("%s%s|r %s%s|r"):format(nameCol(r.who), r.who, CHOICE_COL[r.choice] or "|cffb39e7d", r.choice and LABEL[r.choice] or "...") end end
+  c.party:SetText(#words > 0 and table.concat(words, ",  ", 1, math.min(#words, 9)) .. (#words > 9 and ("   and %d more"):format(#words - 9) or "") or "|cffb39e7dNobody else has chosen yet|r")
+  if not chosen then LR.Arrange(); return end
+  LR.Arrange()
+  local top = -HEAD - 8
   local shown = math.min(#list, LR.MAX_ROWS)
   -- the heading: what happened
   local head
@@ -408,7 +628,7 @@ function LR.PaintRolls(c)
   elseif #list > 0 then head = chosen and ("You chose %s%s|r - waiting for the others"):format(CHOICE_COL[d.chosen] or "", LABEL[d.chosen] or "?") or "Rolls so far"
   end
   if chosen and d.chosen and not d.winner and not d.allPassed and #list > 0 and not head then head = "" end
-  c.rollHead:ClearAllPoints(); c.rollHead:SetPoint("TOPLEFT", 64, top)
+  c.rollHead:ClearAllPoints(); c.rollHead:SetPoint("TOPLEFT", 16, top)
   c.rollHead:SetText(head or ""); c.rollHead:SetShown(head ~= nil)
   local y0 = top - (head and 20 or 0)
   local ROW = 17
@@ -426,7 +646,7 @@ function LR.PaintRolls(c)
       if on then
         local y = y0 - (i - 1) * ROW
         local won = d.winner and r.who == d.winner
-        fs:ClearAllPoints(); fs:SetPoint("TOPLEFT", 64, y)
+        fs:ClearAllPoints(); fs:SetPoint("TOPLEFT", 16, y)
         fs.num:ClearAllPoints(); fs.num:SetPoint("TOPRIGHT", c, "TOPRIGHT", -16, y)
         fs.pick:ClearAllPoints(); fs.pick:SetPoint("TOPRIGHT", c, "TOPRIGHT", -54, y)
         fs:SetText(("%s%s%s|r"):format(won and "|cffffd36a* |r" or "", nameCol(r.who), r.me and "You" or r.who))
@@ -436,7 +656,7 @@ function LR.PaintRolls(c)
       fs:SetShown(on); fs.pick:SetShown(on); fs.num:SetShown(on)
     end
   end
-  c.more:ClearAllPoints(); c.more:SetPoint("TOPLEFT", 64, y0 - shown * ROW)
+  c.more:ClearAllPoints(); c.more:SetPoint("TOPLEFT", 16, y0 - shown * ROW)
   c.more:SetText(#list > shown and ("and %d more"):format(#list - shown) or ""); c.more:SetShown(#list > shown)
   c.close:SetShown(chosen)
   if d.wish and c.wishFrame then
@@ -445,7 +665,7 @@ function LR.PaintRolls(c)
   end
   local lines = shown + (#list > shown and 1 or 0)
   local need = -y0 + lines * ROW + 20
-  c.h = math.max(chosen and 96 or CARD_H, (shown > 0 or head) and need or 0)
+  c.h = math.max(HEAD + 34, (shown > 0 or head) and need or 0)
   c:SetHeight(c.h)
   layout()
 end
@@ -565,7 +785,7 @@ function LR.Remove(rollID)
     if c.d and c.d.rollID == rollID then c.d = nil; c:Hide() end
   end
   LR.mine[rollID] = nil
-  layout()
+  LR.Arrange()
 end
 
 function LR.Roll(c, t)
@@ -701,8 +921,37 @@ GL.Register("LOOT_HISTORY_UPDATE_DROP")
 GL:On("LOOT_HISTORY_UPDATE_DROP", function(e, k) LR.OnHistory(e, k) end)
 
 -- ------------------------------------------------------------------ /gl rolls test: a pretend roll to place the window
+function LR.Sample()
+  local DB, LG = GL.ItemDB, GL.LevelGear
+  if not (DB and LG and DB.ByReq and UnitClass and GL.ITEMDB) then return nil end
+  local class, level = GL.Gear.PlayerClass(), UnitLevel("player") or 1
+  local ok, id = pcall(function()
+    local byReq, pool = DB.ByReq(), {}
+    for req = math.max(1, level - 5), level do
+      for _, i in ipairs(byReq[req] or {}) do
+        local rec = #pool < 400 and DB.Get(i)
+        if rec and (rec.quality or 0) >= 3 and LG.CanWear(rec, class, level, UnitFactionGroup and UnitFactionGroup("player"))
+          and GL.Gear.Fit(class, level, rec.inv, rec.class, rec.sub) == 1 and rec.inv ~= "INVTYPE_TRINKET" then pool[#pool + 1] = i end
+      end
+    end
+    return pool[math.random(math.max(1, #pool))]
+  end)
+  return ok and id or nil
+end
 function LR.Test(id, wish)
-  id = id or 6094 -- (any item; a test roll does nothing when you click)
+  if not id then -- (a piece for your class and level, so there's something to compare)
+    id = LR.Sample() or 6094
+    if not GL.ItemFull(id) and C_Item and C_Item.RequestLoadItemDataByID then
+      C_Item.RequestLoadItemDataByID(id)
+      local tries = 0
+      local function look()
+        tries = tries + 1
+        if GL.ItemFull(id) or tries >= 6 then LR.Test(id) else C_Timer.After(0.3, look) end
+      end
+      C_Timer.After(0.3, look)
+      return
+    end
+  end
   local name, link, quality, _, _, _, _, _, equipLoc, tex = GL.ItemFull(id)
   local classID = GL.ItemClass(id)
   LR.testN = (LR.testN or 0) + 1
