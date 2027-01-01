@@ -344,3 +344,6 @@ ErorNya (GPL-3.0) and GlassHouse (MIT); the code is our own.
 
 2.102.0
 - PawnLink.lua asks the addon Pawn (Copyright Travis Spomer, CC BY-NC-ND 3.0) for its upgrade percentage and the weights of your own scale, through the functions it offers other addons, and only when you have it installed. None of Pawn's code or numbers are in Gilded Ledger.
+
+2.103.0
+- Data/BuffItems.lua: what each food, elixir, flask, scroll, poison and weapon stone of WoW Forever gives and what it stacks with, from wowsims/forever (MIT, Copyright (c) 2022 wowsims team).

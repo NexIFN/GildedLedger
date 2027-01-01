@@ -16,7 +16,6 @@ Q.DEFAULTS = {
   qInvite = false, qInviteWho = "friendsguild", qKeyword = false, qKeywordText = "inv", qKeywordWho = "friendsguild",
   qDuels = false, qDuelWho = "friendsguild", qThanks = false,
   qDurability = true, qDurabilityPct = 20, qHideErrors = false, qMaxZoom = false,
-  qBuffs = false, qBuffsInCities = false,
   qTipDrops = true, qTipUpgrade = true, qGearArrows = true, qTipMobUpgrades = true, qGearToast = true, qTipKnown = true, qTipTarget = true, qTipMouse = false, qTipMouseCombat = false, qHideAppearance = false,
   qLootFeed = false, qLootQuality = 1, qLootMoney = true, qLootSkills = true,
   qChatArrows = true, qCopyChat = true, qBagSlots = true, qBagsFull = true, qRewardCoin = true, qQuestXP = true,

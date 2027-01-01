@@ -1,4 +1,4 @@
-GILDED LEDGER 2.102.1 - for World of Warcraft: Forever (interface 16001, 16002)
+GILDED LEDGER 2.103.0 - for World of Warcraft: Forever (interface 16001, 16002)
 Copyright (C) 2026 Flint. Free software under the GPL-3.0-or-later (LICENSE.txt). Sources and thanks: CREDITS.txt.
 
 INSTALL
@@ -1939,3 +1939,14 @@ Dungeons and gear
 - Switching from Gilded Ledger's shop to the game's own window left out the prices and stretched the "Merchant" tab across the screen. Both are right again.
 - The game's window was made tiny while ours was open, and the game measured its words at that size. It now keeps its size and waits off the screen instead.
 - Gear finder: opening a piece that comes from reputation or PvP gave an error instead of its details.
+
+2.103.0 - Buff reminders
+- A row of icons shows only what's missing or running out. Click one to cast, eat, drink or apply it. It goes away during fights and comes back after.
+- You: your class's own buffs, armors, aspects, auras, blessings, shields and Shadowform, a missing or dead pet or demon, a healthstone, rogue poisons for each hand, shaman imbues, sharpening stones, weightstones, oils and imbue scrolls.
+- Food and elixirs: the best you carry of each kind for your spec. Flasks only in dungeons and raids, or on a ready check.
+- From your group: Fortitude, Intellect, Mark of the Wild or a blessing when someone there can give it. The click asks them in chat.
+- On a ready check it also shows who in the group is missing those, and buff food in dungeons. The click tells the group.
+- It remembers which poison, armor, aspect, imbue or demon you use and offers that one. Shift-click an icon for another.
+- Right-click an icon: not now. Shift-right-click: never.
+- Drag an icon, or the grip at the left end, to move the row. Right-click the grip to lock it. Settings has a "Move it" button, and /gl remind does the same.
+- Settings > Buff reminders: what to watch, where, how early and how big. Buffs on your old reminder list are still watched. "Show one" shows an example.

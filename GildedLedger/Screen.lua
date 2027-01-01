@@ -486,104 +486,19 @@ function S.ConsiderBuff(a)
 end
 
 -- ------------------------------------------------------------------ buff reminder
--- Your own buffs with a time: when one has less left (or is gone), a card with its icon; click it to cast again.
--- The list is per character: name -> seconds before it runs out (0 = only when it's gone).
+-- (2.103.0: Remind.lua.) Buffs you typed in yourself, per character: name -> seconds before it runs out (0 = only when it's gone).
 function S.BuffList()
   GL.db.buffs = GL.db.buffs or {}
   return GL.MyEntry(GL.db.buffs, function() return {} end)
 end
-local function auraLeft(name)
-  if C_UnitAuras and C_UnitAuras.GetAuraDataBySpellName then
-    local ok, a = pcall(C_UnitAuras.GetAuraDataBySpellName, "player", name, "HELPFUL")
-    if ok and type(a) == "table" then
-      local e = Q.Plain(a.expirationTime)
-      return (e and e > 0) and (e - GetTime()) or math.huge
-    end
-    return nil
-  end
-  if AuraUtil and AuraUtil.FindAuraByName then
-    local n, _, _, _, _, e = AuraUtil.FindAuraByName(name, "player", "HELPFUL")
-    if n then return (e and e > 0) and (e - GetTime()) or math.huge end
-  end
-  return nil
-end
-local function known(name)
-  if C_Spell and C_Spell.GetSpellInfo then return C_Spell.GetSpellInfo(name) ~= nil end
-  return GetSpellInfo and GetSpellInfo(name) ~= nil
-end
-local cards, nextCheck = {}, nil
-local function card(i)
-  local c = cards[i]
-  if c then return c end
-  c = CreateFrame("Button", "GildedLedgerBuffCard" .. i, UIParent, "SecureActionButtonTemplate")
-  c:SetSize(40, 40); c:SetPoint("TOP", UIParent, "TOP", (i - 1) * 46 - 46, -120)
-  c:RegisterForClicks("AnyUp", "AnyDown")
-  c:SetAttribute("type", "spell")
-  c.icon = c:CreateTexture(nil, "ARTWORK"); c.icon:SetAllPoints()
-  c.time = c:CreateFontString(nil, "OVERLAY", "NumberFontNormal"); c.time:SetPoint("BOTTOM", 0, -12)
-  c:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:AddLine(self.spell or ""); GameTooltip:AddLine("Click to cast it again.", 1, 1, 1); GameTooltip:Show() end)
-  c:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  c:Hide()
-  cards[i] = c
-  return c
-end
-function S.CheckBuffs()
-  if InCombatLockdown and InCombatLockdown() then S.buffsWaiting = true; return end
-  local due = {}
-  if Q.Get("qBuffs") and not (UnitIsDeadOrGhost and UnitIsDeadOrGhost("player")) and not (UnitOnTaxi and UnitOnTaxi("player"))
-    and (Q.Get("qBuffsInCities") or not (IsResting and IsResting())) then
-    local soonest
-    for name, before in pairs(S.BuffList()) do
-      if known(name) then
-        local left = auraLeft(name)
-        if not left or left <= before then due[#due + 1] = { name = name, left = left }
-        elseif left ~= math.huge then
-          local at = left - before
-          if not soonest or at < soonest then soonest = at end
-        end
-      end
-    end
-    table.sort(due, function(a, b) return a.name < b.name end)
-    if soonest then
-      local token = {}
-      nextCheck = token
-      C_Timer.After(soonest + 0.2, function() if nextCheck == token then S.CheckBuffs() end end)
-    end
-  end
-  for i = 1, math.max(#due, #cards) do
-    local d = due[i]
-    if d then
-      local c = card(i)
-      c.spell = d.name
-      c:SetAttribute("spell", d.name)
-      local icon = C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(d.name) or (GetSpellTexture and GetSpellTexture(d.name))
-      c.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
-      c.time:SetText(d.left and ("%d:%02d"):format(math.floor(d.left / 60), math.floor(d.left % 60)) or "gone")
-      c:Show()
-    elseif cards[i] then cards[i]:Hide() end
-  end
-  S.due = due
-end
-local auraPending
 GL:On("UNIT_AURA", function(unit, info)
   if unit ~= "player" then return end
   if Q.Get("qThanks") and type(info) == "table" and not Q.Plain(info.isFullUpdate) and type(info.addedAuras) == "table" then
     for _, a in ipairs(info.addedAuras) do pcall(S.ConsiderBuff, a) end
   end
-  if Q.Get("qBuffs") and not auraPending then
-    auraPending = true
-    C_Timer.After(0.5, function() auraPending = false; S.CheckBuffs() end)
-  end
 end)
-GL:On("PLAYER_REGEN_DISABLED", function()
-  for _, c in ipairs(cards) do if c:IsShown() then c:Hide() end end -- (a protected card can't be hidden once combat starts)
-end)
-GL:On("PLAYER_REGEN_ENABLED", function() S.buffsWaiting = false; if Q.Get("qBuffs") then S.CheckBuffs() end end)
-GL:On("PLAYER_UPDATE_RESTING", function() if Q.Get("qBuffs") then S.CheckBuffs() end end)
-Q.OnChange("qBuffs", S.CheckBuffs)
 
 GL:On("READY", function()
   S.ApplyChatArrows(); S.ApplyCopyChat(); S.ApplyWindows()
   C_Timer.After(2, S.UpdateBagSlots)
-  if Q.Get("qBuffs") then C_Timer.After(5, S.CheckBuffs) end
 end)

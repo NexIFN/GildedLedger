@@ -1016,7 +1016,7 @@ SlashCmdList.GILDEDLEDGER = function(msg)
   elseif msg == "fp" or msg == "flightpath" then GL.Travel.GoNearest()
   elseif msg == "junk" then GL.Tools.Show(GL.Tools.JunkText(), "Gilded Ledger junk list")
   elseif msg == "junk clear" then GL.Tools.ClearJunk()
-  elseif msg == "buffs" then GL.Screen.CheckBuffs()
+  elseif msg == "remind" then GL.Remind.Move()
   elseif msg == "cpu reset" then
     GL.cpu.events, GL.cpu.jobs, GL.cpu.slow, GL.cpu.since = {}, {}, {}, GetTime()
     GL:Print("CPU counts reset.")

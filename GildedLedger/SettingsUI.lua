@@ -35,6 +35,7 @@ local function away(fn) return function() UI.settingsPanel.shade:Hide(); fn() en
 local function arrow() if GL.Arrow then GL.Arrow:Refresh() end end
 local function marks() GL.PickMarks.UpdateAll() end
 local function buffs() GL.Buffer:Refresh() end
+local function reminders() GL.Remind.Changed() end
 
 function Set.Topics()
   if Set.topics then return Set.topics end
@@ -187,6 +188,26 @@ function Set.Topics()
       { "qCopyChat", "Copy button", "On every chat window." },
       { false, "Chat font size", "0 leaves the game's own.", num = { key = "qChatFont", lo = 0, hi = 30, unit = "" } },
     },
+    { id = "remind", name = "Buff reminders", icon = "INV_Potion_32", note = "A row of icons for what's missing or running out.",
+      { "remind", "Buff reminders", "Click an icon to cast, drink, eat or apply it. Away during fights.", after = reminders, btn = { "Show one", away(function() GL.Remind.Test() end) } },
+      "What to watch",
+      { "remindClass", "My class", "Buffs, forms, pets, poisons, imbues, stones and oils.", after = reminders },
+      { "remindFood", "Food and elixirs", "The best you carry for your spec. Flasks only in dungeons and raids.", after = reminders },
+      { "remindAsk", "Buffs from my group", "When someone there can give it; the click asks them.", after = reminders },
+      { "remindGroup", "What my group is missing", "On a ready check; the click tells the group.", after = reminders },
+      "Where",
+      { "remindWorld", "Out in the world", "Questing and travelling; quiet while you're mounted.", after = reminders },
+      { "remindDungeon", "In dungeons, raids and battlegrounds", "Between fights. Flasks count here too.", after = reminders },
+      { "remindCity", "In cities and inns", "Anywhere you rest.", after = reminders },
+      { "remindReady", "On ready checks", "Wherever you are, also what you set to \"not now\".", after = reminders },
+      "How",
+      { false, "Show a buff when it has", "Short buffs (10 minutes or less) show in their last half minute.", cycle = { "remindLow", { { 60, "1 min" }, { 120, "2 min" }, { 300, "5 min" }, { 600, "10 min" } } }, id = "remindLow", after = reminders },
+      { false, "Icon size", "Of the row on your screen.", cycle = { "remindSize", { { "small", "Small" }, { "medium", "Medium" }, { "large", "Large" } } }, id = "remindSize", after = reminders },
+      { false, "Where it sits", "Shows an example row for you to drag anywhere.", btn = { "Move it", away(function() GL.Remind.Move() end) } },
+      { "remindLock", "Lock it in place", "Dragging an icon does nothing.", sub = true, after = reminders },
+      { false, "Hidden reminders", function() local n = GL.Remind.Hidden(); return n == 0 and "None. Right-click an icon: not now. Shift-right-click: never." or n .. " hidden." end, btn = { "Show again", function() GL.Remind.ShowAll(); UI:RefreshSettings() end } },
+      { custom = "bufflist", title = "also remind me of", h = 62 },
+    },
     { id = "buffs", name = "Buff players", icon = "Spell_Holy_WordFortitude", show = buffer, note = "The buff icon: the next player around you who needs one.",
       { "buffIcon", "Buff icon on screen", "Click it to buff the next player; right-click it for the list.", after = buffs, btn = { "List", away(function() GL.Buffer:Show() end) } },
       { "buffFresh", "Fresh buffs for everyone", "Once nobody is missing one, goes round again so everyone's time starts over.", sub = true, after = buffs },
@@ -240,9 +261,6 @@ function Set.Topics()
     { id = "alerts", name = "Warnings", icon = "INV_Misc_Bell_01", note = "Things worth knowing in time.",
       { "qDurability", "Low durability", "Warns when a piece of gear drops below this.", num = { key = "qDurabilityPct", lo = 1, hi = 99, unit = "%" } },
       { "qHideErrors", "Hide red error messages", "\"Not enough rage\", \"Out of range\". Full bags and the like still show." },
-      { "qBuffs", "Buff reminder", "A card when one of these runs low on you; click it to cast again." },
-      { "qBuffsInCities", "Also in cities and inns", "Off: quiet while you rest.", sub = true },
-      { custom = "bufflist", title = "buff reminder list", h = 62 },
     },
     { id = "screen", name = "Game windows", icon = "INV_Misc_EngGizmos_20", note = "Changes to the game's own windows and screen.",
       { "qMoveWindows", "Move Blizzard windows", "Drag a window by its title; the place is remembered." },
@@ -438,9 +456,9 @@ end
 local function buffRow(p)
   local f = listRow(p, 220, "Buff name, e.g. Demon Skin", 48, "60", function(f)
     local name = (f.name:GetText() or ""):match("^%s*(.-)%s*$"):gsub("|c%x+|Hspell.-|h%[(.-)%]|h|r", "%1")
-    if name ~= "" then GL.Screen.BuffList()[name] = tonumber(f.n:GetText()) or 60; f.name:SetText(""); UI:RefreshSettings(); GL.Screen.CheckBuffs()
+    if name ~= "" then GL.Screen.BuffList()[name] = tonumber(f.n:GetText()) or 60; f.name:SetText(""); UI:RefreshSettings(); GL.Remind.Changed()
     else GL:Print("Type the buff's name, e.g. Demon Skin.") end
-  end, function() wipe(GL.Screen.BuffList()); GL.Screen.CheckBuffs() end)
+  end, function() wipe(GL.Screen.BuffList()); GL.Remind.Changed() end)
   function f:Refresh()
     local bf = {}
     for name, sec in pairs(GL.Screen.BuffList()) do bf[#bf + 1] = ("%s (%d s left)"):format(name, sec) end
