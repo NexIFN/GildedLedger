@@ -1276,6 +1276,14 @@ function UI:Build()
   local status = text(f, 11, C.muted); status:SetPoint("BOTTOMLEFT", SIDE + 16, 9); status:SetWidth(600); self.status = status
   -- the card look's status line: the scan, the market you're on, the version
   self.foot = text(f, 11, C.muted, "RIGHT"); self.foot:SetPoint("BOTTOMRIGHT", -22, 9); self.foot:SetWidth(330)
+  -- (2.111.0) a click on it: what's new, this update and the ones before
+  local news = CreateFrame("Button", nil, f); news:SetPoint("BOTTOMRIGHT", -18, 4); news:SetSize(334, 22); news:SetFrameLevel(f:GetFrameLevel() + 24)
+  news:SetScript("OnClick", function() GL.NewsWindow.Show() end)
+  news:SetScript("OnEnter", function(b)
+    self.foot:SetTextColor(unpack(C.gold)); GameTooltip:SetOwner(b, "ANCHOR_TOPRIGHT"); GameTooltip:AddLine("Click: what's new in Gilded Ledger", 1, 1, 1); GameTooltip:Show()
+  end)
+  news:SetScript("OnLeave", function() self.foot:SetTextColor(unpack(C.muted)); GameTooltip:Hide() end)
+  self.newsLink = news
   local bar = tex(f, C.gold, "OVERLAY"); bar:SetPoint("BOTTOMLEFT", 1, 1); bar:SetHeight(3); bar:Hide(); self.bar = bar
   f:Hide()
   Art.effects:Set(Art.Theme())

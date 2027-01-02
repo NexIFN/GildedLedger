@@ -1,9 +1,9 @@
 -- Part of Gilded Ledger (GPL-3.0-or-later). Written by tools/release.py: what the News window shows after an update.
 -- Each line: icon, name, what changed, the page it opens (if any).
 local _, GL = ...
-GL.NEWS = { version = "2.109.0", title = "No more bars over NPCs", lines = {
-  { "INV_Misc_QuestionMark", "Quest glow, tidied", "NPCs you walk past no longer get a health bar or the game's little icon." },
-  { "INV_Misc_Herb_04", "More quest objects", "Piles, mounds and other plain-looking quest objects are marked too." },
-  { "Trade_Tailoring", "New leveling page", "See what to make now, what it still needs, and the next three steps.", "level" },
-  { "INV_Misc_Note_01", "Shopping list window", "One click puts a step or the whole guide on a list you can keep on screen.", "list" },
+GL.NEWS = { version = "2.111.0", date = "2 Jan", title = "Catch up, and a glow on Home", lines = {
+  { "INV_Misc_Book_09", "See what you missed", "Earlier updates are listed on the left, and the ones since you last played are marked New." },
+  { "Spell_Holy_MindVision", "Quest glow on Home", "Home has the glow's switch and all eight looks. Click one to use it.", "home" },
+  { "INV_Misc_Note_02", "Shopping list on Home", "The Tools on Home have a button that shows or hides your shopping list window.", "home" },
+  { "INV_Misc_PocketWatch_01", "Open this any time", "Click the version at the bottom right of Gilded Ledger, or type /gl news." },
 } }

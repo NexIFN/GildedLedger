@@ -36,7 +36,7 @@ local function refresh()
 end
 W.Refresh = refresh
 
-local function changed() GL.QuestGlow.Changed(); refresh() end
+local function changed() GL.QuestGlow.Changed(); refresh(); if GL.UI.HomeCards then GL.UI.HomeCards.PaintGlow() end end
 local function build()
   local kit = GL.UI.kit
   local C, box, text, button = kit.C, kit.box, kit.text, kit.button

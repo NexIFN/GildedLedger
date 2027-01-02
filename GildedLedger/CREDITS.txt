@@ -359,3 +359,5 @@ ErorNya (GPL-3.0) and GlassHouse (MIT); the code is our own.
 - The idea of recognizing quest objects by the game's cursor is from MelloUI's Loot Sparkles by MelloCro (MIT). Our own code.
 
 2.109.0
+
+2.110.0

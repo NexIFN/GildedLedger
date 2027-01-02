@@ -205,6 +205,12 @@ function FX.Build(parent, key, scale)
   function f:Pop() self.pop = 0 end
   function f:Play() if not self:IsShown() then self:Pop() end; self:Show(); move(self, 0) end
   function f:Stop() self:Hide() end
+  -- shown but still (Home's strip: only the one you picked and the one under the mouse move, the rest cost nothing)
+  function f:Still(still)
+    self:Show(); self.pop, self.grow = nil, 1; self:SetAlpha(1)
+    self:SetScript("OnUpdate", not still and move or nil)
+    move(self, 0)
+  end
   f:Hide()
   return f
 end

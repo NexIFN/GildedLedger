@@ -222,6 +222,7 @@ HC.TOOLS = {
     function() return GL.settings.buffIcon ~= false and "on" or "off" end, function() return GL.Buffer.CanBuffOthers() end },
   { "Disenchant bags", "INV_Enchant_Disenchant", function() GL.Actions.Disenchant:Toggle() end, "Disenchant what's in your bags, one press at a time.", function() return "one press each" end, has("Enchanting") },
   { "Boats and zeppelins", "INV_Misc_Anchor", function() UI:Show("boats") end, "When every boat and zeppelin arrives and leaves.", function() return "arrival times" end },
+  { "Shopping window", "INV_Misc_Note_02", function() GL.ShopWindow.Toggle() end, "The shopping list on your screen: what you still need, counted as you get it.", function() local n = 0; for _ in pairs(GL.Lists:Queue()) do n = n + 1 end return n > 0 and (n .. (n == 1 and " craft" or " crafts")) or "nothing on it yet" end },
   { "Item tracker", "INV_Misc_Note_01", function() GL.Tracker.Slash("") end, "Show or hide the window that counts what you're collecting.", function() return "count what you farm" end },
   { "Flight paths", "Ability_Mount_Wyvern_01", function() GL.Travel.GoNearest() end, "The arrow to the nearest flight master you haven't learned.", function() return "nearest you lack" end },
   { "Assistant", "gl:ask", function() GL.Assistant.Toggle(true) end, "Ask in plain words: what now, gold, prices, professions, quests.", function() return "ask a question" end },
@@ -230,7 +231,6 @@ HC.TOOLS = {
   { "Trainers", "Trade_BlackSmithing", function() UI:FindTrainer() end, "Where to train your profession's next rank.", function() return "next rank" end },
   { "Roll window", "INV_Misc_Coin_02", function() GL.LootRoll.Test() end, "A pretend Need / Greed roll: drag it where you want rolls to show.", function() return "move or try it" end },
   { "Experience bar", "INV_Misc_PocketWatch_01", function() UI:ToggleXP() end, "Set up Gilded Ledger's experience bar.", function() return "set it up" end },
-  { "Quest glow", "Spell_Holy_MindVision", function() GL.QuestGlowUI.Toggle() end, "Marks what your quests need; switch it on and pick its look.", function() return GL.settings.questGlow and "on" or "off" end },
 }
 function HC.ToolsForMe()
   local out = {}
@@ -241,6 +241,54 @@ function HC.ToolsForMe()
   end
   return out
 end
+
+-- ------------------------------------------------------------------ the quest glow (2.110.0): on or off, and its looks
+local glow
+function HC.BuildGlow(page, y)
+  local H, FX = 98, GL.QuestFX
+  local g = box(page, LW, H, "card"); g:SetPoint("TOPLEFT", 0, y)
+  glow = g; page.glow = g
+  local top = CreateFrame("Frame", nil, g); top:SetAllPoints(); top:SetFrameLevel(g:GetFrameLevel() + 2)
+  g.title = text(top, 11, C.muted); g.title:SetPoint("TOPLEFT", 12, -12); g.title:SetWidth(70); g.title:SetText("Quest glow")
+  g.sub = text(top, 11, C.text); g.sub:SetPoint("TOPLEFT", 84, -12); g.sub:SetWidth(168)
+  g.more = button(top, "Options", 66, 22, function() GL.QuestGlowUI.Show() end); g.more:SetPoint("TOPRIGHT", -10, -7)
+  g.power = button(top, "Off", 48, 22, function() GL.QuestGlow.Toggle(nil, true) end); g.power:SetPoint("TOPRIGHT", -82, -7); g.power.label:SetWidth(44)
+  g.looks = {}
+  local TW = (LW - 20 - 7 * 4) / 8
+  for i, st in ipairs(FX.STYLES) do
+    local b = box(top, TW, 54, "field", "Button"); b:SetPoint("TOPLEFT", 10 + (i - 1) * (TW + 4), -36)
+    local over = CreateFrame("Frame", nil, b); over:SetAllPoints(); over:SetFrameLevel(b:GetFrameLevel() + 2); over:EnableMouse(false)
+    b.st = st
+    local look = FX.LOOKS[st.key]
+    local size = look.center and 0.33 or 0.44
+    b.fx = FX.Build(over, st.key, size); b.fx:SetPoint("CENTER", over, "CENTER", 0, look.center and 0 or -(look.top or 60) * size / 2)
+    b:SetScript("OnEnter", function(self)
+      self.fx:Still(false)
+      GameTooltip:SetOwner(self, "ANCHOR_TOP"); GameTooltip:AddLine(st.name, 1, 0.82, 0); GameTooltip:AddLine(st.text, 1, 1, 1, true)
+      GameTooltip:AddLine("Click: use this look", 0.7, 0.7, 0.7); GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function(self) GameTooltip:Hide(); self.fx:Still(not self.mine) end)
+    b:SetScript("OnClick", function()
+      Art.sound("click"); GL.settings.questGlowStyle = st.key
+      if GL.settings.questGlow then GL.QuestGlow.Changed() else GL.QuestGlow.Toggle(true, true) end -- (picking one is wanting it)
+      GL.QuestGlowUI.Refresh(); HC.PaintGlow()
+    end)
+    g.looks[i] = b
+  end
+end
+function HC.PaintGlow()
+  if not (glow and glow:IsVisible()) then return end
+  local FX, s = GL.QuestFX, GL.settings
+  local on, pick = s.questGlow and true or false, FX.Known(s.questGlowStyle)
+  glow.power.label:SetText(on and "On" or "Off"); glow.power:SetActive(on)
+  for _, b in ipairs(glow.looks) do
+    b.mine = b.st.key == pick
+    b.art:Set(b.mine and "open" or "field"); b:SetAlpha((b.mine or not on) and 1 or 0.75)
+    b.fx:Tint(FX.Color(s.questGlowColor or "gold")); b.fx:Still(not b.mine)
+    if b.mine then glow.sub:SetText(on and b.st.name or "off, click a look") end
+  end
+end
+GL:On("QUEST_GLOW", function() HC.PaintGlow() end)
 
 -- ------------------------------------------------------------------ the page
 local function colour(name) return C[name] or C.text end
@@ -255,14 +303,14 @@ function UI.BuildHomeCards(page)
   page.xp = UI.Bar(me, 120, 8); page.xp:SetPoint("TOPRIGHT", -12, -32)
   -- the cards
   page.cards = {}
-  local CW, CH = (LW - 10) / 2, 104
+  local CW, CH = (LW - 10) / 2, 90
   for i, cd in ipairs(HC.CARDS) do
     local b = box(page, CW, CH, "card", "Button")
-    b:SetPoint("TOPLEFT", ((i - 1) % 2) * (CW + 10), -66 - math.floor((i - 1) / 2) * (CH + 10))
+    b:SetPoint("TOPLEFT", ((i - 1) % 2) * (CW + 10), -64 - math.floor((i - 1) / 2) * (CH + 8))
     b.title = text(b, 11, C.muted); b.title:SetPoint("TOPLEFT", 12, -11); b.title:SetWidth(CW - 70); b.title:SetText(cd.title)
     b.tag = text(b, 10, colour(cd.color), "RIGHT"); b.tag:SetPoint("TOPRIGHT", -12, -12); b.tag:SetWidth(60)
-    b.value = text(b, 20, colour(cd.color)); b.value:SetPoint("TOPLEFT", 12, -30); b.value:SetWidth(CW - 24)
-    b.sub = text(b, 11, C.text); b.sub:SetPoint("TOPLEFT", 12, -60); b.sub:SetWidth(CW - 24); b.sub:SetWordWrap(true); b.sub:SetHeight(30)
+    b.value = text(b, 20, colour(cd.color)); b.value:SetPoint("TOPLEFT", 12, -26); b.value:SetWidth(CW - 24)
+    b.sub = text(b, 11, C.text); b.sub:SetPoint("TOPLEFT", 12, -53); b.sub:SetWidth(CW - 24); b.sub:SetWordWrap(true); b.sub:SetHeight(30)
     b.sub:SetJustifyV("TOP")
     b.key = cd.key
     b:SetScript("OnClick", function() HC.Open(cd.key); Art.sound("click") end)
@@ -270,6 +318,7 @@ function UI.BuildHomeCards(page)
     b:SetScript("OnLeave", function(self) if HC.open ~= self.key then self.art:Set("card") end end)
     page.cards[i] = b
   end
+  HC.BuildGlow(page, -64 - 4 * (CH + 8))
   -- the open card
   local p = box(page, RW, PH, "card"); p:SetPoint("TOPLEFT", LW + 12, 0)
   page.panel = p
@@ -453,7 +502,7 @@ function HC.Refresh(page)
   p.empty:SetShown(#rows == 0 and d.empty ~= nil)
   if #rows == 0 then p.empty:ClearAllPoints(); p.empty:SetPoint("TOPLEFT", 18, y - 4); p.empty:SetText(d.empty or "") end
   p.more:SetText(#rows > room and ("%d-%d of %d, scroll for more"):format(off + 1, math.min(off + room, #rows), #rows) or "")
-  HC.PaintTools(page)
+  HC.PaintTools(page); HC.PaintGlow()
 end
 
 UI.BuildHome = UI.BuildHomeCards

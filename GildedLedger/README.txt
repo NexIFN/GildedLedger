@@ -1,4 +1,4 @@
-GILDED LEDGER 2.109.0 - for World of Warcraft: Forever (interface 16001, 16002)
+GILDED LEDGER 2.111.0 - for World of Warcraft: Forever (interface 16001, 16002)
 Copyright (C) 2026 Flint. Free software under the GPL-3.0-or-later (LICENSE.txt). Sources and thanks: CREDITS.txt.
 
 INSTALL
@@ -2005,3 +2005,11 @@ Dungeons and gear
 2.109.0 - No more health bars over every NPC
 - With the quest glow on, NPCs you walk past no longer get a health bar (or the game's little icon). The glow needs the game to put a nameplate on what's in front of you; that's now switched on only while it's a quest object, and off again after. Friendly nameplates you turned on yourself aren't touched.
 - In a fight the game doesn't let addons change this, so a quest object you walk up to mid-fight is marked when the fight ends.
+
+2.110.0 - Quest glow on the Home page
+- Home has a strip for the quest glow: a switch, and its eight looks. Click one to use it (that also turns the glow on). Options opens its window for color, size and reach.
+- The shopping list window has a button under Tools on Home.
+
+2.111.0 - What's New, with everything you missed
+- The What's New window lists the updates before this one down its left side. The ones since you last played are marked New; click one to see what it changed.
+- Click the line with the version at the bottom right of the window to open it any time, or type /gl news.
