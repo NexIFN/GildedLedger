@@ -29,6 +29,7 @@ local function refresh()
   for _, c in ipairs(w.checks) do c:Refresh() end
   local ok, missing = NG.Supported()
   w.status:SetText(not ok and ("|cfffab84dYour game has no %s setting, so this can't show in the world.|r"):format(missing)
+    or on and NG.fought >= 12 and "|cfffab84dAnother addon keeps changing the game's Interact settings, so this can't always show. Turn that part off there.|r"
     or on and NG.noPlate and "|cfffab84dThe thing in front of you got no nameplate; look at it from closer.|r"
     or on and "|cff73e68cOn.|r Things to pick up or use, corpses with your quest item and quest mobs are marked. (Mobs: enemy nameplates must be on.)"
     or "Off. Turning it on changes the game's \"Interact\" targeting; yours comes back when it's off.")

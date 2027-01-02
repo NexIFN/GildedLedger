@@ -195,6 +195,7 @@ GL.defaults.lockBeaconLook = "soft"   -- "soft", "medium", "bright"
 NG.BEACON_LOOKS = { soft = 0.4, medium = 0.65, bright = 1 }
 GL.defaults.lockBeaconRange = 30
 GL.defaults.glowRange = 30      -- how far the quest glow reaches
+GL.defaults.hideNpcIcons = true -- the game's own interact icons, while the quest glow is on
 GL.defaults.glowAround = false  -- pick things out all round you, not only in front
 NG.BEACON_RANGES = { 20, 30, 45, 60 }
 local function runOn()
@@ -247,17 +248,19 @@ local function boxInfo(st)
   end
 end
 function NG.Update()
-  if not wanted() then NG.Hide(); return end
+  if not wanted() then NG.plateOn = nil; NG.Hide(); return end
   local st = softState()
   NG.last = st
   -- "no" only when the game says so; a hidden answer may still be a box
-  if st.exists == "no" or st.exists == "error" then NG.Hide(); lastGUID = nil; NG.Note(st, nil, nil); return end
+  if st.exists == "no" or st.exists == "error" then NG.Plate(false); NG.Hide(); lastGUID = nil; NG.Note(st, nil, nil); return end
   local known = NG.NameOf(st)
   local info = runOn() and (NG.Classify("softinteract", known) or boxInfo(st)) or nil
   if not info and GL.QuestGlow then info = GL.QuestGlow.Classify("softinteract", known, st.kind) end
+  local had = NG.plateOn
+  NG.Plate(info ~= nil)
   local plate = info and plateFor("softinteract")
   NG.Note(st, info, plate)
-  if not (info and plate) then NG.Hide(); NG.noPlate = info ~= nil and plate == nil; return end
+  if not (info and plate) then NG.Hide(); NG.noPlate = had and info ~= nil and plate == nil or false; return end
   NG.noPlate = false
   local guid = st.guid
   if guid ~= lastGUID or not guid then
@@ -289,9 +292,14 @@ end
 -- what the beacon saw, for the Beacon check (each change of what's targeted, newest first)
 NG.log = {}
 function NG.Note(st, info, plate)
+  local about = ""
+  if st.exists ~= "no" and GL.settings.questGlow and not GL.Inside() then
+    local QG = GL.QuestGlow
+    about = (" | cursor %s | game says quest: %s | marked: %s"):format(tostring(QG.Cursor("softinteract") or "-"), tostring((QG.GameSays("softinteract"))), info and "yes" or "no")
+  end
   local line = ("target %s | name %s | id %s | box %s | nameplate %s"):format(st.exists or "?",
     st.name or (st.nameHidden and "hidden" or "-"), st.id and tostring(st.id) or (st.guidHidden and "hidden" or "-"),
-    info and info.kind == "lock" and (info.name .. (info.guessed and " (guessed)" or "")) or "-", plate and "yes" or (info and "NONE" or "-"))
+    info and info.kind == "lock" and (info.name .. (info.guessed and " (guessed)" or "")) or "-", plate and "yes" or (info and "NONE" or "-")) .. about
   if NG.log[1] and NG.log[1].text == line then return end
   table.insert(NG.log, 1, { t = date and date("%H:%M:%S") or "", text = line })
   while #NG.log > 15 do table.remove(NG.log) end
@@ -345,6 +353,9 @@ function NG.WantCVars()
   if not wanted() then return want end
   for k, v in pairs(NG.CVARS) do want[k] = v end
   local run = runOn()
+  -- (2.109.0) the nameplate only while there's something to mark: with it always on, every innkeeper and reveler you came
+  -- near got a health bar. A box run keeps it on (the game can hide what a box is until you're close).
+  if not (run or NG.plateOn) then want.SoftTargetNameplateInteract = GL.settings.hideNpcIcons ~= false and "0" or nil end
   local glow = GL.settings.questGlow
   -- how far the game looks for the thing to pick out (2.47.0: every glow, not only box runs), and all round you
   -- for a box run or when asked ("Look all around me")
@@ -355,7 +366,12 @@ function NG.WantCVars()
     -- the game's own interact icon over the box, as well (it shows even where addons get no nameplate)
     want.SoftTargetIconGameObject = "1"
     want.SoftTargetIconInteract = "1"
+  elseif GL.settings.hideNpcIcons ~= false then
+    -- (2.107.0) the game's own little icon over every innkeeper, vendor and quest giver in front of you: gone while the glow
+    -- is on, whatever the Interact Key says (box runs and fishing could leave that on)
+    want.SoftTargetIconInteract, want.SoftTargetIconFriend = "0", "0"
   end
+  want.SoftTargetInteractOnlyInRange = "0" -- (2.108.0) picked out as you walk up, not only once you can reach it
   -- Forever hides nameplates of things far above or below you (new CVars, 1.60.1): a box on a ledge, a herb on a
   -- cliff or a quest crate under water lost its glow. Widen it while a glow is on, only if it's set tighter.
   for _, k in ipairs(NG.VERTICAL) do
@@ -363,6 +379,18 @@ function NG.WantCVars()
     if cur and cur > 0 and cur < NG.VERTICAL_RUN then want[k] = tostring(NG.VERTICAL_RUN) end
   end
   return want
+end
+-- the nameplate for what's in front of you, on or off (not in a fight: the game's settings wait for its end)
+function NG.Plate(on)
+  on = on and true or false
+  if (NG.plateOn or false) == on then return end
+  if InCombatLockdown and InCombatLockdown() then NG.pending = true; return end
+  NG.plateOn = on
+  local k = "SoftTargetNameplateInteract"
+  local v = NG.WantCVars()[k] or (GL.db.softSaved or {})[k]
+  if v ~= nil and tostring(getCVar(k)) ~= v then setCVar(k, v) end
+  NG.ClickThrough("glow", v == "1")
+  if on then C_Timer.After(0.1, function() NG.Update() end) end -- (the game makes it a moment later)
 end
 function NG.Apply()
   if InCombatLockdown and InCombatLockdown() then NG.pending = true; return end
@@ -381,7 +409,7 @@ function NG.Apply()
     if want[k] == nil then setCVar(k, v); saved[k] = nil end
   end
   GL.db.softSaved = next(saved) and saved or nil
-  NG.ClickThrough("glow", want.SoftTargetNameplateInteract ~= nil)
+  NG.ClickThrough("glow", want.SoftTargetNameplateInteract == "1")
   NG.Update()
 end
 -- 2.62.0: with SoftTargetNameplateInteract the game puts a nameplate on the object it picks out (a quest crate, a
@@ -424,7 +452,7 @@ function NG.ClickThrough(key, on)
 end
 -- Tools > "Put back: Clicking": the game's soft targeting back to the game's own defaults, forgetting
 -- anything we saved. Whatever of ours is on then asks for its settings again.
-NG.SOFT = { "SoftTargetInteract", "SoftTargetInteractArc", "SoftTargetInteractRange", "SoftTargetIconGameObject", "SoftTargetIconInteract", "SoftTargetNameplateInteract" }
+NG.SOFT = { "SoftTargetInteract", "SoftTargetInteractArc", "SoftTargetInteractRange", "SoftTargetIconGameObject", "SoftTargetIconInteract", "SoftTargetIconFriend", "SoftTargetInteractOnlyInRange", "SoftTargetNameplateInteract" }
 NG.SOFT_DEFAULT = { SoftTargetInteract = "1", SoftTargetInteractArc = "0", SoftTargetInteractRange = "10", SoftTargetIconGameObject = "0" }
 local function softDefault(k)
   local d = C_CVar and C_CVar.GetCVarDefault and C_CVar.GetCVarDefault(k)
@@ -468,7 +496,20 @@ function NG.ResetSoft(quiet)
   GL:Print("Click settings are back to the game's defaults" .. (wanted() and ", plus what your glow or box run needs." or "."))
 end
 GL.Register("PLAYER_SOFT_INTERACT_CHANGED", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_REGEN_ENABLED")
-GL:On("PLAYER_SOFT_INTERACT_CHANGED", function() NG.Update() end)
+-- Another addon (or the game, loading your account's settings a while after login) can set these back: looked at each time
+-- something new is in front of you, and set again. After a few times it's another addon holding them: then it's left alone.
+NG.fought = 0
+function NG.Hold()
+  if not wanted() or (InCombatLockdown and InCombatLockdown()) then return end
+  local off
+  for k, v in pairs(NG.WantCVars()) do local cur = getCVar(k); if cur ~= nil and tostring(cur) ~= v then off = k end end
+  if not off then return end
+  local now = GetTime()
+  if NG.fought >= 12 or now - (NG.heldAt or -9) < 2 then return end
+  NG.heldAt, NG.fought, NG.foughtOver = now, NG.fought + 1, off
+  NG.Apply()
+end
+GL:On("PLAYER_SOFT_INTERACT_CHANGED", function() NG.Hold(); NG.Update() end)
 GL:On("NAME_PLATE_UNIT_ADDED", function() NG.Update() end)
 GL:On("NAME_PLATE_UNIT_REMOVED", function() NG.Update() end)
 GL:On("PLAYER_REGEN_ENABLED", function() if NG.pending then NG.Apply() end end)

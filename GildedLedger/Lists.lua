@@ -23,12 +23,60 @@ function Lists:Add(spell, n)
   local q = self:Queue()
   local v = math.min((q[spell] or 0) + n, 999)
   q[spell] = v > 0 and v or nil
-  GL:Fire("LIST_CHANGED")
+  self:Trim(spell)
+  GL:Fire("LIST_CHANGED", n > 0 and "added")
+end
+
+-- (2.106.0) Leveling guides on the list: { [profession] = { [spell] = how many of the list's are for it } }. The list stays one
+-- list; a guide can be looked at, updated or cleared by itself.
+function Lists:Guides()
+  GL.db.queueGuides = GL.db.queueGuides or {}
+  return GL.db.queueGuides
+end
+-- a guide never holds more of a craft than the list does
+function Lists:Trim(spell)
+  local left = self:Queue()[spell] or 0
+  for prof, g in pairs(self:Guides()) do
+    if g[spell] then
+      local n = math.min(g[spell], left)
+      left = left - n
+      g[spell] = n > 0 and n or nil
+      if not next(g) then self:Guides()[prof] = nil end
+    end
+  end
+end
+-- want = { [spell] = crafts }: put a guide on the list, in place of the same guide from before (so pressing it twice doesn't double it)
+function Lists:SetGuide(prof, want)
+  self:DropGuide(prof, true)
+  local q, g = self:Queue(), {}
+  for spell, n in pairs(want) do
+    local was = q[spell] or 0
+    q[spell] = math.min(was + n, 999)
+    if q[spell] > was then g[spell] = q[spell] - was end
+  end
+  self:Guides()[prof] = next(g) and g or nil
+  GL:Fire("LIST_CHANGED", "added")
+end
+function Lists:DropGuide(prof, quiet)
+  local q, g = self:Queue(), self:Guides()[prof]
+  if g then
+    self:Guides()[prof] = nil
+    for spell, n in pairs(g) do
+      local v = (q[spell] or 0) - n
+      q[spell] = v > 0 and v or nil
+    end
+  end
+  if not quiet then GL:Fire("LIST_CHANGED") end
 end
 
 function Lists:Clear()
-  GL.db.queue = {}
+  GL.db.queue, GL.db.queueGuides = {}, {}
   GL:Fire("LIST_CHANGED")
+end
+
+-- You made one: one less to make. (Its materials left your bags; without this the list would ask for them again.)
+function Lists:Made(spell)
+  if spell and self:Queue()[spell] then self:Add(spell, -1); return true end
 end
 
 function Lists:Recipe(spell)
@@ -105,7 +153,8 @@ end)
 -- (not at logout: the bags can already read empty then, and an alt's materials would be forgotten)
 
 -- ---------------------------------------------------------------- the plan
-function Lists:Plan()
+-- only: { [spell] = crafts } in place of the whole list; lite: leave out what the results sell for
+function Lists:Plan(only, lite)
   local plan = { crafts = {}, buy = {}, make = {}, auction = 0, vendor = 0, unknown = 0, sales = 0, spend = 0 }
   local stock, buy, make = {}, {}, {}
   local function available(id)
@@ -134,7 +183,7 @@ function Lists:Plan()
   end
 
   local queued = {}
-  for spell, qty in pairs(self:Queue()) do
+  for spell, qty in pairs(only or self:Queue()) do
     local r = self:Recipe(spell)
     if r then queued[#queued + 1] = { recipe = r, qty = qty } end
   end
@@ -142,7 +191,7 @@ function Lists:Plan()
   local cut = GL.Cut() / 100
   for _, c in ipairs(queued) do
     local price
-    for _, e in pairs(GL:Market().items) do
+    for _, e in pairs(lite and {} or GL:Market().items) do
       if e.itemID == c.recipe.item and (not price or e.min < price) then price = e.min end
     end
     if price then plan.sales = plan.sales + math.floor(price * c.recipe.yield * c.qty * (1 - cut)) end
@@ -218,3 +267,7 @@ end
 
 GL:On("MERCHANT_SHOW", function() Lists.merchant = true; GL:Fire("LIST_CHANGED") end)
 GL:On("MERCHANT_CLOSED", function() Lists.merchant = false; GL:Fire("LIST_CHANGED") end)
+GL.Register("UNIT_SPELLCAST_SUCCEEDED")
+GL:On("UNIT_SPELLCAST_SUCCEEDED", function(unit, _, spell)
+  if unit == "player" then Lists:Made(GL.QoL and GL.QoL.Plain(spell)) end
+end)

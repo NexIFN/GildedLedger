@@ -10,7 +10,7 @@
 -- What counts: the game's quest objectives (its unit tooltip data, as for quest marks) and, with Questie, which
 -- objects and mobs give the items. Inside instances the game hides that data, so no glow there.
 local _, GL = ...
-local QG = { want = {}, objects = {} }
+local QG = { want = {}, objects = {}, ids = {} }
 GL.QuestGlow = QG
 GL.defaults.questGlow = false      -- objects and corpses in front of you
 GL.defaults.questGlowMobs = true   -- quest mobs' nameplates too (while quest glow is on)
@@ -28,7 +28,7 @@ local function on() return GL.settings and GL.settings.questGlow end
 -- QG.want: objective names not done ("Candle") -> { quest title, progress "2/8" }
 -- QG.objects: object names that give what you still need -> the same
 function QG.Build()
-  wipe(QG.want); wipe(QG.objects)
+  wipe(QG.want); wipe(QG.objects); wipe(QG.ids)
   if GL.QuestMarks and GL.QuestMarks.ReadLog then pcall(GL.QuestMarks.ReadLog) end
   local L = C_QuestLog
   if not (L and L.GetNumQuestLogEntries and L.GetInfo and L.GetQuestObjectives) then return end
@@ -70,7 +70,7 @@ function QG.Build()
               local oname = type(oid) == "number" and Src.Get("Object", oid, "name")
               if type(oname) == "string" then
                 local e = objectiveFor(type(it) == "table" and type(it[2]) == "string" and it[2] or oname) or objectiveFor(nil)
-                if e then QG.objects[norm(oname)] = e end
+                if e then QG.objects[norm(oname)] = e; QG.ids[oid] = e end
               end
             end
             -- items, and the objects they come from
@@ -83,7 +83,7 @@ function QG.Build()
                 local objs = type(itemId) == "number" and Src.Get("Item", itemId, "objectDrops")
                 for _, oid in ipairs(type(objs) == "table" and objs or {}) do
                   local oname = Src.Get("Object", oid, "name")
-                  if type(oname) == "string" and e then QG.objects[norm(oname)] = e end
+                  if type(oname) == "string" and e then QG.objects[norm(oname)] = e; QG.ids[oid] = e end
                 end
               end
             end
@@ -101,23 +101,92 @@ local function guidKind(unit)
   g = ok and plain(g)
   return type(g) == "string" and g:match("^(%a+)") or nil
 end
+-- (2.108.0) The game itself knows more than names do: a quest object can be called anything (a "Pile of Leaves" that holds
+-- a satchel). It's a quest's when the cursor the game would show over it is the quest one, or when the quest log says so.
+-- (The cursor idea is from MelloUI's Loot Sparkles, MIT; see CREDITS.txt.)
+local probe, cursors
+local function cursorNames()
+  if cursors then return cursors end
+  cursors = {}
+  for _, n in ipairs({ "Quest", "QuestRepeatable", "QuestTurnIn", "QuestInteract" }) do
+    for _, pre in ipairs({ "", "Unable" }) do
+      local ok, id = pcall(GetFileIDFromPath or error, "Interface\\Cursor\\" .. pre .. n)
+      if ok and id then cursors[id] = (pre .. n):lower() end
+    end
+  end
+  return cursors
+end
+-- the name of the cursor the game would show over it, as far as it can be read: "quest", "unablequest", "file 123", nil
+function QG.Cursor(unit)
+  if not SetUnitCursorTexture then return nil end
+  if not probe then probe = UIParent:CreateTexture(nil, "BACKGROUND"); probe:Hide() end
+  local ok, has = pcall(SetUnitCursorTexture, probe, unit, nil, true)
+  if not ok or not plain(has) then return nil end
+  local okA, atlas = pcall(function() return (probe:GetAtlas()) end)
+  atlas = okA and plain(atlas)
+  if type(atlas) == "string" and atlas ~= "" then return atlas:lower() end
+  local okT, file = pcall(function() return (probe:GetTexture()) end)
+  file = okT and plain(file)
+  if type(file) == "string" then return file:lower() end
+  return type(file) == "number" and (cursorNames()[file] or "file " .. file) or nil
+end
+-- does the game say it's for one of your quests? yes/no, and how it said so
+function QG.GameSays(unit)
+  local c = QG.Cursor(unit)
+  if c and c:find("quest", 1, true) then return true, "cursor" end
+  local ok, yes = pcall(C_QuestLog and C_QuestLog.UnitIsRelatedToActiveQuest or error, unit)
+  if ok and plain(yes) == true then return true, "quest log" end
+  return false
+end
+-- objects that gave you a quest item before: known by id from then on, on every character
+function QG.Learned() GL.db.questObjects = GL.db.questObjects or {}; return GL.db.questObjects end
+function QG.Learn()
+  if not (GetNumLootItems and GetLootSlotInfo and GetLootSourceInfo) then return end
+  for slot = 1, GetNumLootItems() or 0 do
+    local _, item, _, _, _, _, isQuest = GetLootSlotInfo(slot)
+    item, isQuest = plain(item), plain(isQuest)
+    if isQuest and type(item) == "string" and item ~= "" then
+      local guid = plain((GetLootSourceInfo(slot)))
+      local id = type(guid) == "string" and tonumber(guid:match("^GameObject%-%d+%-%d+%-%d+%-%d+%-(%d+)"))
+      if id then QG.Learned()[id] = item end
+    end
+  end
+end
+GL.Register("LOOT_READY", "LOOT_OPENED")
+GL:On("LOOT_READY", function() QG.Learn() end)
+GL:On("LOOT_OPENED", function() QG.Learn() end)
+-- a quest object by its id: what Questie lists, and what you've looted before (only while you still need it)
+local function byId(unit)
+  local ok, g = pcall(UnitGUID, unit)
+  g = ok and plain(g)
+  local id = type(g) == "string" and tonumber(g:match("^GameObject%-%d+%-%d+%-%d+%-%d+%-(%d+)"))
+  if not id then return nil end
+  local item = QG.Learned()[id]
+  return QG.ids[id] or item and QG.want[norm(item)] or nil
+end
+
 -- a quest thing: { kind = "quest", name, progress, quest } or nil
 function QG.Classify(unit, known, knownKind)
   if not on() or (IsInInstance and IsInInstance()) then return nil end
   local okN, name = pcall(UnitName, unit)
   name = okN and plain(name) or nil
   if (type(name) ~= "string" or name == "") and known then name = known end -- (hidden by the game; its id said)
-  if type(name) ~= "string" or name == "" then return nil end
   local kind = guidKind(unit) or knownKind
+  if not kind and UnitIsGameObject then local ok, yes = pcall(UnitIsGameObject, unit); if ok and plain(yes) == true then kind = "GameObject" end end
+  if type(name) ~= "string" or name == "" then
+    if kind ~= "GameObject" then return nil end
+    name = "Quest object" -- (the game can hide what it's called, and still say it's for a quest)
+  end
   local QM = GL.QuestMarks
   if kind == "GameObject" then
-    local e = QG.objects[norm(name)]
+    local e = QG.objects[norm(name)] or byId(unit)
     if e then return { kind = "quest", name = name, progress = e.progress, quest = e.quest } end
     -- the game's own tooltip says it's for a quest
     if QM and QM.Objective then
       local ok, kill, progress = pcall(QM.Objective, unit)
       if ok and kill ~= nil then return { kind = "quest", name = name, progress = progress } end
     end
+    if QG.GameSays(unit) then return { kind = "quest", name = name } end
     return nil
   end
   if kind == "Creature" or kind == "Vehicle" then

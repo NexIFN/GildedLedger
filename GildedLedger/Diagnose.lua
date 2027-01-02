@@ -157,6 +157,17 @@ function Diag:Report(live)
         tostring(FB.keyMode), tostring(FB.next), FB.SoundMode(), tostring(ok and soft), tostring((FB.LureOn()))))
     end
   end)
+  part("Quest glow", function()
+    local NG, QG = GL.NodeGlow, GL.QuestGlow
+    local set = {}
+    for _, k in ipairs(NG.SOFT) do set[#set + 1] = k:gsub("SoftTarget", "") .. " " .. tostring(C_CVar and C_CVar.GetCVar and C_CVar.GetCVar(k)) end
+    line(("Quest glow: %s, hide NPC icons %s | %s"):format(GL.settings.questGlow and "on" or "off", tostring(GL.settings.hideNpcIcons), table.concat(set, ", ")))
+    local n, m = 0, 0
+    for _ in pairs(QG.objects) do n = n + 1 end
+    for _ in pairs(QG.Learned()) do m = m + 1 end
+    line(("  objects known %d, learned %d, settings set back by something else %d times%s"):format(n, m, NG.fought or 0, NG.foughtOver and (" (last: " .. NG.foughtOver .. ")") or ""))
+    for i = 1, math.min(8, #NG.log) do line("  " .. NG.log[i].t .. "  " .. NG.log[i].text) end
+  end)
   part("Market", function()
     local m = GL:Market()
     line(("Auction house open: %s | scanner: %s | throttle ready: %s"):format(tostring(GL.ahOpen == true), GL.Scanner.state,

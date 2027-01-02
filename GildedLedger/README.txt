@@ -1,4 +1,4 @@
-GILDED LEDGER 2.104.0 - for World of Warcraft: Forever (interface 16001, 16002)
+GILDED LEDGER 2.109.0 - for World of Warcraft: Forever (interface 16001, 16002)
 Copyright (C) 2026 Flint. Free software under the GPL-3.0-or-later (LICENSE.txt). Sources and thanks: CREDITS.txt.
 
 INSTALL
@@ -1971,3 +1971,37 @@ Dungeons and gear
 - One window for all of it (/gl glow): the On / Off switch at the top, the looks, color, size, reach and the rest. Tools, the home page and Settings each have one line that leads there.
 - The arrow to the nearest ore, herb or node is gone, with its buttons, commands and key. "Where to farm" on the Leveling page stays; its Go button points to the middle of the farming zone.
 - The light over lockboxes during a lockpicking run stays as it was.
+
+2.105.0 - A calmer leveling page
+- Profession leveling has one clear order now: the profession and your skill with a full-width bar, the views beside it (Steps, Shopping list, Missing recipes), then the steps and the step you're on.
+- One line under the bar says what's left: how many steps to your goal and about what they cost.
+- A recipe you don't know yet is a note on its step instead of a line of its own, so the list is about half as long. The button to go and learn it is on the step's card.
+- Everything you set once is behind one Options button: cheapest or classic route, the skills to plan between, your bags, parts, smelting and vendoring.
+- Gathering professions: the color is only on the skill-up column, and zones and nodes lost their filler lines.
+- With the quest glow on, the game's own small icon no longer shows over every innkeeper, vendor and trainer you walk up to. If you use the game's Interact Key yourself, it stays.
+
+2.106.0 - A shopping list you can keep on screen
+- The shopping list has a window of its own. It opens when you add a craft or a whole leveling guide, and counts each material as it lands in your bags. What you have enough of sinks to the bottom.
+- Click the line under its title to choose what it shows: everything, one leveling guide, or one craft. The x beside a guide or a craft takes just that one off the list.
+- Clear empties whatever it's showing (two clicks). Click a material to find it at the auction house or get the arrow to a vendor; right-click for the arrow to where it's sold, gathered or dropped. At a vendor who sells some of it, a button buys it.
+- Drag it anywhere, fold it with -, close it with x. Pop out on the Shopping list page or /gl shop brings it back. Settings > Professions turns it off.
+- Adding a leveling guide twice no longer doubles the list: it replaces the one from before, and leaves out the steps you're past.
+- The list counts down as you craft, so it doesn't ask again for materials you've just used.
+
+2.107.0 - Leveling: what to make now
+- The leveling page opens on the one thing to make now: how far into the step you are, what it needs with a bar that fills as you gather, what it costs, and the next three things after it. Click one of those to look ahead.
+- Shop for this, or Shop for the whole guide, puts the materials on the shopping list window. If you don't know the recipe yet, the first button takes you to it.
+- All steps has the whole route, the shopping list and the missing recipes, as before.
+- Pick a profession by clicking its name at the top; each shows your skill.
+- The game's own little icons (a bag, a hearthstone, a grey ?) over NPCs are gone whenever the quest glow is on. Last version left them on if the game's Interact Key setting was on, which box runs and fishing could leave behind. Settings > Hide the game's icons over NPCs brings them back.
+
+2.108.0 - Quest glow finds more quest objects
+- The quest glow now marks quest objects whose name doesn't give them away, like a pile of leaves with something hidden in it. It asks the game: the cursor it would show over the object, and your quest log.
+- An object that gave you a quest item once is known from then on, with your progress, until you have all you need.
+- Objects are picked out as you walk up, not only once you can reach them.
+- If another addon switches off the game settings the glow needs, they're set again. If it keeps doing that, the glow window says so.
+- The diagnostics report has a part on the quest glow: what was in front of you, and why it was or wasn't marked.
+
+2.109.0 - No more health bars over every NPC
+- With the quest glow on, NPCs you walk past no longer get a health bar (or the game's little icon). The glow needs the game to put a nameplate on what's in front of you; that's now switched on only while it's a quest object, and off again after. Friendly nameplates you turned on yourself aren't touched.
+- In a fight the game doesn't let addons change this, so a quest object you walk up to mid-fight is marked when the fight ends.

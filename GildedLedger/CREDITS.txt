@@ -350,3 +350,12 @@ ErorNya (GPL-3.0) and GlassHouse (MIT); the code is our own.
 
 2.104.0
 - Media/FX/Quest: our own pictures, drawn by tools/questfx.py.
+
+2.106.0
+
+2.107.0
+
+2.108.0
+- The idea of recognizing quest objects by the game's cursor is from MelloUI's Loot Sparkles by MelloCro (MIT). Our own code.
+
+2.109.0

@@ -17,7 +17,7 @@ local function pct(p) return ("%d%%"):format(math.floor(p * 100 + 0.5)) end
 local function colourText(c, s) local v = G.COLOURS[c] or C.text; return ("|cff%02x%02x%02x%s|r"):format(v[1] * 255, v[2] * 255, v[3] * 255, s) end
 
 function UI.BuildGather(page, W)
-  local g = CreateFrame("Frame", nil, page); g:SetPoint("TOPLEFT", 0, -46); g:SetSize(W, 380); g:Hide()
+  local g = CreateFrame("Frame", nil, page); g:SetPoint("TOPLEFT", 0, -72); g:SetSize(W, 378); g:Hide()
   page.gather = g
   local TW = 360
   -- the ladder
@@ -33,9 +33,11 @@ function UI.BuildGather(page, W)
   end, function(r, d)
     r.icon:SetTexture(d.item and GL.ItemIcon(d.item) or ("Interface\\Icons\\" .. (G.ICON[d.prof] or "INV_Misc_QuestionMark")))
     r.name:SetText(d.name)
-    r.name:SetTextColor(unpack(G.COLOURS[d.colour] or C.text))
-    r.sub:SetText(d.sub or d.spots > 0 and (("%d spots known%s"):format(d.spots, d.mine > 0 and (", " .. d.mine .. " yours") or "")) or "no spots known yet")
-    r.need:SetText((d.own and "" or "~") .. d.need)
+    r.name:SetTextColor(unpack((d.colour == "red" or d.colour == "grey") and C.muted or C.text)) -- (the skill-up column has the color)
+    local sub = d.sub or d.spots > 0 and ("%d spots known%s"):format(d.spots, d.mine > 0 and (", " .. d.mine .. " yours") or "") or ""
+    r.sub:SetText(sub)
+    r.name:ClearAllPoints(); if sub ~= "" then r.name:SetPoint("TOPLEFT", 32, -3) else r.name:SetPoint("LEFT", 32, 0) end
+    r.need:SetText(d.need)
     r.chance:SetText(d.text or d.colour == "red" and colourText("red", "can't yet") or d.colour == "grey" and colourText("grey", "none") or colourText(d.colour, pct(d.chance)))
     r.tip = function(self)
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -67,7 +69,7 @@ function UI.BuildGather(page, W)
     z.nodes = text(z, 10, C.muted); z.nodes:SetPoint("BOTTOMLEFT", 32, 3); z.nodes:SetWidth(RW - 170)
     z.go = button(z, "Go", 54, 24, function() if z.map then G.Go(page.gatherProf, z.map) end end); z.go:SetPoint("RIGHT", 0, 0)
     z.go.label:SetWidth(50)
-    local rule = tex(z, C.goldDim, "BORDER"); rule:SetPoint("BOTTOMLEFT", 32, -2); rule:SetSize(RW - 64, 1); rule:SetAlpha(0.35)
+    local rule = tex(z, C.goldDim, "BORDER"); rule:SetPoint("BOTTOMLEFT", 32, -2); rule:SetSize(RW - 64, 1); rule:SetAlpha(0.2)
     g.zones[i] = z
   end
   g.empty = text(card, 12, C.muted); g.empty:SetPoint("TOPLEFT", 16, -140); g.empty:SetWidth(RW - 32); g.empty:SetWordWrap(true)
@@ -101,7 +103,7 @@ function UI:RefreshGather(page, prof)
     local d = zones[i]
     z:SetShown(d ~= nil); z.map = d and d.map
     if d then
-      z.rank:SetText(tostring(i)); z.name:SetText(d.name)
+      z.rank:SetText(tostring(i)); z.name:SetText(d.name); z.name:ClearAllPoints(); z.name:SetPoint("TOPLEFT", 32, -3)
       local bits = {}
       for k, n in ipairs(d.nodes) do
         if k > 3 then break end
@@ -119,7 +121,7 @@ function UI:RefreshGather(page, prof)
       z:SetShown(name ~= nil)
       if name then
         z.map = GL.Nav.MapByName(name)
-        z.rank:SetText(tostring(i)); z.name:SetText(name); z.nodes:SetText("from the leveling guide"); z.go:SetShown(z.map ~= nil)
+        z.rank:SetText(tostring(i)); z.name:SetText(name); z.nodes:SetText(""); z.name:ClearAllPoints(); z.name:SetPoint("LEFT", 32, 0); z.go:SetShown(z.map ~= nil)
       end
     end
     any = true
@@ -136,9 +138,10 @@ function UI:RefreshGather(page, prof)
     or "Zones ranked by how many spots of nodes that give you points they have, and how likely each point is.")
   local nxt = prof ~= "Skinning" and not G.GUIDE_ONLY[prof] and G.NextNeed(prof, skill)
   local s = G.Session(prof)
-  local line = nxt and ("Next node: %s at %d."):format(nxt.name, nxt.need) or ""
+  page.steps:SetText(nxt and ("Next node: %s at %d"):format(nxt.name, nxt.need) or "")
+  local line = ""
   if s and (s.gained > 0 or s.worth > 0) then
-    line = line .. ("  This session: +%d points%s%s."):format(s.gained, s.perHour and (", about " .. s.perHour .. " an hour") or "",
+    line = line .. ("This session: +%d points%s%s."):format(s.gained, s.perHour and (", about " .. s.perHour .. " an hour") or "",
       s.worth > 0 and (", gathered ~" .. GL.Money(s.worth, true) .. (s.goldHour and (" (" .. GL.Money(s.goldHour, true) .. " an hour)") or "")) or "")
   end
   g.next:SetText(line)
@@ -146,7 +149,7 @@ end
 
 -- ---------------------------------------------------------------- missing recipes
 function UI.BuildRecipes(page, W)
-  local f = CreateFrame("Frame", nil, page); f:SetPoint("TOPLEFT", 0, -46); f:SetSize(W, 380); f:Hide()
+  local f = CreateFrame("Frame", nil, page); f:SetPoint("TOPLEFT", 0, -48); f:SetSize(W, 402); f:Hide()
   page.recipes = f
   f.summary = text(f, 12, C.text); f.summary:SetPoint("TOPLEFT", 0, 0); f.summary:SetWidth(W - 200)
   f.now = kit.check(f, "Only ones I can learn now", "finderNow", function() UI:RefreshLevel(true) end)

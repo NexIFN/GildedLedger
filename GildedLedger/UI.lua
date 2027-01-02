@@ -420,7 +420,7 @@ function UI:RefreshFlips(keep)
 end
 
 -- ---------------------------------------------------------------- leveling tab
-local lvl = { prof = "Alchemy", view = "route", skill = 1, target = 300 }
+local lvl = { prof = "Alchemy", view = "now", skill = 1, target = 300 }
 
 local function detectSkill(prof)
   if not (GetProfessions and GetProfessionInfo) then return end
@@ -498,21 +498,37 @@ local function goRecipe(prof, row)
 end
 UI.GoRecipe = goRecipe
 
+-- what the front view (LevelNow.lua) shares with this page
+local LEVEL = { lvl = lvl, recipeFor = recipeFor, recipeStop = recipeStop, goRecipe = goRecipe, skillCap = skillCap }
+function UI.LevelView(view) lvl.view = view; lvl.step = nil; if UI.frame then UI:RefreshLevel() end end
+
 local function buildLevel(page)
   local W = WIDTH - 32
-  -- one line across the top: the profession, where you are, the range to plan
-  page.title = text(page, 20, C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); page.title:SetPoint("TOPLEFT", 0, -4)
-  page.rank = text(page, 12, C.muted); page.rank:SetPoint("LEFT", page.title, "RIGHT", 12, -1)
-  page.skillText = text(page, 13, C.gold); page.skillText:SetPoint("LEFT", page.rank, "RIGHT", 10, 0)
-  page.bar = UI.Bar(page, 90, 10); page.bar:SetPoint("TOPLEFT", 360, -12)
+  -- (2.105.0) three layers and nothing else: who and where you are with the views beside it, what you do, what you can press.
+  -- Everything you set once and forget is behind Options.
+  page.title = text(page, 22, C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); page.title:SetPoint("TOPLEFT", 0, -3)
+  page.rank = text(page, 12, C.muted); page.rank:SetPoint("LEFT", page.title, "RIGHT", 28, -2)
+  page.skillText = text(page, 13, C.gold); page.skillText:SetPoint("LEFT", page.rank, "RIGHT", 8, 0)
+  page.bar = UI.Bar(page, W, 6); page.bar:SetPoint("TOPLEFT", 0, -36)
+  page.steps = text(page, 12, C.muted); page.steps:SetPoint("TOPLEFT", 0, -48); page.steps:SetWidth(W - 260)
+  page.scanNote = text(page, 11, C.muted, "RIGHT"); page.scanNote:SetPoint("TOPRIGHT", 0, -49); page.scanNote:SetWidth(250)
+  -- the options: a small panel under its button
+  local op = box(page, 276, 300, "panel"); op:SetPoint("TOPRIGHT", 0, -34); op:SetFrameLevel(page:GetFrameLevel() + 30); op:EnableMouse(true); op:Hide()
+  page.options = op
+  page.optButton = button(page, "Options", 84, 26, function() op:SetShown(not op:IsShown()); page.optButton:SetActive(op:IsShown()) end)
+  page.optButton:SetPoint("TOPRIGHT", 0, -2)
+  op:SetScript("OnHide", function() page.optButton:SetActive(false) end)
+  page:HookScript("OnHide", function() op:Hide() end)
+  local function label(words, y) local l = text(op, 11, C.muted); l:SetPoint("TOPLEFT", 16, y); l:SetText(words); return l end
+  label("Route", -14)
   -- the plan's kind: a two-way switch, both choices always in view, a knob sliding onto the one in use
   local function pickMode(m)
     local cur = GL.settings.levelMode == "guide" and "guide" or "cheapest"
     if cur == m then return end
     GL.settings.levelMode = m; lvl.step = nil; UI:RefreshLevel()
   end
-  page.mode = UI.Switch(page, 204, "Cheapest now", "Classic guide", function(side) pickMode(side == "left" and "cheapest" or "guide") end)
-  page.mode:SetPoint("TOPLEFT", 456, -2)
+  page.mode = UI.Switch(op, 244, "Cheapest now", "Classic guide", function(side) pickMode(side == "left" and "cheapest" or "guide") end)
+  page.mode:SetPoint("TOPLEFT", 16, -30)
   page.mode:SetScript("OnClick", function() pickMode(GL.settings.levelMode == "guide" and "cheapest" or "guide") end)
   page.mode.tip = function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
@@ -522,21 +538,19 @@ local function buildLevel(page)
     GameTooltip:AddLine("The fixed, well-known route.", 1, 1, 1, true)
     GameTooltip:Show()
   end
-  local fromLabel = text(page, 11, C.muted); fromLabel:SetPoint("TOPRIGHT", -232, -10); fromLabel:SetText("Plan from")
-  page.from = input(page, 46, "1", function(v) lvl.skill = math.max(1, math.min(tonumber(v) or 1, 299)); lvl.manual = true; lvl.step = nil; UI:RefreshLevel(true) end, true)
-  page.from:SetPoint("TOPRIGHT", -178, -4)
-  local toLabel = text(page, 11, C.muted); toLabel:SetPoint("TOPRIGHT", -150, -10); toLabel:SetText("to")
-  page.to = input(page, 46, "300", function(v) lvl.target = math.max(2, math.min(tonumber(v) or 300, 300)); UI:RefreshLevel(true) end, true)
-  page.to:SetPoint("TOPRIGHT", -98, -4)
-  page.steps = text(page, 11, C.muted, "RIGHT"); page.steps:SetPoint("TOPRIGHT", 0, -10); page.steps:SetWidth(90)
+  label("Plan from skill", -70); label("to", -70):SetPoint("TOPLEFT", 176, -70)
+  page.from = input(op, 50, "1", function(v) lvl.skill = math.max(1, math.min(tonumber(v) or 1, 299)); lvl.manual = true; lvl.step = nil; UI:RefreshLevel(true) end, true)
+  page.from:SetPoint("TOPLEFT", 114, -64)
+  page.to = input(op, 50, "300", function(v) lvl.target = math.max(2, math.min(tonumber(v) or 300, 300)); UI:RefreshLevel(true) end, true)
+  page.to:SetPoint("TOPLEFT", 200, -64)
   -- recipes left out by right-click: one click brings them all back
-  page.unskip = button(page, "", 90, 22, function()
+  page.unskip = button(op, "", 244, 24, function()
     GL.db.levelSkip = GL.db.levelSkip or {}
     GL.db.levelSkip[lvl.prof] = nil
     GL:Print(("Every %s recipe is back in the plan."):format(lvl.prof))
     UI:RefreshLevel()
   end)
-  page.unskip:SetPoint("TOPRIGHT", 0, -4)
+  page.unskip:SetPoint("BOTTOMLEFT", 16, 14)
   page.unskip:HookScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
     GameTooltip:AddLine("Left out of the plan", 1, 0.82, 0.3)
@@ -551,21 +565,25 @@ local function buildLevel(page)
   local TW = 330
   page.route = list(page, TW, 41, 9, function(r)
     r.line = tex(r, C.goldDim, "BORDER"); r.line:SetPoint("TOP", r, "TOPLEFT", 20, 2); r.line:SetSize(2, 43)
-    r.node = Art.image(r, "iconframe", "ARTWORK"); r.node:SetSize(14, 14); r.node:SetPoint("CENTER", r, "LEFT", 20, 0)
-    r.dot = tex(r, C.gold, "OVERLAY"); r.dot:SetSize(6, 6); r.dot:SetPoint("CENTER", r.node, "CENTER")
-    r.range = text(r, 10, C.gold); r.range:SetPoint("TOPLEFT", 38, -5); r.range:SetWidth(90)
-    r.name = text(r, 12); r.name:SetPoint("BOTTOMLEFT", 38, 5); r.name:SetWidth(TW - 120)
-    r.cost = text(r, 11, C.muted, "RIGHT"); r.cost:SetPoint("RIGHT", -16, 0); r.cost:SetWidth(84)
-    r.chapter = text(r, 12, C.gold, "CENTER", "Fonts\\MORPHEUS.TTF"); r.chapter:SetPoint("CENTER", 10, 0); r.chapter:SetWidth(TW - 30)
+    local function round(file, size, layer) -- a round stop on the line
+      local t = r:CreateTexture(nil, layer); t:SetTexture("Interface\\AddOns\\GildedLedger\\Media\\" .. file .. ".png"); t:SetSize(size, size); t:SetPoint("CENTER", r, "LEFT", 20, 0)
+      return t
+    end
+    r.back = round("disc", 16, "ARTWORK"); Art.tint(r.back, C.bg)
+    r.node = round("disc_ring", 16, "OVERLAY"); Art.tint(r.node, C.goldDim)
+    r.dot = round("disc", 8, "OVERLAY")
+    r.name = text(r, 13); r.name:SetPoint("TOPLEFT", 40, -5); r.name:SetWidth(TW - 136)
+    r.range = text(r, 11, C.muted); r.range:SetPoint("BOTTOMLEFT", 40, 5); r.range:SetWidth(TW - 60)
+    r.cost = text(r, 12, C.muted, "RIGHT"); r.cost:SetPoint("TOPRIGHT", -16, -5); r.cost:SetWidth(84) -- (level with the name: the line under it is free for notes)
+    r.chapter = text(r, 13, C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); r.chapter:SetPoint("LEFT", 40, 0); r.chapter:SetWidth(TW - 50)
     r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     r:SetScript("OnClick", function(self, button)
       local d = self.d
-      if d and d.kind == "learn" then goRecipe(lvl.prof, d.row); return end
       if not (d and d.i) then return end
       if button == "RightButton" then
         if d.row and not d.row.gap then
           GL.Planner:SetSkipped(lvl.prof, d.row.name, true)
-          GL:Print(("Leaving %s out of the %s plan. The button at the top right brings it back."):format(d.row.name, lvl.prof))
+          GL:Print(("Leaving %s out of the %s plan. Options brings it back."):format(d.row.name, lvl.prof))
           lvl.step = nil; UI:RefreshLevel()
         end
         return
@@ -574,39 +592,27 @@ local function buildLevel(page)
     end)
   end, function(r, d)
     r.d = d
-    local chapter = d.kind == "rank" or d.kind == "learn"
+    local chapter = d.kind == "rank"
     r.chapter:SetShown(chapter)
-    for _, w in ipairs({ r.node, r.dot, r.range, r.name, r.cost }) do w:SetShown(not chapter) end
-    if d.kind == "learn" then
-      local col = ({ trainer = "|cffe6e6e6", vendor = "|cffffd140", auction = "|cff73e68c", drop = "|cffb894ff" })[d.src.kind] or "|cffb39e7d"
-      local verb = d.src.kind == "trainer" and "Learn" or "Get recipe:"
-      r.chapter:SetText(("%s%s %s|r"):format(col, verb, d.row.name))
-      r.hi:Hide()
-      r.tip = function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:AddLine(d.row.name, 1, 0.82, 0.3)
-        GameTooltip:AddLine(d.src.where or "", 1, 1, 1, true)
-        GameTooltip:AddLine("Click: show me the way", 0.6, 0.6, 0.6)
-        GameTooltip:Show()
-      end
-      return
-    end
+    for _, w in ipairs({ r.node, r.back, r.dot, r.range, r.name, r.cost }) do w:SetShown(not chapter) end
     if chapter then
       local info = GL.Planner.RankInfo and GL.Planner.RankInfo(lvl.prof, d.name)
-      local how = info and (info.item and (" - book: " .. (GL.ItemName(info.item) or "a book")) or info.quest and " - from a quest"
-        or (info.copper or 0) > 0 and (" - " .. GL.Money(info.copper, true)) or "") or ""
-      r.chapter:SetText(("- %s at %d%s%s -"):format(d.name, d.at, how, info and (info.level or 0) > 0 and (", level " .. info.level) or ""))
+      local how = info and (info.item and (",  book: " .. (GL.ItemName(info.item) or "a book")) or info.quest and ",  from a quest"
+        or (info.copper or 0) > 0 and (",  " .. GL.Money(info.copper, true)) or "") or ""
+      r.chapter:SetText(("%s at %d|cffb39e7d%s%s|r"):format(d.name, d.at, how, info and (info.level or 0) > 0 and (", level " .. info.level) or ""))
       r.tip = nil; r.hi:Hide()
       return
     end
     local row = d.row
-    r.range:SetText(("%d - %d"):format(row.from, row.to))
+    local words = { ("Skill %d - %d"):format(row.from, row.to) }
     if row.gap then r.name:SetText("|cfffab84dNo recipe known yet|r")
     else
-      local spell = row.spell or (row.recipe and row.recipe.spell)
-      local tool, has = GL.Planner.Tool(spell)
-      r.name:SetText(("%s  |cffb39e7dx%s|r%s"):format(row.name, UI.CraftCount(row), tool and not has and ("  |cfffab84d(needs %s)|r"):format(tool) or ""))
+      local tool, has = GL.Planner.Tool(row.spell or (row.recipe and row.recipe.spell))
+      r.name:SetText(("%s  |cffb39e7dx%s|r"):format(row.name, UI.CraftCount(row)))
+      if d.learn then words[#words + 1] = "|cfffab84d" .. (d.learn.kind == "trainer" and "learn it first" or "get the recipe first") .. "|r" end
+      if tool and not has then words[#words + 1] = ("|cfffab84dneeds %s|r"):format(tool) end
     end
+    r.range:SetText(table.concat(words, ",  "))
     r.cost:SetText(row.rank == 2 and "|cffb39e7d?|r" or row.cost < 0 and ("|cff73e68c+" .. GL.Money(-row.cost, true) .. "|r") or GL.Money(row.cost, true))
     r.dot:SetShown(d.done or d.now)
     Art.tint(r.dot, d.now and C.gold or C.goldDim)
@@ -621,39 +627,41 @@ local function buildLevel(page)
         GameTooltip:AddLine(("About %d crafts; %d covers bad luck 9 times in 10."):format(row.crafts, row.safe), 1, 1, 1, true)
       end
       local tool, has = GL.Planner.Tool(row.spell or (row.recipe and row.recipe.spell))
+      if d.learn then GameTooltip:AddLine(d.learn.where or "You don't know this recipe yet.", 1, 0.72, 0.3, true) end
       if tool then GameTooltip:AddLine(("Needs %s%s"):format(tool, has and " (you have one)" or ""), has and 0.45 or 1, has and 0.9 or 0.6, has and 0.55 or 0.3) end
       GameTooltip:AddLine("Right-click: leave this recipe out", 0.7, 0.7, 0.7)
       GameTooltip:Show()
     end or nil
   end)
-  page.route:SetPoint("TOPLEFT", 0, -46)
+  page.route:SetPoint("TOPLEFT", 0, -72)
 
   -- the receipt for one step
   local RW = W - TW - 12
-  local rc = box(page, RW, 374, "card"); rc:SetPoint("TOPLEFT", TW + 12, -46)
+  local rc = box(page, RW, 374, "card"); rc:SetPoint("TOPLEFT", TW + 12, -72)
   page.receipt = rc
   page.stepIcon = icon(rc, 40); page.stepIcon:SetPoint("TOPLEFT", 16, -16)
   UI.ItemHover(rc, page.stepIcon, function()
     local r = page.current and recipeFor(lvl.prof, page.current.name)
     return r and r.item
   end)
-  page.stepTitle = text(rc, 20, C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); page.stepTitle:SetPoint("TOPLEFT", 66, -14); page.stepTitle:SetWidth(RW - 200)
-  page.stepSub = text(rc, 11, C.muted); page.stepSub:SetPoint("TOPLEFT", 66, -40); page.stepSub:SetWidth(RW - 200)
-  page.prev = button(rc, "< Prev", 64, 22, function() lvl.step = math.max(1, (lvl.step or lvl.auto or 1) - 1); UI:RefreshLevel(true) end)
-  page.prev:SetPoint("TOPRIGHT", -84, -14)
-  page.next = button(rc, "Next >", 64, 22, function() lvl.step = (lvl.step or lvl.auto or 1) + 1; UI:RefreshLevel(true) end)
+  page.stepTitle = text(rc, 20, C.gold, "LEFT", "Fonts\\MORPHEUS.TTF"); page.stepTitle:SetPoint("TOPLEFT", 66, -14); page.stepTitle:SetWidth(RW - 160)
+  page.stepSub = text(rc, 12, C.muted); page.stepSub:SetPoint("TOPLEFT", 66, -40); page.stepSub:SetWidth(RW - 210)
+  page.prev = button(rc, "<", 30, 24, function() lvl.step = math.max(1, (lvl.step or lvl.auto or 1) - 1); UI:RefreshLevel(true) end)
+  page.prev:SetPoint("TOPRIGHT", -50, -14)
+  page.next = button(rc, ">", 30, 24, function() lvl.step = (lvl.step or lvl.auto or 1) + 1; UI:RefreshLevel(true) end)
   page.next:SetPoint("TOPRIGHT", -14, -14)
-  page.now = button(rc, "Back to where I am", 134, 22, function() lvl.step = nil; UI:RefreshLevel(true) end)
-  page.now:SetPoint("TOPRIGHT", -14, -40)
-  page.source = text(rc, 12, C.text); page.source:SetPoint("TOPLEFT", 16, -68); page.source:SetWidth(RW - 32)
+  page.now = button(rc, "Back to my step", 118, 22, function() lvl.step = nil; UI:RefreshLevel(true) end)
+  page.now:SetPoint("TOPRIGHT", -14, -42)
+  page.source = text(rc, 12, C.text); page.source:SetPoint("TOPLEFT", 16, -70); page.source:SetWidth(RW - 32)
+  page.facts = text(rc, 11, C.muted); page.facts:SetPoint("TOPLEFT", 16, -87); page.facts:SetWidth(RW - 32)
   RW_SOURCE = RW - 32
   -- the materials, ruled
-  local hy = -94
+  local hy = -114
   local heads = { { "Material", 16, 230, "LEFT" }, { "Need", 250, 60, "RIGHT" }, { "Have", 316, 60, "RIGHT" }, { "Cost", RW - 136, 120, "RIGHT" } }
   for _, h in ipairs(heads) do
     local fs = text(rc, 11, C.muted, h[4]); fs:SetPoint("TOPLEFT", h[2], hy); fs:SetWidth(h[3]); fs:SetText(h[1])
   end
-  local hr = Art.image(rc, "divider", "ARTWORK"); hr:SetPoint("TOPLEFT", 10, hy - 14); hr:SetSize(RW - 20, 6); hr:SetAlpha(0.7)
+  local hr = tex(rc, C.goldDim, "ARTWORK"); hr:SetPoint("TOPLEFT", 16, hy - 17); hr:SetSize(RW - 32, 1); hr:SetAlpha(0.45)
   page.needs = {}
   for i = 1, 5 do
     local y = hy - 24 - (i - 1) * 26
@@ -665,24 +673,25 @@ local function buildLevel(page)
     w.cost = text(rc, 12, C.text, "RIGHT"); w.cost:SetPoint("TOPLEFT", RW - 136, y - 2); w.cost:SetWidth(120)
     page.needs[i] = w
   end
-  page.total = UI.LedgerLine(rc, 16, -264, RW - 32, "This step")
-  page.rest = UI.LedgerLine(rc, 16, -288, RW - 32, "From here to your target")
-  page.warn = text(rc, 10, C.muted); page.warn:SetPoint("TOPLEFT", 16, -310); page.warn:SetWidth(RW - 32)
+  page.total = UI.LedgerLine(rc, 16, -276, RW - 32, "This step")
+  page.rest = UI.LedgerLine(rc, 16, -297, RW - 32, "From here to your target")
+  page.warn = text(rc, 10, C.muted); page.warn:SetPoint("TOPLEFT", 16, -317); page.warn:SetWidth(RW - 32)
   -- a stamped note when your trainer rank will stop you on the way
-  local stamp = box(rc, RW - 180, 40, "field"); stamp:SetPoint("BOTTOMLEFT", 14, 12)
+  local stamp = box(rc, RW - 180, 40, "field"); stamp:SetPoint("BOTTOMLEFT", 14, 8)
   page.stamp = stamp
   page.stampText = text(stamp, 11, C.red); page.stampText:SetPoint("LEFT", 10, 0); page.stampText:SetWidth(RW - 330); page.stampText:SetWordWrap(true)
   page.stampGo = button(stamp, "Route to trainer", 124, 24, function()
     GL.Trainers:Route(lvl.prof, GL.Trainers.NextTier(skillCap(lvl.prof)) or 4)
   end)
   page.stampGo:SetPoint("RIGHT", -8, 0)
-  page.addStep = button(rc, "Add step to list", 136, 26, function()
+  function page.AddStep()
     local row = page.current
     local r = row and recipeFor(lvl.prof, row.name)
-    if r then GL.Lists:Add(r.spell, row.buy or row.crafts); GL:Print(("Added %d x %s to the shopping list."):format(row.buy or row.crafts, row.name))
+    if r then GL.Lists:Add(r.spell, row.buy or row.crafts); GL.ShopWindow.Open(r.spell); GL:Print(("Added %d x %s to the shopping list."):format(row.buy or row.crafts, row.name))
     else GL:Print("That recipe isn't in the recipe list yet; open your profession window once.") end
-  end)
-  page.addStep:SetPoint("BOTTOMRIGHT", -14, 18)
+  end
+  page.addStep = button(rc, "Shop for this", 120, 26, page.AddStep)
+  page.addStep:SetPoint("BOTTOMRIGHT", -14, 14)
   page.getRecipe = button(rc, "Get recipe", 136, 22, function() if page.current then goRecipe(lvl.prof, page.current) end end)
   page.getRecipe:SetPoint("TOPRIGHT", -14, -66); page.getRecipe:Hide()
   -- each material: hover for where it comes from, click for the arrow to the nearest vendor or farming spot
@@ -706,20 +715,21 @@ local function buildLevel(page)
   page.choice = page.warn -- (older callers)
   page.known = page.source
 
-  -- views and actions along the bottom
+  -- the views, top right; what you can press, along the bottom
   page.tabs = {}
-  local route = button(page, "Journey", 96, 26, function() lvl.view = "route"; UI:RefreshLevel() end)
-  route:SetPoint("TOPLEFT", 0, -430); page.tabs.route = route; page.tabs.step = route
+  local route = button(page, "All steps", 84, 26, function() lvl.view = "route"; UI:RefreshLevel() end)
+  route:SetPoint("TOPRIGHT", -346, -2); page.tabs.route = route; page.tabs.step = route
+  page.tabs.now = button(page, "This step", 84, 26, function() lvl.view = "now"; lvl.step = nil; UI:RefreshLevel() end)
+  page.tabs.now:SetPoint("RIGHT", route, "LEFT", -6, 0)
   local shop = button(page, "Shopping list", 110, 26, function() lvl.view = "shop"; UI:RefreshLevel() end)
   shop:SetPoint("LEFT", route, "RIGHT", 6, 0); page.tabs.shop = shop
   local rec = button(page, "Missing recipes", 126, 26, function() lvl.view = "recipes"; UI:RefreshLevel() end)
   rec:SetPoint("LEFT", shop, "RIGHT", 6, 0); page.tabs.recipes = rec
   page.trainer = button(page, "Find a trainer", 116, 26, function() UI:FindTrainer(lvl.prof) end)
-  page.trainer:SetPoint("LEFT", rec, "RIGHT", 6, 0)
-  page.update = button(page, "Update prices", 118, 26, function()
-    if GL.Scanner.state == "idle" then GL.Scanner:StartMaterials(lvl.prof) else GL.Scanner:Stop("Stopped.") end
-  end)
-  page.update:SetPoint("TOPRIGHT", -190, -430)
+  page.trainer:SetPoint("TOPLEFT", 0, -456)
+  function page.Update() if GL.Scanner.state == "idle" then GL.Scanner:StartMaterials(lvl.prof) else GL.Scanner:Stop("Stopped.") end end
+  page.update = button(page, "Update prices", 118, 26, page.Update)
+  page.update:SetPoint("TOPRIGHT", -190, -456)
   page.update:HookScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:AddLine("Check the auction house for " .. lvl.prof .. " materials only.", 1, 1, 1, true)
@@ -732,7 +742,7 @@ local function buildLevel(page)
     for _, e in ipairs(plan and plan.shop or {}) do if e.how == "Auction" then items[#items + 1] = { id = e.id, n = e.n } end end
     GL.Export.Send(items, "Gilded Ledger " .. lvl.prof)
   end)
-  page.export:SetPoint("TOPRIGHT", -312, -430)
+  page.export:SetPoint("TOPRIGHT", -312, -456)
   page.export:HookScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
     GameTooltip:AddLine(GL.Export.Target() == "auctionator" and "Make an Auctionator shopping list of what to buy at the auction house."
@@ -740,20 +750,16 @@ local function buildLevel(page)
     GameTooltip:Show()
   end)
   page.export:HookScript("OnLeave", function() GameTooltip:Hide() end)
-  page.toList = button(page, "Add route to shopping list", 182, 26, function() UI:RouteToList() end)
-  page.toList:SetPoint("TOPRIGHT", 0, -430)
+  page.toList = button(page, "Shop for the whole guide", 182, 26, function() UI:RouteToList() end)
+  page.toList:SetPoint("TOPRIGHT", 0, -456)
   local function again() UI:RefreshLevel() end
   page.checks = {
-    check(page, "Use bags and bank", "useOwned", again),
-    check(page, "Craft parts if cheaper", "craftParts", again),
-    check(page, "I can smelt", "smelt", again),
-    check(page, "Vendor what I make", "levelSellBack", again),
+    check(op, "Use bags and bank", "useOwned", again),
+    check(op, "Craft parts if cheaper", "craftParts", again),
+    check(op, "I can smelt", "smelt", again),
+    check(op, "Vendor what I make", "levelSellBack", again),
   }
-  local x = 0
-  for i, c in ipairs(page.checks) do
-    c:SetWidth(({ 150, 168, 110, 152 })[i]); c:SetPoint("TOPLEFT", x, -466); x = x + c:GetWidth() + 4
-  end
-  page.scanNote = text(page, 11, C.muted, "RIGHT"); page.scanNote:SetPoint("TOPRIGHT", 0, -468); page.scanNote:SetWidth(310)
+  for i, c in ipairs(page.checks) do c:SetWidth(244); c:SetPoint("TOPLEFT", 16, -104 - (i - 1) * 28) end
 
   page.shop = list(page, W, 28, 13, function(r)
     r.icon = icon(r, 20); r.icon:SetPoint("LEFT", 8, 0)
@@ -791,14 +797,14 @@ local function buildLevel(page)
       GameTooltip:Show()
     end
   end)
-  page.shop:SetPoint("TOPLEFT", 0, -46)
+  page.shop:SetPoint("TOPLEFT", 0, -72)
   UI.BuildGather(page, W)
   UI.BuildRecipes(page, W)
-  page.session = text(page, 10, C.muted); page.session:SetPoint("TOPLEFT", 0, -32); page.session:SetWidth(W)
+  UI.BuildLevelNow(page, W, LEVEL); UI.BuildProfPicker(page, LEVEL)
+  page.session = text(page, 11, C.muted); page.session:SetPoint("LEFT", page.trainer, "RIGHT", 14, 0); page.session:SetWidth(310)
   -- what only the crafting plan uses (hidden for gathering)
-  page.craftOnly = { page.route, page.receipt, page.shop, page.recipes, page.tabs.route, page.tabs.shop, page.tabs.recipes,
-    page.update, page.toList, page.scanNote, page.mode, page.from, page.to, fromLabel, toLabel, page.steps }
-  for _, c in ipairs(page.checks) do page.craftOnly[#page.craftOnly + 1] = c end
+  page.craftOnly = { page.front, page.tabs.now, page.route, page.receipt, page.shop, page.recipes, page.tabs.route, page.tabs.shop, page.tabs.recipes,
+    page.update, page.toList, page.scanNote, page.optButton }
 end
 
 function UI:RefreshLevel(keepInputs)
@@ -812,22 +818,25 @@ function UI:RefreshLevel(keepInputs)
   local gathering = (GL.Gather.PROFS[lvl.prof] or GL.Gather.GUIDE_ONLY[lvl.prof]) and true or false
   page.gather:SetShown(gathering)
   for _, w in ipairs(page.craftOnly) do if gathering then w:Hide() else w:Show() end end
-  page.stamp:SetShown(false)
+  page.stamp:SetShown(false); page.trainer:Show(); page.session:Show()
   if gathering then
+    page.options:Hide(); page.export:Hide()
     local skill, cap = GL.Gather.Skill(lvl.prof)
     page.title:SetText(lvl.prof)
     page.rank:SetText(rankName(skill or 1))
     page.skillText:SetText(skill and ("%d / %d"):format(skill, cap or 300) or "not learned")
     page.bar:Set((skill or 0) / ((cap and cap > 0) and cap or 300))
-    page.trainer:ClearAllPoints(); page.trainer:SetPoint("TOPLEFT", 0, -430)
     return UI:RefreshGather(page, lvl.prof)
   end
-  page.trainer:ClearAllPoints(); page.trainer:SetPoint("LEFT", page.tabs.recipes, "RIGHT", 6, 0)
-  if lvl.view ~= "shop" and lvl.view ~= "recipes" then lvl.view = "route" end
+  if lvl.view ~= "shop" and lvl.view ~= "recipes" and lvl.view ~= "route" then lvl.view = "now" end
+  local front = lvl.view == "now"
+  page.front:SetShown(front); page.tabs.now:SetShown(not front); page.tabs.shop:SetShown(not front); page.tabs.recipes:SetShown(not front)
+  page.tabs.route:ClearAllPoints(); page.tabs.route:SetPoint("TOPRIGHT", front and -90 or -338, -2)
   page.tabs.recipes:SetActive(lvl.view == "recipes")
   if lvl.view == "recipes" then
     page.route:Hide(); page.receipt:Hide(); page.shop:Hide(); page.recipes:Show()
-    page.tabs.route:SetActive(false); page.tabs.shop:SetActive(false)
+    page.tabs.route:SetActive(false); page.tabs.shop:SetActive(false); page.toList:Hide(); page.export:Hide(); page.update:Hide(); page.scanNote:Hide(); page.optButton:Hide(); page.options:Hide()
+    page.steps:SetText("")
     local skill, cap = GL.Gather.Skill(lvl.prof)
     page.title:SetText(lvl.prof); page.rank:SetText(rankName(skill or 1))
     page.skillText:SetText(skill and ("%d / %d"):format(skill, cap or 300) or "not learned")
@@ -848,10 +857,9 @@ function UI:RefreshLevel(keepInputs)
   page.rank:SetText(rankName(skill))
   page.skillText:SetText(("%d / %d"):format(skill, cap or 300))
   page.bar:Set(skill / (cap and cap > 0 and cap or 300))
-  page.steps:SetText(("%d steps"):format(#plan.rows))
   local skipped = GL.Planner:SkippedCount(lvl.prof)
-  page.unskip:SetShown(skipped > 0 and plan.mode == "cheapest"); page.steps:SetShown(not page.unskip:IsShown())
-  page.unskip.label:SetText(("%d left out"):format(skipped))
+  page.unskip:SetShown(skipped > 0 and plan.mode == "cheapest"); page.options:SetHeight(page.unskip:IsShown() and 264 or 226)
+  page.unskip.label:SetText((skipped == 1 and "Use the recipe I left out again" or "Use the %d recipes I left out again"):format(skipped))
 
   -- the step you're on, unless you've picked another
   local auto = 1
@@ -869,10 +877,9 @@ function UI:RefreshLevel(keepInputs)
       if i > 1 then entries[#entries + 1] = { kind = "rank", at = ranks[r][1], name = ranks[r][2] } end
       r = r + 1
     end
-    -- a recipe you don't know yet: a stop on the way, where to get it
+    -- a recipe you don't know yet: the step says so (2.105.0: no line of its own)
     local stop = i >= auto and recipeStop(lvl.prof, step)
-    if stop then entries[#entries + 1] = { kind = "learn", row = step, src = stop } end
-    entries[#entries + 1] = { kind = "step", i = i, row = step, selected = i == n, now = i == auto, done = i < auto }
+    entries[#entries + 1] = { kind = "step", learn = stop, i = i, row = step, selected = i == n, now = i == auto, done = i < auto }
   end
   page.route:Set(entries, keepInputs)
 
@@ -882,10 +889,14 @@ function UI:RefreshLevel(keepInputs)
   page.warn:SetText((plan.gaps or 0) > 0 and "|cfffab84dNo known recipe covers part of the way. Open your profession window and visit a trainer.|r"
     or incomplete and "|cfffab84dSome materials have no price yet: scan the auction house or press Update prices.|r"
     or plan.rank == 1 and "|cfffab84dThe auction house is short on some materials.|r"
-    or cheapest and "Priced from today's market; it changes as prices, your bags and your skill do."
-    or "Materials only; recipe and rank training fees are extra.")
+    or not cheapest and "Materials only; recipe and rank training fees are extra." or "")
   local rest = 0
   for i = n, #plan.rows do rest = rest + plan.rows[i].cost end
+  local whole = 0
+  for i = auto, #plan.rows do whole = whole + plan.rows[i].cost end
+  local left = math.max(0, #plan.rows - auto + 1)
+  page.steps:SetText(#plan.rows == 0 and "" or ("%d step%s to %d%s"):format(left, left == 1 and "" or "s", lvl.target,
+    whole > 0 and (incomplete and ",  at least " or ",  about ") .. GL.Money(whole, true) or whole < 0 and ",  at a profit" or ""))
   page.rest:SetText(rest > 0 and ((incomplete and "at least " or "~") .. GL.Money(rest, true)) or rest < 0 and ("|cff73e68cprofit ~" .. GL.Money(-rest, true) .. "|r") or "|cffb39e7dneeds prices|r")
   if row then
     local rec = recipeFor(lvl.prof, row.name)
@@ -896,8 +907,8 @@ function UI:RefreshLevel(keepInputs)
       local lo, hi = math.floor(row.chanceLo * 100 + 0.5), math.floor(row.chanceHi * 100 + 0.5)
       odds = lo == hi and (",  %d%% skill-up chance"):format(lo) or (",  %d-%d%% skill-up chance"):format(hi, lo)
     end
-    page.stepSub:SetText(("Step %d of %d,  skill %d - %d%s%s"):format(n, #plan.rows, row.from, row.to, odds,
-      row.estimate and (cheapest and " (estimated)" or ",  count estimated") or ""))
+    page.stepSub:SetText(("Step %d of %d,  skill %d - %d"):format(n, #plan.rows, row.from, row.to))
+    odds = odds:gsub("^,  ", "") .. (row.estimate and (odds ~= "" and " (estimated)" or "count estimated") or "")
     local known = rec and GL.Profit:Known()[rec.spell]
     local extra = row.note or row.choice
     if cheapest and not row.gap then
@@ -908,8 +919,9 @@ function UI:RefreshLevel(keepInputs)
       if (row.buy or 0) > row.crafts then bits[#bits + 1] = ("materials for %d, in case of bad luck"):format(row.buy) end
       extra = table.concat(bits, ",  ")
     end
-    page.source:SetText(("Recipe: %s   %s%s"):format(row.source == "Known" and "Starting recipe" or row.source or "Trainer",
-      known and "|cff73e68cyou know it|r" or rec and "|cfffab84dnot learned yet|r" or "", extra and extra ~= "" and ("   |cffb39e7d" .. extra .. "|r") or ""))
+    page.facts:SetText(odds .. (extra and extra ~= "" and ((odds ~= "" and ",  " or "") .. extra) or ""))
+    page.source:SetText(("Recipe: %s   %s"):format(row.source == "Known" and "Starting recipe" or row.source or "Trainer",
+      known and "|cff73e68cyou know it|r" or rec and "|cfffab84dnot learned yet|r" or ""))
     local stop = not known and recipeStop(lvl.prof, row)
     page.getRecipe:SetShown(stop and true or false)
     if stop then
@@ -931,7 +943,7 @@ function UI:RefreshLevel(keepInputs)
     page.total:SetText(row.rank == 2 and "|cffb39e7dneeds prices|r" or row.cost < 0 and ("|cff73e68cprofit " .. GL.Money(-row.cost, true) .. "|r") or GL.Money(row.cost, true))
   else
     page.stepTitle:SetText(#plan.rows == 0 and "Nothing to do here" or "All done")
-    page.stepSub:SetText("No steps between these skill levels."); page.source:SetText(""); page.getRecipe:Hide()
+    page.stepSub:SetText("No steps between these skill levels."); page.source:SetText(""); page.facts:SetText(""); page.getRecipe:Hide()
     for _, w in ipairs(page.needs) do for _, x in ipairs({ w.icon, w.icon.ring, w.name, w.need, w.have, w.cost, w.hit }) do x:Hide() end end
     page.total:SetText("-")
   end
@@ -950,10 +962,12 @@ function UI:RefreshLevel(keepInputs)
   local updated = market.matScan and market.matScan[lvl.prof] or 0
   local when = math.max(market.scanned, updated)
   page.scanNote:SetText(when == 0 and "Press Update prices at an auction house"
-    or ("%s from %d min ago"):format(updated >= market.scanned and "Material prices" or "Prices", (time() - when) / 60))
+    or ("%s from %s ago"):format(updated >= market.scanned and "Material prices" or "Prices", (function(m) return m < 120 and ("%d min"):format(m) or m < 2880 and ("%d hours"):format(m / 60) or ("%d days"):format(m / 1440) end)((time() - when) / 60)))
   page.update.label:SetText(GL.Scanner.state == "idle" and "Update prices" or "Stop scan")
   local journey = lvl.view == "route"
-  page.route:SetShown(journey); page.receipt:SetShown(journey); page.shop:SetShown(not journey)
+  page.route:SetShown(journey); page.receipt:SetShown(journey); page.shop:SetShown(lvl.view == "shop")
+  page.trainer:SetShown(not front); page.session:SetShown(not front); page.toList:SetShown(not front); page.update:SetShown(not front)
+  if front then page.export:Hide(); page.stamp:Hide(); UI.RefreshLevelNow(page, plan, entries, n, auto, skill, LEVEL); return end
   local exportTo = GL.Export.Label()
   page.export:SetShown(not journey and exportTo ~= nil)
   if exportTo then page.export.label:SetText(exportTo) end
@@ -1098,7 +1112,7 @@ end
 local function profButton(parent, prof, art, onClick)
   local b = CreateFrame("Button", nil, parent); b:SetSize(40, 40)
   local ic = icon(b, 30); ic:SetPoint("TOP", 0, -2); ic:SetTexture("Interface\\Icons\\" .. art)
-  b.ic = ic
+  b.ic, b.art = ic, "Interface\\Icons\\" .. art
   b.ring = Art.image(b, "glow", "OVERLAY"); b.ring:SetPoint("CENTER", ic, "CENTER"); b.ring:SetSize(46, 46); b.ring:SetBlendMode("ADD"); b.ring:Hide()
   b.extra = text(b, 10, C.muted, "CENTER"); b.extra:SetPoint("BOTTOM", 0, -6); b.extra:SetWidth(40)
   b.label = text(b, 1, C.muted); b.label:Hide() -- (kept for older callers)
@@ -1273,13 +1287,14 @@ function UI:UpdateNav()
   local levels, key = skills(), self.current
   local shown = key == "profit" or key == "level"
   local selected = key == "level" and lvl.prof or (self.prof or "All")
-  self.profStrip:SetShown(shown)
-  self.profLabel:SetShown(key == "profit"); self.profRule:SetShown(shown)
+  self.profStrip:SetShown(key == "profit")
+  self.profLabel:SetShown(key == "profit"); self.profRule:SetShown(key == "profit")
   self.profLabel:SetText(selected == "All" and "All crafts" or selected)
   -- the two pages that use the strip sit below it
   for _, k in ipairs({ "profit", "level" }) do
     local page = self.pages[k]
-    page:ClearAllPoints(); page:SetPoint("TOPLEFT", SIDE + 16, -HEAD - 58); page:SetHeight(HEIGHT - HEAD - 102)
+    local under = k == "profit" and 50 or 4 -- (2.107.0: leveling picks its profession from the title)
+    page:ClearAllPoints(); page:SetPoint("TOPLEFT", SIDE + 16, -HEAD - 8 - under); page:SetHeight(HEIGHT - HEAD - 52 - under)
   end
   local slot = 0
   for _, prof in ipairs(self.profOrder) do
@@ -1290,7 +1305,7 @@ function UI:UpdateNav()
     b:SetShown(usable)
     if usable then -- close the gaps left by hidden entries
       b:ClearAllPoints()
-      b:SetPoint("LEFT", self.profStrip, "LEFT", 160 + slot * 46, 0)
+      b:SetPoint("LEFT", self.profStrip, "LEFT", (key == "level" and 4 or 160) + slot * 46, 0)
       slot = slot + 1
     end
     b.dim = not levels[prof] and prof ~= "All"
@@ -1340,11 +1355,14 @@ function UI:RouteToList()
   if not plan then return end
   local byName = {}
   for _, r in ipairs(GL.Profit:Spells()) do if r.prof == plan.prof then byName[r.name] = byName[r.name] or r.spell end end
-  local added, missing = 0, {}
-  for _, row in ipairs(plan.rows) do
+  local added, missing, want = 0, {}, {}
+  local now = GL.Gather.Skill(plan.prof) or 0
+  for _, row in ipairs(plan.rows) do if row.to > now then
     local spell = not row.gap and (row.spell or byName[row.name])
-    if spell then GL.Lists:Add(spell, row.buy or row.crafts); added = added + (row.buy or row.crafts) elseif not row.gap then missing[#missing + 1] = row.name end
-  end
+    if spell then want[spell] = (want[spell] or 0) + (row.buy or row.crafts); added = added + (row.buy or row.crafts) elseif not row.gap then missing[#missing + 1] = row.name end
+  end end
+  GL.Lists:SetGuide(plan.prof, want)
+  GL.ShopWindow.Open("guide:" .. plan.prof)
   GL:Print(("Added %d crafts from the %s route to the shopping list.%s"):format(added, plan.prof,
     #missing > 0 and (" Not found in the recipe list: " .. table.concat(missing, ", ") .. ".") or ""))
 end

@@ -69,7 +69,7 @@ local function buildDetail(page)
   local less = button(d, "-", 26, 26, function() craft.qty = math.max(1, craft.qty - 1); UI:RefreshDetail() end); less:SetPoint("TOPLEFT", 104, -335)
   local more = button(d, "+", 26, 26, function() craft.qty = math.min(999, craft.qty + 1); UI:RefreshDetail() end); more:SetPoint("TOPLEFT", 133, -335)
   d.add = button(d, "Add to shopping list", 150, 28, function()
-    if craft.row then Lists:Add(craft.row.recipe.spell, craft.qty); GL:Print(("Added %d x %s to the shopping list."):format(craft.qty, craft.row.name)) end
+    if craft.row then Lists:Add(craft.row.recipe.spell, craft.qty); GL.ShopWindow.Open(craft.row.recipe.spell); GL:Print(("Added %d x %s to the shopping list."):format(craft.qty, craft.row.name)) end
   end)
   d.add:SetPoint("BOTTOMLEFT", 10, 12)
   d.craft = button(d, "Craft", 72, 28, function()
@@ -280,12 +280,8 @@ function UI.BuildList(page)
     if page.clearArmed then page.clearArmed = false; Lists:Clear() else page.clearArmed = true; UI:RefreshList() end
   end)
   clear:SetPoint("TOPLEFT", 210, 0); page.clear = clear
-  local track = button(page, "Track", 60, 24, function()
-    local n = 0
-    for _, d in ipairs(page.plan and page.plan.buy or {}) do if (d.short or 0) > 0 then GL.Tracker.Add(d.id, d.short); n = n + 1 end end
-    GL:Print(n > 0 and ("Tracking %d material%s you still need."):format(n, n == 1 and "" or "s") or "You have everything on the list.")
-  end)
-  track:SetPoint("TOPLEFT", 140, 0)
+  local track = button(page, "Pop out", 64, 24, function() GL.ShopWindow.Open() end)
+  track:SetPoint("TOPLEFT", 140, 0); page.popOut = track
   page.crafts = list(page, 304, 36, 11, function(r)
     r.icon = icon(r, 22); r.icon:SetPoint("LEFT", 5, 0)
     r.name = text(r, 11); r.name:SetPoint("LEFT", 32, 0); r.name:SetWidth(148)

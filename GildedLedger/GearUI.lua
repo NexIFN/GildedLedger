@@ -524,7 +524,7 @@ function UI.BuildGearDetail(page)
   d.find:SetPoint("BOTTOMLEFT", 254, 12)
   d.mats = button(d, "Add materials", 116, 28, function()
     local s = state.open and state.open.sources[state.way]
-    if s and s.recipe then GL.Lists:Add(s.recipe.spell, 1); GL:Print("Added the materials for " .. state.open.name .. " to the shopping list.") end
+    if s and s.recipe then GL.Lists:Add(s.recipe.spell, 1); GL.ShopWindow.Open(s.recipe.spell); GL:Print("Added the materials for " .. state.open.name .. " to the shopping list.") end
   end)
   d.mats:SetPoint("BOTTOMLEFT", 360, 12)
   d.remove = button(d, "Stop hunting", 112, 28, function()

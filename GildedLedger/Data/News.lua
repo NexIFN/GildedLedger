@@ -1,9 +1,9 @@
 -- Part of Gilded Ledger (GPL-3.0-or-later). Written by tools/release.py: what the News window shows after an update.
 -- Each line: icon, name, what changed, the page it opens (if any).
 local _, GL = ...
-GL.NEWS = { version = "2.104.0", title = "A New Quest Glow", lines = {
-  { "Spell_Holy_MindVision", "Eight New Looks", "A bouncy arrow, a party balloon, a saucer with its beam and more now mark what your quests need." },
-  { "INV_Misc_Gem_Variety_01", "Your Color", "Pick one of seven colors, or let it slowly change through the rainbow." },
-  { "INV_Misc_EngGizmos_20", "One Window", "Type /gl glow to turn it on and choose everything about it." },
-  { "INV_Misc_Herb_10", "Quests Only", "Herbs, ore and chests no longer glow, and the arrow to the nearest node is gone." },
+GL.NEWS = { version = "2.109.0", title = "No more bars over NPCs", lines = {
+  { "INV_Misc_QuestionMark", "Quest glow, tidied", "NPCs you walk past no longer get a health bar or the game's little icon." },
+  { "INV_Misc_Herb_04", "More quest objects", "Piles, mounds and other plain-looking quest objects are marked too." },
+  { "Trade_Tailoring", "New leveling page", "See what to make now, what it still needs, and the next three steps.", "level" },
+  { "INV_Misc_Note_01", "Shopping list window", "One click puts a step or the whole guide on a list you can keep on screen.", "list" },
 } }
