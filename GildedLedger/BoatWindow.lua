@@ -37,9 +37,17 @@ function BW.Forget() docks = nil end
 function BW.Around(range)
   local out = {}
   if IsInInstance and IsInInstance() or UnitOnTaxi and UnitOnTaxi("player") then return out end
-  if not Nav.Player() then return out end
+  local map, x, y = Nav.Player()
+  if not map then return out end
+  -- (2.103.1) where you are is asked once, and where a dock is only the first time: it used to be both for every dock
+  local cont, north, west = Nav.World(map, x, y)
   for _, d in ipairs(BW.Docks()) do
-    local yards, _, far = Nav.Measure(d.p)
+    if cont and not d.cont then d.cont, d.north, d.west = Nav.World(d.p.map, d.p.x, d.p.y) end
+    local yards, far, _
+    if cont and d.cont then
+      far = cont ~= d.cont
+      if not far then yards = math.sqrt((d.north - north) ^ 2 + (d.west - west) ^ 2) end
+    else yards, _, far = Nav.Measure(d.p) end
     if yards and not far and yards <= range then out[#out + 1] = { dock = d, yards = yards } end
   end
   table.sort(out, function(a, b) return a.yards < b.yards end)

@@ -221,8 +221,6 @@ HC.TOOLS = {
   { "Buff icon", "Spell_Holy_WordFortitude", function() GL.Buffer.ToggleIcon(); UI:RefreshHome() end, "The buff icon on your screen, on or off. Right-click that icon for its list.",
     function() return GL.settings.buffIcon ~= false and "on" or "off" end, function() return GL.Buffer.CanBuffOthers() end },
   { "Disenchant bags", "INV_Enchant_Disenchant", function() GL.Actions.Disenchant:Toggle() end, "Disenchant what's in your bags, one press at a time.", function() return "one press each" end, has("Enchanting") },
-  { "Nearest ore", "INV_Ore_Copper_01", function() GL.NodeArrow.GoNearest("Mining") end, "The arrow to the nearest known ore spot you can mine.", function() return "arrow" end, has("Mining") },
-  { "Nearest herb", "INV_Misc_Herb_10", function() GL.NodeArrow.GoNearest("Herbalism") end, "The arrow to the nearest known herb spot you can pick.", function() return "arrow" end, has("Herbalism") },
   { "Boats and zeppelins", "INV_Misc_Anchor", function() UI:Show("boats") end, "When every boat and zeppelin arrives and leaves.", function() return "arrival times" end },
   { "Item tracker", "INV_Misc_Note_01", function() GL.Tracker.Slash("") end, "Show or hide the window that counts what you're collecting.", function() return "count what you farm" end },
   { "Flight paths", "Ability_Mount_Wyvern_01", function() GL.Travel.GoNearest() end, "The arrow to the nearest flight master you haven't learned.", function() return "nearest you lack" end },
@@ -232,7 +230,7 @@ HC.TOOLS = {
   { "Trainers", "Trade_BlackSmithing", function() UI:FindTrainer() end, "Where to train your profession's next rank.", function() return "next rank" end },
   { "Roll window", "INV_Misc_Coin_02", function() GL.LootRoll.Test() end, "A pretend Need / Greed roll: drag it where you want rolls to show.", function() return "move or try it" end },
   { "Experience bar", "INV_Misc_PocketWatch_01", function() UI:ToggleXP() end, "Set up Gilded Ledger's experience bar.", function() return "set it up" end },
-  { "Glow look", "Spell_Holy_MindVision", function() GL.NodeGlowUI.Toggle() end, "Pick the look of the glow on nodes and quest things.", function() return "nodes and quests" end },
+  { "Quest glow", "Spell_Holy_MindVision", function() GL.QuestGlowUI.Toggle() end, "Marks what your quests need; switch it on and pick its look.", function() return GL.settings.questGlow and "on" or "off" end },
 }
 function HC.ToolsForMe()
   local out = {}

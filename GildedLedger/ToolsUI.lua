@@ -66,7 +66,6 @@ T.COLUMNS = {
     { "go", "Test loot roll", function() GL.LootRoll.Test() end, "A pretend Need / Greed roll: drag it where you want rolls to show, click a button to see a pretend result (/gl rolls test)." },
     { "go", "Experience bar", function() UI:ToggleXP() end, "Set up Gilded Ledger's experience bar." },
     { "go", "Everyday helpers", function() UI:Show(); UI:ToggleHelpers() end, "Settings, open at Loot & vendors: looting, repairs, junk and bags." },
-    { "go", "Node and quest glow", function() GL.NodeGlowUI.Toggle() end, "Pick the look of the glow on nodes and quest things." },
     { icon = "INV_Misc_Coin_17", "go", "Farming session", function() GL.Farm.Show() end, "A small window that adds up what you loot and what that makes an hour (/gl farm)." },
     { icon = "INV_Misc_Spyglass_03", "go", "Price watch", function() UI:Show("watch") end, "Items you want at your price: Gilded Ledger tells you when they're listed." },
     { "go", "Item tracker", function() GL.Tracker.Slash("") end, "Show or hide the window that counts what you're collecting." },
@@ -80,9 +79,6 @@ T.COLUMNS = {
     { "go", "Settings", function() UI:ToggleSettings() end, "Everything that can be adjusted." },
   } },
   { title = "Arrow and switches", rows = {
-    { icon = "INV_Pick_02", "two", "Nearest", { "Ore", function() GL.NodeArrow.GoNearest("Mining") end }, { "Herb", function() GL.NodeArrow.GoNearest("Herbalism") end },
-      "Point the arrow at the nearest known ore or herb spot you can gather." },
-    { "go", "Nearest node", function() GL.NodeArrow.GoNearest() end, "Point the arrow at the nearest ore or herb." },
     { icon = "INV_Misc_Map_01", "go", function() return "Quest route: " .. onOff(GL.QuestRoute.Running()) end, function() GL.QuestRoute.Toggle() end,
       "The arrow takes you round every quest in your log, the quickest way, with flights and ships (/gl route)." },
     { icon = "INV_Hammer_20", "two", "Nearest", { "Repair", function() GL.Near.Go("repair") end }, { "Vendor", function() GL.Near.Go("vendor") end },
@@ -92,10 +88,8 @@ T.COLUMNS = {
     { "go", "Nearest flight path", function() GL.Travel.GoNearest() end, "Point the arrow at the nearest flight master you haven't learned." },
     { "go", function() return "Arrow: " .. onOff(GL.settings.arrow ~= false) end, function()
         GL.settings.arrow = GL.settings.arrow == false; GL.Arrow:Refresh() end, "Show or hide the arrow." },
-    { "go", function() return "Node glow: " .. onOff(GL.settings.nodeGlow) end, function() GL.NodeGlow.Toggle() end,
-      "A glow on the herb, vein, skinnable corpse or chest in front of you." },
-    { "go", function() return "Quest glow: " .. onOff(GL.settings.questGlow) end, function() GL.QuestGlow.Toggle() end,
-      "A glow on quest objects, corpses with your quest items and quest mobs." },
+    { "go", function() return "Quest glow: " .. onOff(GL.settings.questGlow) end, function() GL.QuestGlowUI.Toggle() end,
+      "Marks what your quests need. Switch it on and pick its look in one window." },
     { "go", function() return "Class quest tracker: " .. onOff(GL.settings.classQuestTracker ~= false) end, function()
         GL.settings.classQuestTracker = GL.settings.classQuestTracker == false; GL.ClassQuests.RefreshWindow() end,
       "The small window with the class quest chains you track and the step to do now." },

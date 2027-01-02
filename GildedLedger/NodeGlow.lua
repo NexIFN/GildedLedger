@@ -2,253 +2,26 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Free software under the GNU General Public License, version 3 or (at your option) any later version.
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
--- A glow in the world on the herb, ore vein, skinnable corpse, chest or fishing pool in front of you.
+-- What's in front of you, for the quest glow (QuestGlow.lua, QuestFX.lua) and the lockbox beacon of a lockpicking run.
 -- Addons can't see objects in the world. The game's soft targeting (the Interact Key) picks the one you're about
 -- to use and can give it a nameplate; the glow hangs on that nameplate. So it's one object at a time: the one the
--- game has picked, usually the nearest in front of you. Turning this on changes two game settings (soft
+-- game has picked, usually the nearest in front of you. Turning this on changes a few game settings (soft
 -- targeting for interaction, and a nameplate for that target); your own values are saved and put back when it's
--- turned off (/gl glow off).
--- Six looks to choose from (Helpers > Minimap and bags > Choose the look), each shown live in the chooser.
+-- turned off. (2.104.0: the glow on herbs, ore, corpses and chests was taken out.)
 local _, GL = ...
 local NG = {}
 GL.NodeGlow = NG
-local MEDIA = "Interface\\AddOns\\GildedLedger\\Media\\FX\\Nodes\\"
-GL.defaults.nodeGlow = false
-GL.defaults.nodeGlowStyle = "pillar"
-GL.defaults.nodeGlowBanner = true
-GL.defaults.nodeGlowColor = "skill"
-GL.defaults.nodeGlowSize = 1
-GL.defaults.nodeGlowLabel = true
-GL.defaults.nodeGlowSound = false
 
--- ---------------------------------------------------------------- the looks
-NG.STYLES = {
-  { key = "pillar", name = "Beacon pillar", text = "A light pillar and chevron, its name and your skill above." },
-  { key = "seal", name = "Arcane seal", text = "A turning seal over a ring on the ground, sparks rising." },
-  { key = "aurora", name = "Aurora", text = "A fan of light over a ground ring, shimmering." },
-  { key = "lantern", name = "Crystal lantern", text = "A floating crystal over the node, bobbing." },
-  { key = "wisps", name = "Wisps", text = "Two wisps circling the node in a column of light." },
-  { key = "starfall", name = "Starfall", text = "Sparks drifting down onto a ring of light." },
-  { key = "sparkle", name = "Sparkle", text = "A turning glint with twinkling stars. Smaller." },
-  { key = "pulse", name = "Pulse rings", text = "Rings rippling out from the node. Smaller." },
-  { key = "halo", name = "Soft halo", text = "A quiet breathing glow. The least in the way." },
-}
--- looks from before 2.27.3 and their nearest new one
-NG.RENAMED = { beacon = "aurora", rune = "seal", arrow = "lantern" }
-NG.COLORS = {
-  { key = "skill", name = "By skill-up chance", text = "Orange, yellow, green, grey - like the game's colours." },
-  { key = "type", name = "By kind", text = "Ore gold, herbs green, skinning tan, chests purple, fish blue." },
-  { key = "gold", name = "Always gold" },
-}
-NG.SIZES = { { 0.75, "Small" }, { 1, "Medium" }, { 1.4, "Large" } }
-local TYPE_COLOR = { Mining = { 1, 0.78, 0.25 }, Herbalism = { 0.35, 1, 0.4 }, Skinning = { 0.95, 0.7, 0.45 },
-  chest = { 0.8, 0.5, 1 }, fish = { 0.35, 0.75, 1 }, lock = { 0.8, 0.5, 1 } }
-
-local function tex(f, file, layer, size, blend)
-  local t = f:CreateTexture(nil, layer or "ARTWORK")
-  t:SetTexture(MEDIA .. file .. ".png"); t:SetSize(size, size); t:SetPoint("CENTER")
-  if blend ~= false and t.SetBlendMode then t:SetBlendMode("ADD") end
-  return t
-end
--- an animation group, or nil where the game (or a test) has none
-local function anim(region, looping)
-  local g = region.CreateAnimationGroup and region:CreateAnimationGroup()
-  if g then g:SetLooping(looping or "REPEAT") end
-  return g
-end
-local function add(g, kind, fn) if g then local a = g:CreateAnimation(kind); if a then fn(a) end end end
-
--- one effect on a frame (centred on the node): returns the frame; :Tint(colour), :Play(), :Stop()
-function NG.Build(parent, style, size, preview)
-  style = NG.RENAMED[style] or style
-  if style == "pillar" then
-    -- (in the chooser's small cards it's drawn smaller, so it fits)
-    local p = NG.Pillar(parent, preview and size / 200 or size / NG.BASE * 0.85, preview and 6 or (size < NG.BASE and 8 or nil))
-    p.fade, p.preview = 1, preview
-    return p
-  end
-  local f = CreateFrame("Frame", nil, parent)
-  f:SetSize(size, size)
-  local parts, groups = {}, {}
-  local function tint(t) parts[#parts + 1] = t; return t end
-  local function play(g) if g then groups[#groups + 1] = g end; return g end
-  local s = size
-  local function at(t, x, y, point) t:ClearAllPoints(); t:SetPoint(point or "CENTER", f, "CENTER", x or 0, y or 0); return t end
-  -- shared pieces of the bigger looks
-  local function ground(scale)
-    local g = tint(tex(f, "ground", "BACKGROUND", s))
-    g:SetSize(s * 1.35 * (scale or 1), s * 0.34 * (scale or 1)); at(g, 0, -s * 0.34)
-    local a = play(anim(g, "BOUNCE"))
-    add(a, "Alpha", function(x) x:SetFromAlpha(1); x:SetToAlpha(0.55); x:SetDuration(1.3) end)
-    return g
-  end
-  local function aura(alpha)
-    local c = tint(tex(f, "aura", "BORDER", s))
-    c:SetSize(s * 1.1, s * 1.9); at(c, 0, -s * 0.42, "BOTTOM")
-    if c.SetAlpha then c:SetAlpha(alpha or 0.8) end
-    local a = play(anim(c, "BOUNCE"))
-    add(a, "Alpha", function(x) x:SetFromAlpha(alpha or 0.8); x:SetToAlpha((alpha or 0.8) * 0.5); x:SetDuration(1.7) end)
-    return c
-  end
-  local function motes(n, up, spread, from)
-    for i = 1, n do
-      local m = tint(tex(f, "mote", "OVERLAY", s * 0.16))
-      local x = ((i - 0.5) / n - 0.5) * s * (spread or 0.8)
-      at(m, x, from or (up and -s * 0.25 or s * 0.55))
-      local a = play(anim(m))
-      local dur = 1.6 + (i % 3) * 0.35
-      add(a, "Translation", function(t) t:SetOffset(((i % 2) * 2 - 1) * s * 0.06, (up and 1 or -1) * s * 0.75); t:SetDuration(dur); t:SetStartDelay(i * 0.37) end)
-      add(a, "Alpha", function(t) t:SetFromAlpha(1); t:SetToAlpha(0); t:SetDuration(dur); t:SetStartDelay(i * 0.37) end)
-    end
-  end
-
-  if style == "seal" then
-    ground(); aura(0.95)
-    tint(tex(f, "glow", "ARTWORK", s * 1.25))
-    local seal = tint(tex(f, "seal", "ARTWORK", s * 1.05))
-    local r = play(anim(seal)); add(r, "Rotation", function(a) a:SetDegrees(-360); a:SetDuration(14) end)
-    local inner = tint(tex(f, "ring", "OVERLAY", s * 0.55))
-    local i2 = play(anim(inner, "BOUNCE")); add(i2, "Alpha", function(a) a:SetFromAlpha(1); a:SetToAlpha(0.3); a:SetDuration(1.2) end)
-    motes(4, true, 0.7)
-  elseif style == "aurora" then
-    ground(); aura(0.85)
-    local rays = tint(tex(f, "rays", "ARTWORK", s * 1.6))
-    at(rays, 0, -s * 0.36, "BOTTOM")
-    local a = play(anim(rays, "BOUNCE")); add(a, "Alpha", function(x) x:SetFromAlpha(1); x:SetToAlpha(0.45); x:SetDuration(1.4) end)
-    local sway = play(anim(rays, "BOUNCE")); add(sway, "Rotation", function(x) x:SetDegrees(6); x:SetDuration(2.2) end)
-    tint(tex(f, "glow", "OVERLAY", s * 0.95))
-    motes(3, true, 0.9)
-  elseif style == "lantern" then
-    ground(0.8); aura(0.7)
-    tint(tex(f, "glow", "ARTWORK", s * 0.8))
-    local holder = CreateFrame("Frame", nil, f); holder:SetSize(s, s); holder:SetPoint("CENTER", f, "CENTER", 0, s * 0.5)
-    local halo = tint(tex(holder, "glow", "ARTWORK", s * 0.8))
-    local gem = tint(tex(holder, "crystal", "OVERLAY", s * 0.3)); gem:SetSize(s * 0.3, s * 0.6)
-    local bob = play(anim(holder, "BOUNCE")); add(bob, "Translation", function(a) a:SetOffset(0, s * 0.12); a:SetDuration(1.1) end)
-    local spin = play(anim(halo, "BOUNCE")); add(spin, "Scale", function(a) a:SetScale(1.2, 1.2); a:SetDuration(1.1) end)
-    motes(2, false, 0.3, s * 0.35)
-  elseif style == "wisps" then
-    ground(); aura(0.9)
-    tint(tex(f, "glow", "ARTWORK", s * 1.05))
-    for i = 1, 2 do
-      local w = tint(tex(f, "wisp", "OVERLAY", s * (i == 1 and 1.15 or 0.85)))
-      local r = play(anim(w)); add(r, "Rotation", function(a) a:SetDegrees(i == 1 and -360 or 360); a:SetDuration(i == 1 and 3.2 or 4.4) end)
-    end
-    motes(3, true, 0.6)
-  elseif style == "starfall" then
-    ground(1.1); aura(0.8)
-    tint(tex(f, "glow", "ARTWORK", s * 1.0))
-    motes(7, false, 1.0)
-  elseif style == "sparkle" then
-    tint(tex(f, "glow", "BACKGROUND", s * 1.1))
-    local star = tint(tex(f, "star", "ARTWORK", s * 1.3))
-    local g = play(anim(star)); add(g, "Rotation", function(a) a:SetDegrees(-360); a:SetDuration(6) end)
-    for i, off in ipairs({ { -0.32, 0.22, 0.28 }, { 0.30, 0.30, 0.22 }, { 0.18, -0.30, 0.25 } }) do
-      local tw = tint(tex(f, "star", "OVERLAY", s * off[3]))
-      at(tw, s * off[1], s * off[2])
-      local t = play(anim(tw, "BOUNCE"))
-      add(t, "Alpha", function(a) a:SetFromAlpha(0); a:SetToAlpha(1); a:SetDuration(0.6 + i * 0.25); a:SetStartDelay(i * 0.2) end)
-    end
-  elseif style == "pulse" then
-    tint(tex(f, "glow", "BACKGROUND", s * 0.8))
-    for i = 1, 2 do
-      local r = tint(tex(f, "ring", "ARTWORK", s * 0.35))
-      local g = play(anim(r))
-      add(g, "Scale", function(a) a:SetScale(3, 3); a:SetDuration(1.6); a:SetStartDelay((i - 1) * 0.8) end)
-      add(g, "Alpha", function(a) a:SetFromAlpha(1); a:SetToAlpha(0); a:SetDuration(1.6); a:SetStartDelay((i - 1) * 0.8) end)
-    end
-  else -- halo
-    local h = tint(tex(f, "glow", "ARTWORK", s * 1.4))
-    local g = play(anim(h, "BOUNCE"))
-    add(g, "Alpha", function(a) a:SetFromAlpha(0.95); a:SetToAlpha(0.35); a:SetDuration(1.6) end)
-    add(g, "Scale", function(a) a:SetScale(1.15, 1.15); a:SetDuration(1.6) end)
-  end
-  function f:Tint(c) for _, t in ipairs(parts) do if t.SetVertexColor then t:SetVertexColor(c[1], c[2], c[3]) end end end
-  function f:Play() for _, g in ipairs(groups) do if not g:IsPlaying() then g:Play() end end end
-  function f:Stop() for _, g in ipairs(groups) do g:Stop() end end
-  f.style, f.parts = style, parts
-  return f
-end
-
--- the name over it, on a banner: "Iron Deposit - Mining 125"
-function NG.Banner(parent)
-  local b = CreateFrame("Frame", nil, parent)
-  b:SetSize(180, 22)
-  local function piece(file, point)
-    local t = b:CreateTexture(nil, "BACKGROUND")
-    t:SetTexture(MEDIA .. file .. ".png"); t:SetSize(22, 22); t:SetPoint(point)
-    return t
-  end
-  b.l = piece("banner_l", "LEFT"); b.r = piece("banner_r", "RIGHT")
-  b.m = b:CreateTexture(nil, "BACKGROUND"); b.m:SetTexture(MEDIA .. "banner_m.png")
-  b.m:SetPoint("TOPLEFT", b.l, "TOPRIGHT"); b.m:SetPoint("BOTTOMRIGHT", b.r, "BOTTOMLEFT")
-  b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall"); b.text:SetPoint("CENTER", 0, 0)
-  function b:Set(txt, c, banner)
-    self.text:SetText(txt)
-    self.text:SetTextColor(banner and 0.95 or c[1], banner and 0.95 or c[2], banner and 0.9 or c[3])
-    for _, t in ipairs({ self.l, self.m, self.r }) do t:SetShown(banner and true or false); if t.SetVertexColor then t:SetVertexColor(c[1], c[2], c[3]) end end
-    local w = self.text.GetStringWidth and self.text:GetStringWidth()
-    self:SetWidth(math.max(90, (type(w) == "number" and w or 120) + 54))
-  end
-  return b
-end
-
--- ---------------------------------------------------------------- what's in front of you
-local SKILL_COLOR = function(colour) local c = GL.Gather.COLOURS[colour] or GL.Gather.COLOURS.grey; return c end
 local function plain(v) if GL.QoL and GL.QoL.Plain then return GL.QoL.Plain(v) end return v end -- never fall back to a hidden value
 
--- the kind of object: { kind = "Mining"/"Herbalism"/"Skinning"/"chest"/"fish", name, need, colour } or nil
+-- a lockbox of the run you're on: { kind = "lock", name, need, skill } or nil
 function NG.Classify(unit, known)
-  unit = unit or "softinteract"
-  local okN, name = pcall(UnitName, unit)
+  local okN, name = pcall(UnitName, unit or "softinteract")
   name = okN and plain(name) or nil
   if (type(name) ~= "string" or name == "") and known then name = known end -- (the game hid it; its id said what it is)
   if type(name) ~= "string" or name == "" then return nil end
-  local G = GL.Gather
-  local prof = G.ProfOf(name)
-  if prof then
-    local need = G.Need(name) or 1
-    local skill = G.Skill(prof)
-    return { kind = prof, name = name, need = need, colour = skill and G.Colour(need, skill) or "red", skill = skill }
-  end
-  local okD, dead = pcall(UnitIsDead, unit)
-  if okD and plain(dead) then
-    -- a corpse you can skin: the game's tooltip says so
-    local lines = C_TooltipInfo and C_TooltipInfo.GetUnit and C_TooltipInfo.GetUnit(unit)
-    local word = UNIT_SKINNABLE_LEATHER or "Skinnable"
-    for _, l in ipairs(lines and lines.lines or {}) do
-      local t = plain(l.leftText)
-      if type(t) == "string" and t:find(word, 1, true) then
-        local okL, level = pcall(UnitLevel, unit)
-        local need = G.SkinNeed(okL and plain(level) or 1) or 1
-        local skill = G.Skill("Skinning")
-        return { kind = "Skinning", name = name, need = need, colour = skill and G.Colour(need, skill) or "red", skill = skill }
-      end
-    end
-    return nil
-  end
-  local lockNeed = GL.LockGuide and GL.LockGuide.BoxInfo(name)
-  if lockNeed then
-    local skill = GL.LockGuide.Skill()
-    return { kind = "lock", name = name, need = lockNeed, colour = lockNeed > skill and "red" or G.Colour(lockNeed, skill), skill = skill }
-  end
-  local low = name:lower()
-  if low:find("chest") or low:find("strongbox") or low:find("footlocker") or low:find("coffer") or low:find("lockbox") then
-    return { kind = "chest", name = name, colour = "yellow" }
-  end
-  if low:find("school") or low:find("pool") or low:find("floating") or low:find("bobber") or low:find("wreckage") then
-    return { kind = "fish", name = name, colour = "yellow" }
-  end
-  return nil
-end
-
-function NG.ColorFor(info)
-  if info.kind == "quest" then return GL.QuestGlow and GL.QuestGlow.COLOR or { 1, 0.82, 0.3 } end
-  local mode = GL.settings.nodeGlowColor or "skill"
-  if mode == "gold" then return { 1, 0.82, 0.3 } end
-  if mode == "type" then return TYPE_COLOR[info.kind] or { 1, 0.82, 0.3 } end
-  if info.kind == "chest" or info.kind == "fish" then return TYPE_COLOR[info.kind] end
-  return SKILL_COLOR(info.colour)
+  local need = GL.LockGuide and GL.LockGuide.BoxInfo(name)
+  return need and { kind = "lock", name = name, need = need, skill = GL.LockGuide.Skill() } or nil
 end
 
 -- the nameplate the game gave the object
@@ -264,64 +37,38 @@ local function plateFor(unit)
   end
 end
 
--- the glow over the world, made again when the look or size changes
-local holder, effect, banner
-NG.BASE = 80 -- the effect's size at "Medium", in pixels
-function NG.LabelText(info)
-  if info.need and (info.kind == "Mining" or info.kind == "Herbalism" or info.kind == "Skinning") then
-    return ("%s - %s %d"):format(info.name, info.kind, info.need)
-  end
-  if info.kind == "lock" then
-    return ("%s - Lockpicking %d%s"):format(info.name, info.need, info.need > (info.skill or 0) and " (too hard)" or "")
-  end
-  if info.kind == "quest" then
-    if info.progress then return ("%s - %s"):format(info.name, info.progress) end
-    return info.quest and info.quest ~= "" and ("%s - %s"):format(info.name, info.quest) or info.name
-  end
-  return info.name
-end
-local function ensure()
-  local style, scale = GL.settings.nodeGlowStyle or "pillar", GL.settings.nodeGlowSize or 1
-  style = NG.RENAMED[style] or style
+-- the quest glow over the thing, made again when the look or size changes
+local holder, effect
+function NG.Show(info, plate)
+  local FX, s = GL.QuestFX, GL.settings
+  local style, scale = FX.Known(s.questGlowStyle), s.questGlowSize or 1
   if not holder then
-    holder = CreateFrame("Frame", "GildedLedgerNodeGlow", UIParent)
+    holder = CreateFrame("Frame", "GildedLedgerQuestGlow", UIParent)
     holder:SetSize(1, 1); holder:SetFrameStrata("BACKGROUND"); holder:Hide()
     NG.holder = holder
-    banner = NG.Banner(holder)
-    NG.banner = banner
   end
   if not effect or effect.style ~= style or effect.scale ~= scale then
-    if effect then effect:Stop(); effect:Hide() end
-    effect = NG.Build(holder, style, NG.BASE * scale)
-    effect.scale = scale
+    if effect then effect:Stop() end
+    effect = FX.Build(holder, style, scale)
     effect:SetPoint("CENTER", holder, "CENTER")
-    -- the name sits under the node, below the ring on the ground
-    banner:ClearAllPoints(); banner:SetPoint("TOP", holder, "CENTER", 0, -NG.BASE * scale * 0.55)
+    NG.effect = effect
   end
-  return holder
-end
-
-function NG.Show(info, plate)
-  local h = ensure()
-  h:ClearAllPoints()
-  -- the object's nameplate sits over it; the glow goes on the node, a little below
-  h:SetPoint("CENTER", plate, "CENTER", 0, -NG.BASE * (GL.settings.nodeGlowSize or 1) * 0.3)
-  local c = NG.ColorFor(info)
-  effect:Tint(c); effect:Show(); effect:Play()
-  if GL.settings.nodeGlowLabel ~= false then
-    banner:Set(NG.LabelText(info), c, GL.settings.nodeGlowBanner ~= false); banner:Show()
-  else banner:Hide() end
-  h:Show()
+  holder:ClearAllPoints()
+  holder:SetPoint("CENTER", plate, "CENTER", 0, effect.look.center and 0 or (info.mob and 20 or 6))
+  effect:Tint(FX.Color(s.questGlowColor))
+  if s.questGlowLabel ~= false then effect:SetLabel(not info.mob and info.name or "", info.progress or (info.loot and "Loot it") or "") else effect:SetLabel() end
+  if NG.glowOn ~= info.name then effect:Pop(); NG.glowOn = info.name end
+  holder:Show(); effect:Play()
   NG.current = info
 end
 function NG.Hide()
   if holder then holder:Hide() end
   if effect then effect:Stop() end
-  NG.current = nil
+  NG.current, NG.glowOn = nil, nil
   NG.HideBeacon()
 end
 
--- ---------------------------------------------------------------- the pillar (2.47.0: every glow, not only box runs)
+-- ---------------------------------------------------------------- the pillar: the box run's beacon
 -- A soft light pillar rising from just above the thing, sparks drifting up it, a chevron dipping towards it and a
 -- two-line name banner over it. Nothing is drawn on the ground: a nameplate floats a varying height above an object,
 -- so a ring "on the ground" lands on the object itself. scale 1 is the box run's size.
@@ -417,53 +164,21 @@ end
 
 -- the line under the name: what it means for you
 function NG.SubText(info)
-  if info.kind == "lock" then
-    local hard = info.need > (info.skill or 0)
-    return hard and ("Needs Lockpicking %d - you have %d"):format(info.need, info.skill or 0) or ("Lockpicking %d - Pick Lock"):format(info.need)
-  end
-  if info.kind == "Mining" or info.kind == "Herbalism" or info.kind == "Skinning" then
-    local say = { orange = "a skill-up every time", yellow = "a skill-up likely", green = "a skill-up now and then", grey = "no skill-up", red = "too hard for you yet" }
-    if not info.skill then return ("%s %d - not learned"):format(info.kind, info.need or 1) end
-    return ("%s %d - you have %d: %s"):format(info.kind, info.need or 1, info.skill, say[info.colour] or "")
-  end
-  if info.kind == "fish" then
-    local FB = GL.Fishing
-    local rank, _, mod, v, t
-    if FB then rank, _, mod = FB.Skill() end -- ("x and f()" would keep only the first value)
-    if rank then v, t = FB.Verdict(rank + (mod or 0), FB.LureOn() and FB.lureBonus or 0) end
-    if v == "sure" then return "Fishing pool - nothing gets away here" end
-    if v == "some" then return ("Fishing pool - some get away below %d"):format(t.sure) end
-    if v == "none" then return ("Fishing pool - needs Fishing %d"):format(t.cast) end
-    return "Fishing pool"
-  end
-  if info.kind == "chest" then return "Treasure - open it" end
-  if info.kind == "quest" then
-    local what = info.mob and (info.kill == false and "Loot it" or "Quest mob") or info.loot and "Has your quest item" or nil
-    local parts = {}
-    if info.progress then parts[#parts + 1] = info.progress end
-    if info.quest and info.quest ~= "" then parts[#parts + 1] = info.quest end
-    if what then parts[#parts + 1] = what end
-    return table.concat(parts, " - ")
-  end
+  local hard = info.need > (info.skill or 0)
+  return hard and ("Needs Lockpicking %d - you have %d"):format(info.need, info.skill or 0) or ("Lockpicking %d - Pick Lock"):format(info.need)
 end
-function NG.PillarColor(info)
-  if info.kind == "lock" then return info.need > (info.skill or 0) and NG.BEACON_COLORS.hard or NG.BEACON_COLORS.open end
-  return NG.ColorFor(info)
-end
+function NG.PillarColor(info) return info.need > (info.skill or 0) and NG.BEACON_COLORS.hard or NG.BEACON_COLORS.open end
 
 local beacon
--- the pillar over the thing the game picked out: the box run's beacon, and every glow when the look is "Beacon pillar"
+-- the pillar over the box the game picked out
 function NG.Beacon(info, plate)
-  local scale = info.kind == "lock" and NG.RunOn() and 1 or 0.85 * (GL.settings.nodeGlowSize or 1)
-  if beacon and beacon.scale ~= scale then beacon:Hide(); beacon = nil end
-  local b = beacon or NG.Pillar(nil, scale)
+  local b = beacon or NG.Pillar(nil, 1)
   beacon = b
   NG.beacon = b
   b:ClearAllPoints(); b:SetPoint("CENTER", plate, "CENTER", 0, -6)
   local c = NG.PillarColor(info)
   b:Tint(c)
-  local labels = info.kind == "lock" or GL.settings.nodeGlowLabel ~= false
-  b:SetLabel(info.name, NG.SubText(info), c, labels)
+  b:SetLabel(info.name, NG.SubText(info), c, true)
   if NG.beaconOn ~= info.name or not b:IsShown() then b.fade = 0 end
   b:Show()
   NG.beaconOn = info.name
@@ -479,14 +194,14 @@ GL.defaults.lockBeacon = true
 GL.defaults.lockBeaconLook = "soft"   -- "soft", "medium", "bright"
 NG.BEACON_LOOKS = { soft = 0.4, medium = 0.65, bright = 1 }
 GL.defaults.lockBeaconRange = 30
-GL.defaults.glowRange = 30      -- how far the node and quest glows reach
+GL.defaults.glowRange = 30      -- how far the quest glow reaches
 GL.defaults.glowAround = false  -- pick things out all round you, not only in front
 NG.BEACON_RANGES = { 20, 30, 45, 60 }
 local function runOn()
   return GL.settings and GL.settings.lockBeacon ~= false and GL.LockGuide and GL.LockGuide.Running() ~= nil
 end
 NG.RunOn = runOn
-local function wanted() return GL.settings and (GL.settings.nodeGlow or GL.settings.questGlow or runOn()) end
+local function wanted() return GL.settings and (GL.settings.questGlow or runOn()) end
 NG.Wanted = wanted
 -- footlocker object IDs (the name can be hidden from addons; the GUID then still says which box it is)
 NG.BOX_IDS = { [179486] = "Battered Footlocker", [179488] = "Battered Footlocker", [179490] = "Battered Footlocker",
@@ -538,9 +253,7 @@ function NG.Update()
   -- "no" only when the game says so; a hidden answer may still be a box
   if st.exists == "no" or st.exists == "error" then NG.Hide(); lastGUID = nil; NG.Note(st, nil, nil); return end
   local known = NG.NameOf(st)
-  local info = (GL.settings.nodeGlow or runOn()) and NG.Classify("softinteract", known)
-  if (not info or info.kind ~= "lock") then local b = boxInfo(st); if b then info = b end end
-  if info and not GL.settings.nodeGlow and info.kind ~= "lock" then info = nil end
+  local info = runOn() and (NG.Classify("softinteract", known) or boxInfo(st)) or nil
   if not info and GL.QuestGlow then info = GL.QuestGlow.Classify("softinteract", known, st.kind) end
   local plate = info and plateFor("softinteract")
   NG.Note(st, info, plate)
@@ -548,13 +261,10 @@ function NG.Update()
   NG.noPlate = false
   local guid = st.guid
   if guid ~= lastGUID or not guid then
-    if guid ~= lastGUID and GL.settings.nodeGlowSound and PlaySound and info.kind ~= "lock" then pcall(PlaySound, SOUNDKIT and SOUNDKIT.MAP_PING or 3175) end
+    if guid ~= lastGUID and GL.settings.questGlowSound and PlaySound and info.kind ~= "lock" then pcall(PlaySound, SOUNDKIT and SOUNDKIT.MAP_PING or 3175) end
     lastGUID = guid
   end
-  local style = GL.settings.nodeGlowStyle or "pillar"
-  style = NG.RENAMED[style] or style
-  if (info.kind == "lock" and runOn()) or style == "pillar" then
-    -- the pillar marks it: the other looks' effect and label step aside so they don't pile up
+  if info.kind == "lock" then
     NG.Beacon(info, plate)
     if holder then holder:Hide() end
     if effect then effect:Stop() end
@@ -635,7 +345,7 @@ function NG.WantCVars()
   if not wanted() then return want end
   for k, v in pairs(NG.CVARS) do want[k] = v end
   local run = runOn()
-  local glow = GL.settings.nodeGlow or GL.settings.questGlow
+  local glow = GL.settings.questGlow
   -- how far the game looks for the thing to pick out (2.47.0: every glow, not only box runs), and all round you
   -- for a box run or when asked ("Look all around me")
   if run or GL.settings.glowAround then want.SoftTargetInteractArc = "2" end
@@ -757,25 +467,21 @@ function NG.ResetSoft(quiet)
   if quiet then return end
   GL:Print("Click settings are back to the game's defaults" .. (wanted() and ", plus what your glow or box run needs." or "."))
 end
-function NG.Toggle(on)
-  if on == nil then on = not GL.settings.nodeGlow end
-  GL.settings.nodeGlow = on and true or false
-  NG.Apply()
-  if on then
-    local ok, missing = NG.Supported()
-    GL:Print(ok and "Node glow on. The game's Interact Key picks the node in front of you; it glows. Turning it off (Professions > Gathering, or Tools) puts your settings back."
-      or ("Your game has no %s setting, so the node can't get a nameplate to glow on."):format(missing))
-  elseif GL.settings.questGlow then GL:Print("Node glow off (the quest glow is still on).")
-  else GL:Print("Node glow off; your game settings are back as they were.") end
-  GL:Fire("NODE_GLOW")
-end
-
 GL.Register("PLAYER_SOFT_INTERACT_CHANGED", "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_REGEN_ENABLED")
 GL:On("PLAYER_SOFT_INTERACT_CHANGED", function() NG.Update() end)
 GL:On("NAME_PLATE_UNIT_ADDED", function() NG.Update() end)
 GL:On("NAME_PLATE_UNIT_REMOVED", function() NG.Update() end)
 GL:On("PLAYER_REGEN_ENABLED", function() if NG.pending then NG.Apply() end end)
 GL:On("READY", function()
+  -- (2.104.0) what the node glow kept is gone; your size, name and sound choices go along to the quest glow
+  local S = GL.settings
+  if S.nodeGlowLabel == false then S.questGlowLabel = false end
+  if S.nodeGlowSound then S.questGlowSound = true end
+  if S.nodeGlowSize then S.questGlowSize = S.nodeGlowSize > 1 and 1.35 or S.nodeGlowSize < 1 and 0.75 or 1 end
+  for _, k in ipairs({ "nodeGlow", "nodeGlowStyle", "nodeGlowColor", "nodeGlowSize", "nodeGlowLabel", "nodeGlowBanner", "nodeGlowSound" }) do S[k] = nil end
+  if GL.db.trip and tostring(GL.db.trip.text or ""):find("^Nearest") and GL.db.trip.gather then GL.db.trip = nil end -- (an arrow to single nodes)
+  for _, k in ipairs({ "qMinimapNodes", "qNodePinMode", "nodeSweep", "nodeSweepEvery", "nodeSweepHide" }) do S[k] = nil end
+  GL.db.sweepLog, GL.db.nodeSweepLog = nil, nil
   -- also when nothing of ours is on: settings left from a session that ended early go back (2.66.0)
   if GL.db.plateClick and GL.db.plateClick.by then GL.db.plateClick.by.buff = nil end
   pcall(NG.CleanOnce)
@@ -790,4 +496,3 @@ GL:On("READY", function()
     if wanted() then pcall(NG.Update) end
   end)
 end)
-GL:On("READY", function() if GL.QoL.OnChange then GL.QoL.OnChange("nodeGlow", function() NG.Apply(); GL:Fire("NODE_GLOW") end) end end)

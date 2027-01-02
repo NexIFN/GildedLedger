@@ -58,6 +58,7 @@ function FB.LureOn()
   if not GetWeaponEnchantInfo then return nil end
   local ok, has, ms = pcall(GetWeaponEnchantInfo)
   if ok and Q.Plain(has) then return (tonumber(Q.Plain(ms)) or 0) / 1000 end
+  return nil -- (said out loud: tostring() of no answer at all is an error)
 end
 local function ready(id)
   local fn = (C_Container and C_Container.GetItemCooldown) or GetItemCooldown

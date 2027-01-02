@@ -67,127 +67,184 @@ local function count(t) local n = 0; for _ in pairs(t or {}) do n = n + 1 end; r
 
 function Diag:Report(live)
   local out = {}
-  local function line(s) out[#out + 1] = s end
-  local version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("GildedLedger", "Version"))
-    or (GetAddOnMetadata and GetAddOnMetadata("GildedLedger", "Version")) or "?"
-  local build = GetBuildInfo and table.concat({ GetBuildInfo() }, " ") or "?"
-  line(("Gilded Ledger %s | client %s | %s"):format(version, build, GetLocale and GetLocale() or "?"))
-  line(("Realm %s, %s, level %s"):format(GetRealmName and GetRealmName() or "?",
-    UnitFactionGroup and UnitFactionGroup("player") or "?", UnitLevel and UnitLevel("player") or "?"))
+  -- (2.103.2) each part on its own: one thing that can't be read used to stop the whole report, and no window came up
+  local function line(s)
+    if issecretvalue and issecretvalue(s) then s = "(the game keeps this line to itself right now)" end
+    out[#out + 1] = tostring(s)
+  end
+  local function part(name, fn)
+    local ok, e = pcall(fn)
+    if not ok then
+      if issecretvalue and issecretvalue(e) then e = "a hidden value" end
+      line(("%s: COULD NOT BE READ - %s"):format(name, tostring(e)))
+    end
+  end
+  part("Version", function()
+    local version = (C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata("GildedLedger", "Version"))
+      or (GetAddOnMetadata and GetAddOnMetadata("GildedLedger", "Version")) or "?"
+    local build = GetBuildInfo and table.concat({ GetBuildInfo() }, " ") or "?"
+    line(("Gilded Ledger %s | client %s | %s"):format(version, build, GetLocale and GetLocale() or "?"))
+    line(("Realm %s, %s, level %s"):format(GetRealmName and GetRealmName() or "?",
+      UnitFactionGroup and UnitFactionGroup("player") or "?", UnitLevel and UnitLevel("player") or "?"))
+  end)
   local missing = 0
-  for _, group in ipairs(CHECKS) do
-    local bad = {}
-    for _, path in ipairs(group[2]) do if lookup(path) == nil then bad[#bad + 1] = path; missing = missing + 1 end end
-    line(("%s: %s"):format(group[1], #bad == 0 and "all present" or ("MISSING " .. table.concat(bad, ", "))))
-  end
-  -- the game values the addon relies on (2.44.0): what the client answers, not only that the function exists
-  local E = Enum and Enum.GameRule or {}
-  line(("Ruleset: %s (game rules Hardcore %s, PvP %s, RP %s) | market %s"):format(tostring(GL.Ruleset() or "not known yet"),
-    tostring(E.HardcoreRuleset), tostring(E.PvPRuleset), tostring(E.RPRuleset), tostring(GL.MarketKey())))
-  local npc = UnitGUID and GL.NpcIdOf(UnitGUID("npc"))
-  local here = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
-  line(("Auction house: %s, cut %d%% | auctioneer npc %s, map %s, subzone %s"):format(GL.blackwater and ("Blackwater (" .. GL.blackwater .. ")")
-    or "your faction's", GL.Cut(), tostring(npc), tostring(here), tostring(GetSubZoneText and GetSubZoneText() or "?")))
-  local durs = {}
-  for _, d in ipairs(GL.Sell.DURATIONS) do durs[#durs + 1] = d[2] end
-  local tabs = GL.QoL.BankBags()
-  line(("Auction lengths %s (game: %s / %s / %s) | bags 0-%d | bank containers %s"):format(table.concat(durs, ", "),
-    tostring(AUCTION_DURATION_ONE), tostring(AUCTION_DURATION_TWO), tostring(AUCTION_DURATION_THREE), GL.QoL.LastBag(),
-    table.concat(tabs, ",")))
-  line(("Sale mail subject: %s | realm name %q, realm id %s"):format(tostring(AUCTION_SOLD_MAIL_SUBJECT),
-    tostring(GetRealmName and GetRealmName() or ""), tostring(GetRealmID and GetRealmID() or "?")))
-  if GL.Mounts and GL.Mounts.Looks then
-    local n, pics = 0, 0
-    for _, e in pairs(GL.Mounts.Looks()) do n = n + 1; if e.display and e.display ~= 0 then pics = pics + 1 end end
-    local matched = 0
-    for _, m in ipairs(GL.MOUNTS or {}) do if GL.Mounts.Look(m) then matched = matched + 1 end end
-    line(("Mount pictures: journal %s, %d mounts, %d with a model, %d of our %d matched"):format(C_MountJournal and "yes" or "no",
-      n, pics, matched, #(GL.MOUNTS or {})))
-  end
-  if GL.ITEMDB and GL.Gear then
-    local n = 0
-    for _ in pairs(GL.ITEMDB) do n = n + 1 end
+  part("Game functions", function()
+    for _, group in ipairs(CHECKS) do
+      local bad = {}
+      for _, path in ipairs(group[2]) do if lookup(path) == nil then bad[#bad + 1] = path; missing = missing + 1 end end
+      line(("%s: %s"):format(group[1], #bad == 0 and "all present" or ("MISSING " .. table.concat(bad, ", "))))
+    end
+  end)
+  part("Ruleset", function()
+    -- the game values the addon relies on (2.44.0): what the client answers, not only that the function exists
+    local E = Enum and Enum.GameRule or {}
+    line(("Ruleset: %s (game rules Hardcore %s, PvP %s, RP %s) | market %s"):format(tostring(GL.Ruleset() or "not known yet"),
+      tostring(E.HardcoreRuleset), tostring(E.PvPRuleset), tostring(E.RPRuleset), tostring((GL.MarketKey()))))
+  end)
+  part("Auction house here", function()
+    local npc = UnitGUID and GL.NpcIdOf(UnitGUID("npc"))
+    local here = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
+    line(("Auction house: %s, cut %d%% | auctioneer npc %s, map %s, subzone %s"):format(GL.blackwater and ("Blackwater (" .. GL.blackwater .. ")")
+      or "your faction's", GL.Cut(), tostring(npc), tostring(here), tostring(GetSubZoneText and GetSubZoneText() or "?")))
+  end)
+  part("Auction lengths", function()
+    local durs = {}
+    for _, d in ipairs(GL.Sell.DURATIONS) do durs[#durs + 1] = d[2] end
+    local tabs = GL.QoL.BankBags()
+    line(("Auction lengths %s (game: %s / %s / %s) | bags 0-%d | bank containers %s"):format(table.concat(durs, ", "),
+      tostring(AUCTION_DURATION_ONE), tostring(AUCTION_DURATION_TWO), tostring(AUCTION_DURATION_THREE), GL.QoL.LastBag(),
+      table.concat(tabs, ",")))
+  end)
+  part("Sale mail", function()
+    line(("Sale mail subject: %s | realm name %q, realm id %s"):format(tostring(AUCTION_SOLD_MAIL_SUBJECT),
+      tostring(GetRealmName and GetRealmName() or ""), tostring(GetRealmID and GetRealmID() or "?")))
+  end)
+  part("Mounts", function()
+    if GL.Mounts and GL.Mounts.Looks then
+      local n, pics = 0, 0
+      for _, e in pairs(GL.Mounts.Looks()) do n = n + 1; if e.display and e.display ~= 0 then pics = pics + 1 end end
+      local matched = 0
+      for _, m in ipairs(GL.MOUNTS or {}) do if GL.Mounts.Look(m) then matched = matched + 1 end end
+      line(("Mount pictures: journal %s, %d mounts, %d with a model, %d of our %d matched"):format(C_MountJournal and "yes" or "no",
+        n, pics, matched, #(GL.MOUNTS or {})))
+    end
+  end)
+  part("Gear planner", function()
+    if GL.ITEMDB and GL.Gear then
+      local n = 0
+      for _ in pairs(GL.ITEMDB) do n = n + 1 end
+      local f = GL.Gear.funnel
+      line(("Gear planner: %d items in the database%s"):format(n, f and (", last ranking: %d candidates, %d usable, %d from the database, %d from the game, %d estimated"):format(
+        f.candidates or 0, f.usable or 0, f.db or 0, f.scored or 0, f.estimated or 0) or ""))
+    end
+  end)
+  part("Group finder", function()
+    local GF = GL.GroupFinder
+    if GF then
+      local okC, cat = pcall(GF.Category)
+      line(("Group finder: board %s (category %s), %d chat posts, %d listings, LookingForGroup channel %s%s"):format(GF.HasBoard() and "readable" or "not readable",
+        tostring(okC and cat), #GF.Posts(), #GF.listings, tostring(GetChannelName and GetChannelName("LookingForGroup")), GF.problem and (" | " .. GF.problem) or ""))
+    end
+  end)
+  part("Fishing", function()
+    local FB = GL.Fishing
+    if FB then
+      local fr, fm = FB.Skill()
+      local zt, zinfo, zwhere = FB.Zone()
+      local ok, soft = pcall(function() return C_CVar and C_CVar.GetCVar and C_CVar.GetCVar("SoftTargetInteract") end)
+      line(("Fishing: %s/%s, pole %s, water %s (%s) | key %s mode %s next %s | sound %s | soft interact %s | lure on %s"):format(tostring(fr), tostring(fm),
+        tostring((FB.PoleEquipped())), zinfo and (zinfo.cast .. "/" .. zinfo.sure) or "?", tostring(zwhere or zt), table.concat(FB.Keys(), ","),
+        tostring(FB.keyMode), tostring(FB.next), FB.SoundMode(), tostring(ok and soft), tostring((FB.LureOn()))))
+    end
+  end)
+  part("Market", function()
+    local m = GL:Market()
+    line(("Auction house open: %s | scanner: %s | throttle ready: %s"):format(tostring(GL.ahOpen == true), GL.Scanner.state,
+      tostring(C_AuctionHouse and C_AuctionHouse.IsThrottledMessageSystemReady and C_AuctionHouse.IsThrottledMessageSystemReady() or false)))
+    line(("Market: %d items, %d with history, last scan %s"):format(count(m.items), count(m.history),
+      m.scanned > 0 and (math.floor((time() - m.scanned) / 60) .. " min ago") or "never"))
+  end)
+  part("Item data", function()
+    local name = GL.ItemInfo(2589)
+    line("Item data (Linen Cloth): " .. (name and ("loaded as \"" .. name .. "\"") or "not loaded yet (normal on first try)"))
+  end)
+  part("Saved", function()
+    line(("Saved: %d known recipe lists, %d characters' bags, %d ledger entries, theme %s"):format(count(GL.db.known),
+      count(GL.db.inv), GL.db.ledger and #GL.db.ledger.entries or 0, GL.Art.Theme().id))
+  end)
+  part("Live search", function()
+    if live then line(live) end
+  end)
+  part("TSM", function()
+    local T = GL.TSM
+    if T:Available() then
+      local low, mkt = T:Get("lowest", 2589), T:Get("market", 2589)
+      line(("TSM: found, auction prices from %s; Linen Cloth min buyout %s, market value %s"):format(GL.settings.prices or "auto",
+        low and GL.Money(low, true) or "none", mkt and GL.Money(mkt, true) or "none"))
+    else
+      line("TSM: not installed")
+    end
+  end)
+  part("Auctionator", function()
+    if GL.Auctionator:Available() then
+      local v = GL.Auctionator:Get(2589)
+      line(("Auctionator: found; Linen Cloth %s"):format(v and GL.Money(v, true) or "not priced yet"))
+    else
+      line("Auctionator: not installed")
+    end
+  end)
+  part("Questie", function()
+    local Src = GL.GearSources
+    line(("Questie database: %s%s"):format(Src:Available() and ("found via " .. tostring(Src.via)) or ("not available. " .. (Src:Problem() or "")),
+      Src:Available() and (", gear sources " .. Src.state .. (Src.count and (", " .. Src.count .. " items") or "")) or ""))
+    if Src.problem then line("  Problem: " .. Src.problem) end
+    local k = Src.kinds
+    if k then
+      line(("  %d items in Questie, %d wearable: %d quest rewards, %d dungeon drops, %d other drops, %d sold by vendors")
+        :format(k.total, k.wearable, k.Quest or 0, k.Dungeon or 0, k.Drop or 0, k.Vendor or 0))
+    end
+  end)
+  part("Your position", function()
+    local map, px, py = GL.Nav.Player()
+    line(("Your position: %s"):format(map and ("map %d at %.1f, %.1f, facing %s"):format(map, px * 100, py * 100,
+      tostring(GetPlayerFacing and GetPlayerFacing())) or "unknown here"))
+  end)
+  part("Following", function()
+    local h = GL.Hunts:Followed()
+    if h then
+      local text, step = GL.Hunts:Now(h)
+      line(("Following %s: %s (%d map points)"):format(h.name or h.id, text, step and step.points and #step.points or 0))
+    end
+  end)
+  part("Best in slot", function()
     local f = GL.Gear.funnel
-    line(("Gear planner: %d items in the database%s"):format(n, f and (", last ranking: %d candidates, %d usable, %d from the database, %d from the game, %d estimated"):format(
-      f.candidates or 0, f.usable or 0, f.db or 0, f.scored or 0, f.estimated or 0) or ""))
-  end
-  local GF = GL.GroupFinder
-  if GF then
-    local okC, cat = pcall(GF.Category)
-    line(("Group finder: board %s (category %s), %d chat posts, %d listings, LookingForGroup channel %s%s"):format(GF.HasBoard() and "readable" or "not readable",
-      tostring(okC and cat), #GF.Posts(), #GF.listings, tostring(GetChannelName and GetChannelName("LookingForGroup")), GF.problem and (" | " .. GF.problem) or ""))
-  end
-  local FB = GL.Fishing
-  if FB then
-    local fr, fm = FB.Skill()
-    local zt, zinfo, zwhere = FB.Zone()
-    local ok, soft = pcall(function() return C_CVar and C_CVar.GetCVar and C_CVar.GetCVar("SoftTargetInteract") end)
-    line(("Fishing: %s/%s, pole %s, water %s (%s) | key %s mode %s next %s | sound %s | soft interact %s | lure on %s"):format(tostring(fr), tostring(fm),
-      tostring(FB.PoleEquipped()), zinfo and (zinfo.cast .. "/" .. zinfo.sure) or "?", tostring(zwhere or zt), table.concat(FB.Keys(), ","),
-      tostring(FB.keyMode), tostring(FB.next), FB.SoundMode(), tostring(ok and soft), tostring(FB.LureOn())))
-  end
-  local m = GL:Market()
-  line(("Auction house open: %s | scanner: %s | throttle ready: %s"):format(tostring(GL.ahOpen == true), GL.Scanner.state,
-    tostring(C_AuctionHouse and C_AuctionHouse.IsThrottledMessageSystemReady and C_AuctionHouse.IsThrottledMessageSystemReady() or false)))
-  line(("Market: %d items, %d with history, last scan %s"):format(count(m.items), count(m.history),
-    m.scanned > 0 and (math.floor((time() - m.scanned) / 60) .. " min ago") or "never"))
-  local name = GL.ItemInfo(2589)
-  line("Item data (Linen Cloth): " .. (name and ("loaded as \"" .. name .. "\"") or "not loaded yet (normal on first try)"))
-  line(("Saved: %d known recipe lists, %d characters' bags, %d ledger entries, theme %s"):format(count(GL.db.known),
-    count(GL.db.inv), GL.db.ledger and #GL.db.ledger.entries or 0, GL.Art.Theme().id))
-  if live then line(live) end
-  local T = GL.TSM
-  if T:Available() then
-    local low, mkt = T:Get("lowest", 2589), T:Get("market", 2589)
-    line(("TSM: found, auction prices from %s; Linen Cloth min buyout %s, market value %s"):format(GL.settings.prices or "auto",
-      low and GL.Money(low, true) or "none", mkt and GL.Money(mkt, true) or "none"))
-  else
-    line("TSM: not installed")
-  end
-  if GL.Auctionator:Available() then
-    local v = GL.Auctionator:Get(2589)
-    line(("Auctionator: found; Linen Cloth %s"):format(v and GL.Money(v, true) or "not priced yet"))
-  else
-    line("Auctionator: not installed")
-  end
-  local Src = GL.GearSources
-  line(("Questie database: %s%s"):format(Src:Available() and ("found via " .. tostring(Src.via)) or ("not available. " .. (Src:Problem() or "")),
-    Src:Available() and (", gear sources " .. Src.state .. (Src.count and (", " .. Src.count .. " items") or "")) or ""))
-  if Src.problem then line("  Problem: " .. Src.problem) end
-  local k = Src.kinds
-  if k then
-    line(("  %d items in Questie, %d wearable: %d quest rewards, %d dungeon drops, %d other drops, %d sold by vendors")
-      :format(k.total, k.wearable, k.Quest or 0, k.Dungeon or 0, k.Drop or 0, k.Vendor or 0))
-  end
-  local map, px, py = GL.Nav.Player()
-  line(("Your position: %s"):format(map and ("map %d at %.1f, %.1f, facing %s"):format(map, px * 100, py * 100,
-    tostring(GetPlayerFacing and GetPlayerFacing())) or "unknown here"))
-  local h = GL.Hunts:Followed()
-  if h then
-    local text, step = GL.Hunts:Now(h)
-    line(("Following %s: %s (%d map points)"):format(h.name or h.id, text, step and step.points and #step.points or 0))
-  end
-  local f = GL.Gear.funnel
-  if f then
-    line(("Best in Slot (%s tab, level %d): %d with a matching source, %d your class can use, %d loaded with stats, %d listed from Questie's data while loading, %d without stats, %d above your level")
-      :format(f.kind, f.level, f.candidates, f.usable, f.scored, f.estimated, f.noStats, f.tooHigh))
-  else
-    line("Best in Slot: not opened yet this session (open it, then run diagnostics again)")
-  end
-  local qs = GL.AHQ.stats
-  line(("Request queue: %d sent, %d retried, %d dropped by the server and resent, %d gave up"):format(qs.sent, qs.retried, qs.dropped, qs.failed))
-  -- only this version's errors: ones from before an update were fixed or are no longer relevant
-  local errs, older = {}, 0
-  local now = GL.Version()
-  for _, e in ipairs(GL.db.errors or {}) do if e.v == now then errs[#errs + 1] = e else older = older + 1 end end
-  line(("Errors logged in %s: %d%s"):format(now, #errs, older > 0 and ("  (%d from older versions not shown; Tools > Clear errors removes them)"):format(older) or ""))
-  for i = math.max(1, #errs - 4), #errs do
-    local e = errs[i]
-    local stamp = date and date("%m-%d %H:%M", e.t)
-    line(("  %s  %s"):format(type(stamp) == "string" and stamp or tostring(e.t), e.msg))
-  end
-  line(missing == 0 and "Result: every game function Gilded Ledger uses is present."
-    or ("Result: %d game functions are missing; the features that use them will not work."):format(missing))
+    if f then
+      line(("Best in Slot (%s tab, level %d): %d with a matching source, %d your class can use, %d loaded with stats, %d listed from Questie's data while loading, %d without stats, %d above your level")
+        :format(f.kind, f.level, f.candidates, f.usable, f.scored, f.estimated, f.noStats, f.tooHigh))
+    else
+      line("Best in Slot: not opened yet this session (open it, then run diagnostics again)")
+    end
+  end)
+  part("Request queue", function()
+    local qs = GL.AHQ.stats
+    line(("Request queue: %d sent, %d retried, %d dropped by the server and resent, %d gave up"):format(qs.sent, qs.retried, qs.dropped, qs.failed))
+  end)
+  part("Errors", function()
+    -- only this version's errors: ones from before an update were fixed or are no longer relevant
+    local errs, older = {}, 0
+    local now = GL.Version()
+    for _, e in ipairs(GL.db.errors or {}) do if e.v == now then errs[#errs + 1] = e else older = older + 1 end end
+    line(("Errors logged in %s: %d%s"):format(now, #errs, older > 0 and ("  (%d from older versions not shown; Tools > Clear errors removes them)"):format(older) or ""))
+    for i = math.max(1, #errs - 4), #errs do
+      local e = errs[i]
+      local stamp = date and date("%m-%d %H:%M", e.t)
+      line(("  %s  %s"):format(type(stamp) == "string" and stamp or tostring(e.t), e.msg))
+    end
+  end)
+  part("Result", function()
+    line(missing == 0 and "Result: every game function Gilded Ledger uses is present."
+      or ("Result: %d game functions are missing; the features that use them will not work."):format(missing))
+  end)
   return table.concat(out, "\n"), missing
 end
 
@@ -229,7 +286,7 @@ function Diag:Show(text, heading)
   local f = self.frame
   if not f then
     f = CreateFrame("Frame", "GildedLedgerDiagnose", UIParent, "BackdropTemplate")
-    f:SetSize(620, 360); f:SetPoint("CENTER"); f:SetFrameStrata("DIALOG")
+    f:SetSize(620, 360); f:SetPoint("CENTER"); f:SetFrameStrata("FULLSCREEN_DIALOG"); f:SetToplevel(true); f:SetClampedToScreen(true)
     if f.SetBackdrop then
       f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 2 })
       f:SetBackdropColor(0.06, 0.05, 0.04, 0.97); f:SetBackdropBorderColor(0.8, 0.65, 0.3, 1)
@@ -250,22 +307,37 @@ function Diag:Show(text, heading)
     tinsert(UISpecialFrames, "GildedLedgerDiagnose")
     self.frame = f
   end
+  f:Show(); f:Raise() -- (shown first: a box that's out of sight can't take the keyboard)
   f.title:SetText((heading or "Gilded Ledger diagnostics") .. " - press Ctrl+C to copy")
   f.edit:SetText(text)
   f.edit:SetFocus()
   f.edit:HighlightText()
-  f:Show()
 end
 
+-- the window comes up at once; at the auction house the live search's answer is added when it's there
 function Diag:Run()
-  GL:Print("Running diagnostics...")
-  self:LiveTest(function(live)
-    local text, missing = self:Report(live)
+  local function report(live)
+    local ok, text, missing = pcall(self.Report, self, live)
+    if not ok then text, missing = "The report itself failed: " .. tostring(text), nil; GL.LogError("diagnostics: " .. text) end
     self.last = text
-    GL:Print(missing == 0 and "Diagnostics done: everything Gilded Ledger needs is present." or
-      ("Diagnostics done: %d game functions are missing. See the report window."):format(missing))
     self:Show(text)
+    return missing
+  end
+  local answered = false
+  local function done(live)
+    answered = true
+    local missing = report(live)
+    GL:Print(missing == nil and "Diagnostics done, with a problem. Please copy the report." or missing == 0 and "Diagnostics done: everything Gilded Ledger needs is present." or
+      ("Diagnostics done: %d game functions are missing. See the report window."):format(missing))
+  end
+  local ok, e = pcall(self.LiveTest, self, function(live)
+    if answered then return end
+    if self.frame and self.early and not self.frame:IsShown() then answered = true; return end -- (you closed it meanwhile)
+    done(live)
   end)
+  if not ok then done("Live search: failed - " .. tostring(e))
+  elseif not answered then self.early = true; report("Live search: asking the auction house...") end
+  if answered then self.early = nil end
 end
 
 -- ------------------------------------------------------------------ /gl mouse (2.64.0)
@@ -321,9 +393,9 @@ function Diag.MouseReport()
     if f == WorldFrame then out[#out + 1] = "  (that's the game world itself: no frame is in the way)" end
   end
   local mo = UnitExists and UnitExists("mouseover")
-  out[#out + 1] = ("mouseover unit: %s"):format(mo and tostring(UnitName("mouseover")) or "none")
+  out[#out + 1] = ("mouseover unit: %s"):format(mo and tostring((UnitName("mouseover"))) or "none")
   local si = UnitExists and UnitExists("softinteract")
-  out[#out + 1] = ("soft-interact target: %s"):format(si and tostring(UnitName("softinteract")) or "none")
+  out[#out + 1] = ("soft-interact target: %s"):format(si and tostring((UnitName("softinteract"))) or "none")
   for _, b in ipairs({ "BUTTON1", "BUTTON2" }) do
     local base = GetBindingAction and GetBindingAction(b) or "?"
     local now = GetBindingAction and GetBindingAction(b, true) or "?"
@@ -395,8 +467,7 @@ function CK.Report()
     set[#set + 1] = k:gsub("SoftTarget", "") .. " " .. tostring(C_CVar and C_CVar.GetCVar and C_CVar.GetCVar(k))
   end
   out[#out + 1] = "settings: " .. table.concat(set, ", ")
-  out[#out + 1] = ("on: node glow %s, quest glow %s, minimap check %s, box run %s, double-click fishing %s"):format(tostring(GL.settings.nodeGlow or false),
-    tostring(GL.settings.questGlow or false), "gone",
+  out[#out + 1] = ("on: quest glow %s, box run %s, double-click fishing %s"):format(tostring(GL.settings.questGlow or false),
     tostring(GL.LockGuide and GL.LockGuide.Running() ~= nil or false), tostring(GL.settings.fishDouble or false))
   return table.concat(out, "\n")
 end

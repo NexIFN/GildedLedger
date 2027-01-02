@@ -1,4 +1,4 @@
-GILDED LEDGER 2.103.0 - for World of Warcraft: Forever (interface 16001, 16002)
+GILDED LEDGER 2.104.0 - for World of Warcraft: Forever (interface 16001, 16002)
 Copyright (C) 2026 Flint. Free software under the GPL-3.0-or-later (LICENSE.txt). Sources and thanks: CREDITS.txt.
 
 INSTALL
@@ -1950,3 +1950,24 @@ Dungeons and gear
 - Right-click an icon: not now. Shift-right-click: never.
 - Drag an icon, or the grip at the left end, to move the row. Right-click the grip to lock it. Settings has a "Move it" button, and /gl remind does the same.
 - Settings > Buff reminders: what to watch, where, how early and how big. Buffs on your old reminder list are still watched. "Show one" shows an example.
+
+2.103.1 - Lighter in the background
+- The check for boats and zeppelins near you asks for your place once instead of once per dock.
+- With Pawn installed, its scales are read at most every 15 seconds instead of every 2.
+- /gl cpu now lists the buff reminders and the time Pawn takes.
+
+2.103.2 - Diagnostics open every time
+- Diagnostics now always opens its window to copy from. One thing that couldn't be read used to stop the whole report without a word; the report now names that part and goes on.
+- The window comes up at once. At the auction house, the live search's answer is added when it arrives.
+- It opens in front of every other window.
+
+2.103.3 - Diagnostics, the cause
+- What stopped the diagnostics report: it asked about a fishing lure and got no answer at all when none was on. Fixed.
+
+2.104.0 - Quest glow, and only that
+- The glow is for quest things only now: things to pick up or use, corpses that hold your quest item, and quest mobs. Herbs, ore, skinnable corpses, chests and fishing pools no longer glow.
+- Eight new looks, drawn for this and animated: a bouncy arrow, a hopping quest mark, a glove that taps, a saucer with its beam, a party balloon, fireflies, a lock-on frame and a spotlight. They float above the thing instead of covering it.
+- Seven colors, one of them a slow rainbow. The name and your progress sit in a small dark label; quest mobs show only the progress.
+- One window for all of it (/gl glow): the On / Off switch at the top, the looks, color, size, reach and the rest. Tools, the home page and Settings each have one line that leads there.
+- The arrow to the nearest ore, herb or node is gone, with its buttons, commands and key. "Where to farm" on the Leveling page stays; its Go button points to the middle of the farming zone.
+- The light over lockboxes during a lockpicking run stays as it was.

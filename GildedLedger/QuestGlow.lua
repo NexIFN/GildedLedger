@@ -2,9 +2,9 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Free software under the GNU General Public License, version 3 or (at your option) any later version.
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
--- Quest glow: the node glow's looks on quest things in the world, with the progress on its banner.
+-- Quest glow: a small animated marker (QuestFX.lua) over quest things in the world, with your progress.
 --   * Quest objects in front of you (a crate, a plant, a pile to pick up): through the game's soft targeting for
---     interaction, the same way the node glow works (NodeGlow.lua).
+--     interaction (NodeGlow.lua).
 --   * Corpses that still hold a quest item you need.
 --   * Quest mobs you still need to kill or loot: on their nameplates (enemy nameplates must be on).
 -- What counts: the game's quest objectives (its unit tooltip data, as for quest marks) and, with Questie, which
@@ -14,7 +14,11 @@ local QG = { want = {}, objects = {} }
 GL.QuestGlow = QG
 GL.defaults.questGlow = false      -- objects and corpses in front of you
 GL.defaults.questGlowMobs = true   -- quest mobs' nameplates too (while quest glow is on)
-QG.COLOR = { 1, 0.82, 0.3 }
+GL.defaults.questGlowStyle = "arrow"
+GL.defaults.questGlowColor = "gold"   -- QuestFX.lua: COLORS
+GL.defaults.questGlowSize = 1
+GL.defaults.questGlowLabel = true     -- its name and your progress
+GL.defaults.questGlowSound = false
 
 local function plain(v) if GL.QoL and GL.QoL.Plain then return GL.QoL.Plain(v) end return v end -- never fall back to a hidden value
 local function norm(t) return (t:lower():gsub("[%d%p%s]", "")) end
@@ -142,35 +146,28 @@ function QG.Classify(unit, known, knownKind)
 end
 
 -- ---------------------------------------------------------------- quest mobs: the glow on their nameplates
-local NG
 local function mobsOn() return on() and GL.settings.questGlowMobs ~= false end
 local function plateOf(unit)
   local NP = rawget(_G, "C_NamePlate")
   return NP and NP.GetNamePlateForUnit and NP.GetNamePlateForUnit(unit)
 end
+-- the glow on a mob's nameplate, made again when the look or size changes
 local function fxFor(plate)
-  NG = NG or GL.NodeGlow
-  local style, scale = GL.settings.nodeGlowStyle or "pillar", (GL.settings.nodeGlowSize or 1) * 0.75
-  style = NG.RENAMED[style] or style
-  local m = GL.Own(plate).questGlow
-  if not m then
-    m = CreateFrame("Frame", nil, plate); m:SetSize(1, 1)
-    m:SetFrameLevel((plate.GetFrameLevel and plate:GetFrameLevel() or 1) + 2)
-    m.banner = NG.Banner(m)
-    GL.Own(plate).questGlow = m
+  local FX, own = GL.QuestFX, GL.Own(plate)
+  local style, scale = FX.Known(GL.settings.questGlowStyle), (GL.settings.questGlowSize or 1) * 0.72
+  local f = own.questGlow
+  if not f or f.style ~= style or f.scale ~= scale then
+    if f then f:Stop() end
+    f = FX.Build(plate, style, scale)
+    f:SetFrameLevel((plate.GetFrameLevel and plate:GetFrameLevel() or 1) + 2)
+    f:SetPoint("CENTER", plate, "CENTER", 0, f.look.center and 0 or 22) -- (over the name and health bar)
+    own.questGlow = f
   end
-  if not m.fx or m.fx.style ~= style or m.scale ~= scale then
-    if m.fx then m.fx:Stop(); m.fx:Hide() end
-    m.fx = NG.Build(m, style, NG.BASE * scale)
-    m.fx.style = style; m.scale = scale
-    m.fx:SetPoint("CENTER", m, "CENTER")
-    m.banner:ClearAllPoints(); m.banner:SetPoint("TOP", m, "CENTER", 0, -NG.BASE * scale * 0.55)
-  end
-  return m
+  return f
 end
 local function hideOn(plate)
-  local m = plate and GL.Own(plate).questGlow
-  if m then m:Hide(); if m.fx then m.fx:Stop() end end
+  local f = plate and GL.Own(plate).questGlow
+  if f then f:Stop() end
 end
 QG.shown = {}
 function QG.UpdateMob(unit)
@@ -183,19 +180,11 @@ function QG.UpdateMob(unit)
     if info and not info.mob then info = nil end
   end
   if not info then hideOn(plate); QG.shown[unit] = nil; return end
-  local m = fxFor(plate)
-  m:ClearAllPoints()
-  -- the nameplate floats over the mob; the glow goes a little below it, on the mob
-  m:SetPoint("CENTER", plate, "CENTER", 0, -NG.BASE * m.scale * 0.3)
-  m.fx:Tint(QG.COLOR); m.fx:Show(); m.fx:Play()
-  if m.fx.style == "pillar" then -- (the pillar has its own two-line banner over it)
-    m.banner:Hide()
-    m.fx:SetLabel(info.name, NG.SubText(info), QG.COLOR, GL.settings.nodeGlowLabel ~= false)
-  elseif GL.settings.nodeGlowLabel ~= false then
-    m.banner:Set(NG.LabelText(info), QG.COLOR, GL.settings.nodeGlowBanner ~= false); m.banner:Show()
-  else m.banner:Hide() end
-  m:Show()
-  m.info = info
+  local f = fxFor(plate)
+  f:Tint(GL.QuestFX.Color(GL.settings.questGlowColor))
+  f:SetLabel("", GL.settings.questGlowLabel ~= false and (info.progress or info.kill == false and "Loot it") or "") -- (its name is on the nameplate)
+  f:Play()
+  f.info = info
   QG.shown[unit] = info
 end
 function QG.UpdateAllMobs()
@@ -212,13 +201,17 @@ function QG.Refresh()
   QG.UpdateAllMobs()
   if GL.NodeGlow then GL.NodeGlow.Apply() end
 end
-function QG.Toggle(v)
+-- the look, size or anything else about it changed
+function QG.Changed()
+  if on() then QG.UpdateAllMobs() end
+  if GL.NodeGlow then GL.NodeGlow.Update() end
+end
+function QG.Toggle(v, quiet)
   if v == nil then v = not GL.settings.questGlow end
   GL.settings.questGlow = v and true or false
   QG.Refresh()
-  GL:Print(v and "Quest glow on: quest objects in front of you, corpses with your quest items and quest mobs glow. Turn it off in the glow window or on Tools."
-    or "Quest glow off.")
-  GL:Fire("NODE_GLOW")
+  if not quiet then GL:Print(v and "Quest glow on: things to pick up, corpses with your quest item and quest mobs are marked. /gl glow picks the look." or "Quest glow off; your game settings are back as they were.") end
+  GL:Fire("QUEST_GLOW")
 end
 
 GL.Register("NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "QUEST_LOG_UPDATE", "UNIT_QUEST_LOG_CHANGED", "UNIT_FLAGS")
@@ -238,9 +231,7 @@ GL:On("UNIT_QUEST_LOG_CHANGED", soon)
 GL:On("READY", function()
   if on() then C_Timer.After(2, QG.Refresh) end
   if GL.QoL.OnChange then
-    GL.QoL.OnChange("questGlow", function() QG.Refresh(); GL:Fire("NODE_GLOW") end)
+    GL.QoL.OnChange("questGlow", function() QG.Refresh(); GL:Fire("QUEST_GLOW") end)
     GL.QoL.OnChange("questGlowMobs", function() QG.UpdateAllMobs() end)
   end
 end)
--- the look, size or name settings changed in the chooser: the mobs' glows follow
-GL:On("NODE_GLOW", function() if on() then QG.UpdateAllMobs() end end)

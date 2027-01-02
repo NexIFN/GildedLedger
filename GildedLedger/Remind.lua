@@ -623,7 +623,7 @@ function R.Render(list)
 end
 
 -- ------------------------------------------------------------------ when to look
-function R.Check()
+local function check()
   if combat() then R.waiting = true; return end
   R.waiting = false
   if R.moving or R.testUntil and GetTime() < R.testUntil then return end
@@ -636,6 +636,7 @@ function R.Check()
     C_Timer.After(R.soon + 0.3, function() if R.token == token then R.Check() end end)
   end
 end
+R.Check = GL.Timed("buff reminders", check)
 local pending
 function R.Soon(wait)
   if pending then return end

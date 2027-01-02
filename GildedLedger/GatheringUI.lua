@@ -3,7 +3,7 @@
 -- Free software under the GNU General Public License, version 3 or (at your option) any later version.
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
 -- Professions > Gathering (/gl gather): every gathering helper on one page, each with an On / Off switch, and what
--- they're doing right now - the node the glow is on, the arrow, and this session's points,
+-- they're doing right now: the arrow, and this session's points,
 -- gathered goods and gold an hour for each gathering profession.
 local _, GL = ...
 local UI = GL.UI
@@ -14,10 +14,9 @@ local W = 908
 
 -- the switches: { setting, title, what it does, icon, default when unset }
 local SWITCHES = {
-  { "nodeGlow", "Glow on the node ahead", "The herb, vein, corpse or chest in front of you glows, with its skill.", "Spell_Holy_HolyBolt", false },
   { "qBagGlow", "Glow in my bags", "Quest items gold, gathering tools green.", "INV_Misc_Bag_08", true },
   { "nodeTips", "Skill on node tooltips", "What a herb or vein needs, and your chance of a point.", "INV_Misc_Herb_10", true },
-  { "arrow", "The arrow", "Points to the nearest node, trainer or hunt step you pick.", "Ability_Hunter_Pathfinding", true },
+  { "arrow", "The arrow", "Points to the trainer, farming zone or hunt step you pick.", "Ability_Hunter_Pathfinding", true },
   { "fishBar", "Fishing bar", "Cast and lure buttons when you hold a pole.", "Trade_Fishing", true },
 }
 local GATHER = { "Mining", "Herbalism", "Skinning", "Fishing" }
@@ -29,8 +28,7 @@ local function isOn(sw)
 end
 function UI.GatheringSet(key, on)
   GL.settings[key] = on and true or false
-  if key == "nodeGlow" then GL.NodeGlow.Apply(); GL:Fire("NODE_GLOW")
-  elseif key == "arrow" then if GL.Arrow then GL.Arrow:Refresh() end
+  if key == "arrow" then if GL.Arrow then GL.Arrow:Refresh() end
   else
     local fn = GL.QoL.watch and GL.QoL.watch[key]
     if fn then pcall(fn, GL.settings[key]) end
@@ -58,11 +56,6 @@ function UI.BuildGathering(page)
     r.desc = text(r, 10, C.muted); r.desc:SetPoint("TOPLEFT", 48, -21); r.desc:SetWidth(LW - 170); r.desc:SetWordWrap(true); r.desc:SetText(s[3])
     r.toggle = button(r, "On", 70, 26, function() UI.GatheringSet(s[1], not isOn(s)) end)
     r.toggle:SetPoint("RIGHT", -8, 0); r.toggle.label:SetWidth(66)
-    if s[1] == "nodeGlow" then
-      r.looks = button(r, "Looks", 64, 26, function() GL.NodeGlowUI.Show() end); r.looks.label:SetWidth(60)
-      r.looks:SetPoint("RIGHT", r.toggle, "LEFT", -6, 0)
-      r.name:SetWidth(LW - 230); r.desc:SetWidth(LW - 230)
-    end
     r.sw = s
     page.switches[i] = r
   end
@@ -75,29 +68,17 @@ function UI.BuildGathering(page)
   local RW = W - LW - 12
   local tr = box(page, RW, 412, "card"); tr:SetPoint("TOPLEFT", LW + 12, -32)
   local t1 = UI.caps(tr, "Right now", 16); t1:SetPoint("TOPLEFT", 16, -12)
-  page.around = text(tr, 12, C.text); page.around:SetPoint("TOPLEFT", 16, -40); page.around:SetWidth(RW - 32); page.around:SetWordWrap(true)
-  page.glowing = text(tr, 12, C.text); page.glowing:SetPoint("TOPLEFT", 16, -78); page.glowing:SetWidth(RW - 32)
-  page.arrowNow = text(tr, 12, C.text); page.arrowNow:SetPoint("TOPLEFT", 16, -100); page.arrowNow:SetWidth(RW - 32)
-  local bx = 16
-  page.go = {}
-  for _, g in ipairs({ { "Nearest ore", "Mining" }, { "Nearest herb", "Herbalism" }, { "Nearest node" }, { "Stop arrow", "stop" } }) do
-    local b = button(tr, g[1], g[2] == "stop" and 92 or 110, 24, function()
-      if g[2] == "stop" then if GL.db.trip then GL.Trainers:Stop() end
-      else GL.NodeArrow.GoNearest(g[2]) end
-      UI:RefreshGathering()
-    end)
-    b:SetPoint("TOPLEFT", bx, -144); bx = bx + (g[2] == "stop" and 98 or 116)
-    page.go[#page.go + 1] = b
-  end
+  page.arrowNow = text(tr, 12, C.text); page.arrowNow:SetPoint("TOPLEFT", 16, -42); page.arrowNow:SetWidth(RW - 140)
+  page.stop = button(tr, "Stop arrow", 92, 24, function() if GL.db.trip then GL.Trainers:Stop() end; UI:RefreshGathering() end); page.stop:SetPoint("TOPRIGHT", -16, -36)
 
-  local t2 = UI.caps(tr, "This session", 16); t2:SetPoint("TOPLEFT", 16, -180)
+  local t2 = UI.caps(tr, "This session", 16); t2:SetPoint("TOPLEFT", 16, -84)
   local heads = { { "Profession", 16, 120, "LEFT" }, { "Skill", 140, 70, "RIGHT" }, { "Points", 214, 60, "RIGHT" }, { "Gathered", 280, 90, "RIGHT" }, { "Gold / hour", RW - 116, 100, "RIGHT" } }
   for _, hd in ipairs(heads) do
-    local fs = text(tr, 11, C.muted, hd[4]); fs:SetPoint("TOPLEFT", hd[2], -204); fs:SetWidth(hd[3]); fs:SetText(hd[1])
+    local fs = text(tr, 11, C.muted, hd[4]); fs:SetPoint("TOPLEFT", hd[2], -108); fs:SetWidth(hd[3]); fs:SetText(hd[1])
   end
   page.rows = {}
   for i, prof in ipairs(GATHER) do
-    local y = -222 - (i - 1) * 25
+    local y = -126 - (i - 1) * 25
     local r = {}
     r.icon = icon(tr, 18); r.icon:SetPoint("TOPLEFT", 16, y + 2); r.icon:SetTexture("Interface\\Icons\\" .. (G.ICON[prof] or "Trade_Fishing"))
     r.name = text(tr, 12); r.name:SetPoint("TOPLEFT", 40, y); r.name:SetWidth(100); r.name:SetText(prof)
@@ -108,7 +89,7 @@ function UI.BuildGathering(page)
     r.prof = prof
     page.rows[i] = r
   end
-  page.items = text(tr, 11, C.muted); page.items:SetPoint("TOPLEFT", 16, -326); page.items:SetWidth(RW - 32); page.items:SetWordWrap(true)
+  page.items = text(tr, 11, C.muted); page.items:SetPoint("TOPLEFT", 16, -230); page.items:SetWidth(RW - 32); page.items:SetWordWrap(true)
   page.note = text(tr, 10, C.muted); page.note:SetPoint("BOTTOMLEFT", 16, 18); page.note:SetWidth(RW - 32)
   page.note:SetWordWrap(true)
   page.note:SetText("A session starts again after half an hour without a skill-up. Worth: the auction price, or what a vendor pays.")
@@ -133,22 +114,9 @@ function UI:RefreshGathering()
     r.icon:SetDesaturated(not on)
     r.name:SetTextColor(unpack(on and C.text or C.muted))
   end
-  local mine = GL.NodeArrow.MyGathering()
-  page.around:SetText(next(mine) and "The buttons below point the arrow at the nearest known spot, skill-ups first."
-    or "|cffb39e7dNo Mining or Herbalism on this character.|r")
-  local cur = GL.NodeGlow.current
-  page.glowing:SetText(not GL.settings.nodeGlow and "Glow: |cff8a7a62off|r"
-    or cur and ("Glowing on: |cffe6c98c%s|r%s"):format(cur.name, cur.need and ("  (needs %d)"):format(cur.need) or "")
-    or "Glowing on: |cff8a7a62nothing in front of you|r")
   local trip = GL.db.trip
   page.arrowNow:SetText(trip and ("Arrow: |cffe6c98c%s|r"):format(trip.name or trip.text or "on") or "Arrow: |cff8a7a62not pointing anywhere|r")
-  -- only the buttons that apply, side by side
-  local want = { mine.Mining ~= nil, mine.Herbalism ~= nil, next(mine) ~= nil, trip ~= nil }
-  local x = 16
-  for i, b in ipairs(page.go) do
-    b:SetShown(want[i])
-    if want[i] then b:ClearAllPoints(); b:SetPoint("TOPLEFT", x, -144); x = x + b:GetWidth() + 6 end
-  end
+  page.stop:SetShown(trip ~= nil)
 
   -- this session
   local items = {}
@@ -173,5 +141,4 @@ function UI:RefreshGathering()
 end
 
 UI.AddPage("gathering", "Gathering", "gear", UI.BuildGathering, function() UI:RefreshGathering() end)
-GL:On("NODE_GLOW", function() UI:RefreshGathering() end)
 GL:On("TRIP_CHANGED", function() UI:RefreshGathering() end)

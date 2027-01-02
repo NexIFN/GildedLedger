@@ -416,7 +416,7 @@ GL:On("READY", function()
   if GL.db.platesNote then return end
   GL.db.platesNote = true
   local key = BF.PlatesCVar()
-  local function isOn(k) return k and GetCVar and tostring(GetCVar(k)) == "1" end
+  local function isOn(k) return k and GetCVar and tostring((GetCVar(k))) == "1" end
   if isOn(key) or isOn("nameplateShowFriendlyNpcs") then
     GL:Print("Friendly nameplates are on. Gilded Ledger no longer has a switch for them; to change it, open the game's Options and search for nameplates.")
   end

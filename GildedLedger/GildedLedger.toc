@@ -2,7 +2,7 @@
 ## Title: |cffffd36aGilded Ledger|r
 ## Notes: All-in-one for WoW Forever: auction flips, crafting profit, cheapest profession leveling, gear, alts and everyday helpers
 ## OptionalDeps: QuestieDB, Questie, TradeSkillMaster, Auctionator, ForeverPrices, ForeverFlip, Pawn
-## Version: 2.103.0
+## Version: 2.104.0
 ## Author: Flint
 ## X-License: GPL-3.0-or-later
 ## X-Credits: see CREDITS.txt
@@ -49,11 +49,11 @@ GearSources.lua
 Nav.lua
 Trainers.lua
 Gather.lua
-NodeArrow.lua
 RecipeFinder.lua
 GatherUI.lua
+QuestFX.lua
 NodeGlow.lua
-NodeGlowUI.lua
+QuestGlowUI.lua
 QuestGlow.lua
 PickMarks.lua
 GatheringUI.lua

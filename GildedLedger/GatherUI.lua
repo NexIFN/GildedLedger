@@ -4,8 +4,7 @@
 -- It comes with NO WARRANTY. See LICENSE.txt for the license and CREDITS.txt for sources.
 -- The Leveling page's two extra views:
 --   * Gathering (Mining, Herbalism, Skinning): the node ladder with each node's colour and chance at your skill,
---     "Where to farm" (the zones where gathering gives you points now, best first) and an arrow to the nearest
---     node that still gives skill-ups.
+--     "Where to farm" (the zones where gathering gives you points now, best first) and an arrow to them.
 --   * Missing recipes (crafting): every recipe you haven't learned, the skill it needs and where to get it.
 local _, GL = ...
 local GameTooltip = GL.Tip -- (ours, not the game's: see Core.lua)
@@ -60,11 +59,9 @@ function UI.BuildGather(page, W)
   g.card = card
   local t = UI.caps(card, "Where to farm now", 16); t:SetPoint("TOPLEFT", 16, -12)
   g.note = text(card, 11, C.muted); g.note:SetPoint("TOPLEFT", 16, -38); g.note:SetWidth(RW - 32); g.note:SetWordWrap(true)
-  g.nearest = button(card, "Arrow to the nearest useful node", 240, 28, function() G.Go(page.gatherProf) end)
-  g.nearest:SetPoint("TOPLEFT", 16, -98)
   g.zones = {}
   for i = 1, 5 do
-    local z = CreateFrame("Frame", nil, card); z:SetSize(RW - 32, 40); z:SetPoint("TOPLEFT", 16, -134 - (i - 1) * 44)
+    local z = CreateFrame("Frame", nil, card); z:SetSize(RW - 32, 40); z:SetPoint("TOPLEFT", 16, -102 - (i - 1) * 44)
     z.rank = text(z, 18, C.gold, "CENTER", "Fonts\\MORPHEUS.TTF"); z.rank:SetPoint("LEFT", 0, 0); z.rank:SetWidth(24)
     z.name = text(z, 13); z.name:SetPoint("TOPLEFT", 32, -3); z.name:SetWidth(RW - 170)
     z.nodes = text(z, 10, C.muted); z.nodes:SetPoint("BOTTOMLEFT", 32, 3); z.nodes:SetWidth(RW - 170)
@@ -113,7 +110,6 @@ function UI:RefreshGather(page, prof)
       z.nodes:SetText(table.concat(bits, ", "))
     end
   end
-  g.nearest:SetShown(prof ~= "Skinning" and not G.GUIDE_ONLY[prof] and #zones > 0)
   local any = #zones > 0
   -- no spots known yet: the guide's zones for your skill instead
   local guideLine, step = G.GuideLine(prof, skill)

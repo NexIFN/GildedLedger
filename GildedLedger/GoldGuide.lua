@@ -240,7 +240,7 @@ chapter("skinning", "Skinning", "Leather, scales and hides", {
 
 -- ---------------------------------------------------------------- 9. herbs and ore
 chapter("gathering", "Herbs and ore", "Gathering loops", {
-  P("Gathering needs no money to start and pays from the first hour. Two gathering professions while leveling, sold raw, is the safest gold. Gilded Ledger's node glow and arrow (Professions > Gathering) help on these loops."),
+  P("Gathering needs no money to start and pays from the first hour. Two gathering professions while leveling, sold raw, is the safest gold. Professions > Leveling lists the zones where gathering still gives you points."),
   H("Herbs"),
   W("The gold an hour below was worked out before 17 December, when nodes started giving twice the herbs. More herbs a node, but prices are falling, so trust your own prices."),
   S{ n = "Black Lotus loop", z = "Burning Steppes or Eastern Plaguelands", l = { 55, 60 }, g = "~46g/h", prof = "Herbalism", it = { "Black Lotus", "Dreamfoil", "Plaguebloom", "Golden Sansam" }, note = "Herbalism 300. Lotus is over half the value; one player reports two every 20-30 minutes. Remember the 50g ceiling. Since 17 December the other herbs here can carry a bonus Lotus too." },

@@ -427,16 +427,15 @@ function G.UsefulPoints(prof, skill, map)
   return out
 end
 
--- the arrow: to the nearest spot of a node that still gives you points (it re-picks the nearest as you move)
+-- the arrow to a farming zone: the middle of where its useful spots are. (2.104.0: it no longer follows single nodes.)
 function G.Go(prof, map)
-  local skill = G.Skill(prof) or 1
-  local points = G.UsefulPoints(prof, skill, map)
-  if #points == 0 then
-    GL:Print(("No %s spots known that still give you points%s. Gather a few and they're remembered."):format(prof, map and " in that zone" or ""))
-    return
-  end
-  GL.db.trip = { name = map and mapName(map) or prof, title = prof, points = points,
-                 text = ("Nearest %s node that gives skill-ups"):format(prof:lower()), gather = prof }
+  local points = map and G.UsefulPoints(prof, G.Skill(prof) or 1, map) or {}
+  if #points == 0 then GL:Print(("No %s spots known that still give you points%s."):format(prof, map and " in that zone" or "")); return end
+  local x, y = 0, 0
+  for _, p in ipairs(points) do x, y = x + p.x / #points, y + p.y / #points end
+  local best, near
+  for _, p in ipairs(points) do local d = (p.x - x) ^ 2 + (p.y - y) ^ 2; if not near or d < near then best, near = p, d end end
+  GL.db.trip = { name = mapName(map) or prof, title = prof, points = { best }, text = ("%s: farm around here"):format(prof), gather = prof }
   GL.settings.arrow = true
   GL:Fire("TRIP_CHANGED")
 end

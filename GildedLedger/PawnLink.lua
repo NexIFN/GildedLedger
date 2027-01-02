@@ -35,11 +35,11 @@ local function specOf(s, class)
 end
 
 -- the scale to use: { name, label, spec }. Of several switched on: the one for your spec, else one you made, else the first
-local held, heldAt = nil, -10
-function P.Scale()
+local held, heldAt = nil, -100
+local function scale()
   if not P.On() then return nil end
   local now = GetTime()
-  if now - heldAt < 2 then return held or nil end
+  if now - heldAt < (held and 15 or 3) then return held or nil end -- (a change in Pawn shows within 15 seconds)
   heldAt, held = now, false
   local ok, list = pcall(PawnGetAllScalesEx)
   if not ok or type(list) ~= "table" then return nil end
@@ -71,7 +71,15 @@ function P.Scale()
   if not held and P.sig ~= "" then P.sig, P.weights = "", nil end
   return held or nil
 end
-function P.Forget() heldAt = -10 end
+-- (timed for /gl cpu when Pawn is really asked)
+function P.Scale()
+  local clock, at = debugprofilestop, heldAt
+  local t0 = clock and clock()
+  local s = scale()
+  if t0 and heldAt ~= at and GL.CpuCharge then GL.CpuCharge(GL.cpu.events, "asking Pawn", clock() - t0) end
+  return s
+end
+function P.Forget() heldAt = -100 end
 
 -- the scale's weights under our own names (hit, crit and so on per percent, as both sides count them)
 local function convert(v)

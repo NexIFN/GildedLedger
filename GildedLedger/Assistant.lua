@@ -249,7 +249,7 @@ intent("prof", { "level", "leveling", "skill", "up", "train", "raise", "best", "
         local names = {}
         for _, z in ipairs(zones) do names[#names + 1] = z.name or "?" end
         lines[#lines + 1] = ("Most %s for you: %s."):format(prof == "Skinning" and "creatures" or "nodes", table.concat(names, ", "))
-        acts[#acts + 1] = { "Arrow to nodes", function() G.Go(prof, zones[1].map) end }
+        acts[#acts + 1] = { "Arrow to the zone", function() G.Go(prof, zones[1].map) end }
       end
     end
     acts[#acts + 1] = { prof == "Fishing" and "Fishing page" or "Gathering page", show(prof == "Fishing" and "fishing" or "gathering") }
